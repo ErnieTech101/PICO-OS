@@ -1,8 +1,8 @@
-# Milestone 3: interrupt handlers and an error report
+# Milestone 4: a prompt that answers commands
 ARCHMODE  ESA/390
 MAINSIZE  16
 NUMCPU    1
 
 # The operator console. It appears in the Hercules window itself.
-0009      3215-C  /
-000C      3505    ipl3.deck ebcdic
+0009      3215-C  noprompt /
+000C      3505    ipl4.deck ebcdic

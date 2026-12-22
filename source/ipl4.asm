@@ -1,4 +1,4 @@
-         TITLE 'MILESTONE 3 - INTERRUPT HANDLERS AND AN ERROR REPORT'
+         TITLE 'MILESTONE 4 - A PROMPT THAT ANSWERS COMMANDS'
 * ---------------------------------------------------------------------
 *  Original work. ESA/390, 31-bit. Runs on the bare machine.
 *
@@ -8,6 +8,7 @@
 *     Cards 4-n    the nucleus, read into 1000 by the loader
 *
 *  Halt codes (the last word of the wait PSW)
+*     600D  the operator typed HALT
 *     0BAD  a bug: read the report on the console
 *     DEAD  a machine check: the (virtual) hardware failed
 *     10AD  the loader could not read the deck
@@ -115,6 +116,9 @@ HEXWORK  DS    XL9
 REGSAVE  DS    16F                 Registers when an error struck
 IOSAVE   DS    16F                 Registers when I/O interrupted
 FAILADDR DS    F                   Address of the failing instruction
+INBUF    DS    CL80                What the operator typed
+         DS    CL8                 Blanks, so that a scan always stops
+VERB     DS    CL8                 The command, in capitals
 *
 * ---------------------------------------------------------------------
 *  Cards 4 onward: the nucleus
@@ -147,43 +151,155 @@ GOTCON   ST    1,CONSID
          LA    2,HELLO
          LA    3,L'HELLO
          BAL   10,PRINT
-         LA    2,WARNING
-         LA    3,L'WARNING
+         LA    2,HINT
+         LA    3,L'HINT
          BAL   10,PRINT
 *
-*  The deliberate bug. Known values go in the registers first, so
-*  that you can check the report. Then we run into two bytes of
-*  zeros, which are not an instruction.
+* ---------------------------------------------------------------------
+*  The command loop: prompt, read, look up, run, repeat
 *
-         LM    2,9,TESTREGS
-BUG      DC    X'0000'
-         LPSW  GOODPSW             We must never get here
+*  A command gets R4 = address of whatever follows its name, and
+*  R5 = the length of that, which may be zero. It returns to PROMPT.
+* ---------------------------------------------------------------------
+PROMPT   LA    2,PROMPTCH
+         LA    3,L'PROMPTCH
+         BAL   10,PRINT
+         BAL   10,READ             R3 = number of characters typed
+         LA    4,INBUF             R4 moves along the line
+         LA    5,INBUF(3)          R5 = just past the end of it
+SKIP1    CR    4,5                 Step over any leading blanks
+         BNL   PROMPT              Nothing there: just prompt again
+         CLI   0(4),C' '
+         BNE   GETVERB
+         LA    4,1(,4)
+         B     SKIP1
+*
+*  Copy the command name to VERB, in capitals
+*
+GETVERB  MVC   VERB,BLANKS
+         LA    6,VERB
+         LA    7,8                 Names have at most 8 letters
+NEXTCHAR CR    4,5
+         BNL   LOOKUP
+         CLI   0(4),C' '
+         BE    LOOKUP
+         LTR   7,7
+         BZ    UNKNOWN             The name is too long to be ours
+         MVC   0(1,6),0(4)
+         OI    0(6),X'40'          In EBCDIC, this makes a capital
+         LA    4,1(,4)
+         LA    6,1(,6)
+         BCTR  7,0
+         B     NEXTCHAR
+*
+*  Find it in the table
+*
+LOOKUP   LA    4,1(,4)             Step over the one blank after it
+         SR    5,4                 R5 = length of the rest
+         BNM   LOOKUP2
+         SR    5,5                 There was nothing after it
+LOOKUP2  LA    6,COMMANDS
+         LA    7,NCOMMAND
+TRYCMD   CLC   VERB,0(6)
+         BE    RUNCMD
+         LA    6,12(,6)
+         BCT   7,TRYCMD
+UNKNOWN  LA    2,NOTKNOWN
+         LA    3,L'NOTKNOWN
+         BAL   10,PRINT
+         B     PROMPT
+RUNCMD   L     6,8(,6)
+         BR    6
+*
+* ---------------------------------------------------------------------
+*  The commands
+* ---------------------------------------------------------------------
+*  HELP: list the commands
+*
+CMDHELP  LA    4,HELPTEXT
+         LA    5,NHELP
+HELPNEXT LR    2,4
+         LA    3,L'HELPTEXT
+         BAL   10,PRINT
+         LA    4,L'HELPTEXT(,4)
+         BCT   5,HELPNEXT
+         B     PROMPT
+*
+*  ECHO: repeat what follows
+*
+CMDECHO  LTR   5,5
+         BZ    PROMPT              Nothing to repeat
+         LR    2,4
+         LR    3,5
+         BAL   10,PRINT
+         B     PROMPT
+*
+*  CRASH: hit a bug on purpose, to show the error report
+*
+CMDCRASH DC    X'0000'             Not an instruction
+*
+*  HALT: say goodbye and stop
+*
+CMDHALT  LA    2,GOODBYE
+         LA    3,L'GOODBYE
+         BAL   10,PRINT
+         LPSW  GOODPSW
 *
 NOCON    LPSW  NOCONPSW
 CONFAIL  LPSW  CONPSW
 *
 * ---------------------------------------------------------------------
-*  PRINT: write one line, sleeping until the console has finished
+*  PRINT: write one line on the console
 *     In:   R2 = address of the text, R3 = its length
 *     Uses: R1, R2. Returns through R10.
 * ---------------------------------------------------------------------
 PRINT    ST    2,CONCCW            Text address goes in the CCW
          MVI   CONCCW,X'09'        Command: write, then new line
          STH   3,CONCCW+6          Length
-         L     1,CONSID
          LA    2,CONCCW
-         ST    2,ORBCCW
-         MVI   IODONE,0            Nothing has finished yet
-         SSCH  ORB                 Start the console
-         BNZ   CONFAIL
-PRWAIT   CLI   IODONE,0            Has the I/O handler been called?
-         BNE   PRDONE
-         LPSW  WAITPSW             No: sleep until an I/O interrupt
-PRAWAKE  SSM   DISABLED            Awake: shut interrupts off again
-         B     PRWAIT
-PRDONE   CLI   IODONE,1            1 means it worked
+         BAL   14,CONIO
+         CLI   IODONE,1            1 means it worked
          BNE   CONFAIL
          BR    10
+*
+* ---------------------------------------------------------------------
+*  READ: wait for the operator to type a line
+*     Out:  INBUF = the line, padded with blanks; R3 = its length
+*     Uses: R1, R2. Returns through R10.
+* ---------------------------------------------------------------------
+READ     MVI   INBUF,C' '
+         MVC   INBUF+1(87),INBUF   Fill the buffer with blanks
+         LA    2,READCCW
+         BAL   14,CONIO
+         SR    3,3                 Assume an empty line
+         CLI   IODONE,1
+         BE    READOK
+         CLI   IOSTAT,X'0D'        Finished, but the line was cancelled?
+         BNE   CONFAIL
+         BR    10                  Then treat it as an empty one
+READOK   LA    3,80
+         SH    3,IORESID           Take away the space left unused
+         BR    10
+*
+* ---------------------------------------------------------------------
+*  CONIO: run a console channel program, sleeping until it is done
+*     In:   R2 = address of the CCW
+*     Out:  IODONE, IOSTAT and IORESID describe the result
+*     Uses: R1. Returns through R14.
+* ---------------------------------------------------------------------
+CONIO    L     1,CONSID
+         ST    2,ORBCCW
+         MVI   IODONE,0            Nothing has finished yet
+CONSTART SSCH  ORB                 Start the console
+         BZ    CONWAIT
+         BC    1,CONFAIL           CC 3: the console has gone
+         TSCH  IRB                 It has something to tell us first,
+         B     CONSTART              so collect that and try again
+CONWAIT  CLI   IODONE,0            Has the I/O handler been called?
+         BNER  14
+         LPSW  WAITPSW             No: sleep until an I/O interrupt
+AWAKE    SSM   DISABLED            Awake: shut interrupts off again
+         B     CONWAIT
 *
 * ---------------------------------------------------------------------
 *  The I/O interrupt handler: note the result and wake the sleeper
@@ -196,7 +312,9 @@ IOINT    STM   0,15,IOSAVE
          C     1,CONSID
          BNE   IORET               Not our console
          CLI   IRB+8,X'80'         Only "attention"? Someone typed
-         BE    IORET                 something; that comes later
+         BE    IORET                 something; READ will collect it
+         MVC   IOSTAT,IRB+8        Keep the details for READ
+         MVC   IORESID,IRB+10
          TM    IRB+8,X'F3'         Any unusual unit status?
          BNZ   IOBAD
          CLI   IRB+9,0             Any channel error?
@@ -340,23 +458,39 @@ NEWPSWS  DC    X'00080000',A(EXTINT+X'80000000')   External
          DC    X'00080000',A(PGMINT+X'80000000')   Program check
          DC    X'000A0000',X'0000DEAD'             Machine check
          DC    X'00080000',A(IOINT+X'80000000')    Input/output
-WAITPSW  DC    X'020A0000',A(PRAWAKE+X'80000000')  Sleep, I/O allowed
+WAITPSW  DC    X'020A0000',A(AWAKE+X'80000000')  Sleep, I/O allowed
 GOODPSW  DC    X'000A0000',X'0000600D'
 NOCONPSW DC    X'000A0000',X'0000C0E1'
 CONPSW   DC    X'000A0000',X'0000C0E2'
 CONCCW   DC    X'09000000',X'20000000'
+READCCW  DC    X'0A',AL3(INBUF),X'20000050'   Read up to 80 characters
 CR6VAL   DC    X'FF000000'
 FIRSTSID DC    X'00010000'         The first subchannel is number zero
 CONSID   DC    F'0'
-TESTREGS DC    X'22222222',X'33333333',X'44444444',X'55555555'
-         DC    X'66666666',X'77777777',X'88888888',X'99999999'
 CONDEV   DC    X'0009'
 NAMESIZE DC    H'22'
+IORESID  DC    H'0'                Bytes of the buffer left unused
+IOSTAT   DC    X'00'               The device's final status
 IODONE   DC    X'00'               0 waiting, 1 worked, 2 failed
 DISABLED DC    X'00'
 HEXTAB   DC    C'0123456789ABCDEF'
 HELLO    DC    C'Hello. A new system is awake.'
-WARNING  DC    C'Now running a deliberate bug, to test the report.'
+HINT     DC    C'Type HELP for a list of commands.'
+PROMPTCH DC    C'>'
+NOTKNOWN DC    C'I do not know that command. Type HELP for a list.'
+GOODBYE  DC    C'Goodbye.'
+BLANKS   DC    CL8' '
+HELPTEXT DC    CL40'HELP   Show this list'
+         DC    CL40'ECHO   Repeat whatever you type after it'
+         DC    CL40'CRASH  Hit a bug, to show the report'
+         DC    CL40'HALT   Stop the system'
+NHELP    EQU   (*-HELPTEXT)/L'HELPTEXT
+         DS    0F
+COMMANDS DC    CL8'HELP',A(CMDHELP)
+         DC    CL8'ECHO',A(CMDECHO)
+         DC    CL8'CRASH',A(CMDCRASH)
+         DC    CL8'HALT',A(CMDHALT)
+NCOMMAND EQU   (*-COMMANDS)/12
 HEADING  DC    C'*** '
 TITLE    DC    CL20' '
 TCODE    DC    CL4' '

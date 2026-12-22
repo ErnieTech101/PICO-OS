@@ -1,26 +1,32 @@
-MILESTONE 3: interrupt handlers and an error report
+MILESTONE 4: a prompt that answers commands
 
 To run it (Hercules 3.x or 4.x, from this folder):
-  1. hercules -f milestone3.cnf
+  1. hercules -f milestone4.cnf
   2. At the Hercules prompt, type:  ipl 000c
-  3. The system greets you, then runs a deliberate bug and reports it:
-        *** PROGRAM CHECK       0001 Not an instruction
-        Failed at  0000105C
-        PSW        00080000 8000105E
-        Regs 0     ........ ........ 22222222 33333333
-        Regs 4     44444444 55555555 66666666 77777777
-        Regs 8     88888888 99999999 ........ ........
-     It then halts with PSW 000A0000 00000BAD. This time, that is success.
-  4. Type:  quit
+  3. When you see the > prompt, type a command with a / in front of it:
+        /help
+        /echo Hello from the operator
+        /halt
 
-Hercules prints its own trace of the bug just before our report. The two
-should agree.
+Why the / ?
+  Hercules and our system share one window. A line that starts with /
+  goes to our system. Anything else goes to Hercules. Our system never
+  sees the / itself.
+
+Commands (capitals or small letters both work)
+  HELP   Show this list
+  ECHO   Repeat whatever you type after it
+  CRASH  Hit a bug, to show the report
+  HALT   Stop the system
+
+A line can be up to 80 characters. Anything beyond that is ignored.
 
 To IPL a second time, put the deck back in the reader first:
-        devinit 000c ipl3.deck ebcdic
+        devinit 000c ipl4.deck ebcdic
         ipl 000c
 
 Halt codes
+  600D  the operator typed HALT
   0BAD  a bug: read the report on the console
   DEAD  a machine check: the (virtual) hardware failed
   10AD  the loader could not read the deck
@@ -28,12 +34,12 @@ Halt codes
   C0E2  the console reported an error
 
 Files
-  ipl3.asm        the assembler source
-  ipl3.lst        the assembly listing (look up 0000105C here)
-  ipl3.deck       the 20-card IPL deck, ready to run
+  ipl4.asm        the assembler source
+  ipl4.lst        the assembly listing
+  ipl4.deck       the 27-card IPL deck, ready to run
   mkdeck.py       turns the assembled image into the deck
-  milestone3.cnf  the Hercules configuration
+  milestone4.cnf  the Hercules configuration
 
 To rebuild it (needs Python 3 and SATK, https://github.com/s390guy/SATK):
-  python <SATK>/tools/asma.py -t s390 -d -i ipl3.img -l ipl3.lst ipl3.asm
-  python mkdeck.py ipl3.img ipl3.deck
+  python <SATK>/tools/asma.py -t s390 -d -i ipl4.img -l ipl4.lst ipl4.asm
+  python mkdeck.py ipl4.img ipl4.deck
