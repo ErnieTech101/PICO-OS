@@ -1,35 +1,41 @@
-MILESTONE 6: disk, and IPL from disk
+MILESTONE 7: a simple file system
 
 First time (Hercules 3.x or 4.x, from this folder)
-  1. hercules -f milestone6.cnf
+  1. hercules -f milestone7.cnf
   2. At the Hercules prompt, type:  ipl 00c
-  3. At the > prompt, type:         /install
-  4. Then:                          /halt
-  5. Now boot from the disk:        ipl 120
+  3. At the > prompt, type these, one at a time:
+        /install
+        /format yes
+        /halt
+  4. Now boot from the disk:        ipl 120
 
-From then on, ipl 120 is all you need, as often as you like. There is no
-deck to put back in the reader.
+From then on, ipl 120 is all you need. Your files stay on the disk.
 
-New commands
-  /disk                  Describe the disk
-  /write 100 Some text   Fill block 100 with the text, then blanks
-  /read 100              Show the first 128 bytes of block 100
-  /install               Copy the running system to the disk
+File commands
+  /save notes       Type in a file. Each : is asking for a line. Start every
+                    line with / as usual. A line that is just /. ends it.
+  /list             List your files, with sizes and dates
+  /show notes       Print a file
+  /delete notes     Delete a file
+  /format yes       Start again with an empty disk (this erases every file)
 
-Block numbers are in decimal. Blocks 0 to 63 are kept for the system, and
-WRITE will not touch them. READ puts the whole block at address A000, so
-/mem A000 100 shows its first half and /mem A100 100 the rest.
+File names can be 1 to 16 characters, with no blanks. Capitals and small
+letters are treated the same. Saving under an existing name replaces that
+file. The disk can hold 127 files, each up to 32768 bytes.
 
-From before: HELP, ECHO, TIME, WAIT, MEM, CRASH, HALT
+From before: HELP, ECHO, TIME, WAIT, MEM, DISK, READ, WRITE, INSTALL,
+CRASH, HALT. WRITE now refuses to touch a block that belongs to a file.
 
-The disk is the file system.disk: 4096 blocks of 512 bytes, or 2 MB. It
-starts out blank. Whatever you write stays there when Hercules is closed.
-Unzipping this package again would replace it with a blank one.
+If you want to keep using your milestone 6 disk
+  Copy its system.disk into this folder in place of the blank one, then
+  follow the same steps. Text you put there with WRITE stays readable with
+  READ until a file is saved over that block.
 
-What INSTALL writes
-  Block 0       24 IPL bytes and a disk loader
-  Block 1       memory from address 200
-  Blocks 2-12   the nucleus, from address 1000
+How the disk is laid out
+  Blocks 0-16     the system
+  Blocks 17-63    spare, for the system to grow
+  Blocks 64-71    the file list
+  Blocks 72-4095  files
 
 Halt codes
   600D  the operator typed HALT
@@ -40,17 +46,14 @@ Halt codes
   C0E1  no console found at device 0009
   C0E2  the console reported an error
 
-An IPL from a disk that has no system on it fails with a message from
-Hercules. IPL from the card reader and use /install first.
-
 Files
-  ipl6.asm        the assembler source
-  ipl6.lst        the assembly listing
-  ipl6.deck       the 71-card IPL deck
-  system.disk     the blank disk
+  ipl7.asm        the assembler source
+  ipl7.lst        the assembly listing
+  ipl7.deck       the 98-card IPL deck
+  system.disk     a blank disk
   mkdeck.py       turns the assembled image into the deck
-  milestone6.cnf  the Hercules configuration
+  milestone7.cnf  the Hercules configuration
 
 To rebuild it (needs Python 3 and SATK, https://github.com/s390guy/SATK):
-  python <SATK>/tools/asma.py -t s390 -d -i ipl6.img -l ipl6.lst ipl6.asm
-  python mkdeck.py ipl6.img ipl6.deck
+  python <SATK>/tools/asma.py -t s390 -d -i ipl7.img -l ipl7.lst ipl7.asm
+  python mkdeck.py ipl7.img ipl7.deck

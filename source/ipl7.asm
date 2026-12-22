@@ -1,4 +1,4 @@
-         TITLE 'MILESTONE 6 - DISK, AND IPL FROM DISK'
+         TITLE 'MILESTONE 7 - A SIMPLE FILE SYSTEM'
 * ---------------------------------------------------------------------
 *  Original work. ESA/390, 31-bit. Runs on the bare machine.
 *
@@ -11,6 +11,12 @@
 *     Block 0      24 IPL bytes and the disk loader, read into 800
 *     Block 1      a copy of memory from 200
 *     Blocks 2-n   the nucleus, a copy of memory from 1000
+*
+*  Files
+*     Blocks 64-71 the file list: a heading, then 127 entries of 32
+*                  bytes. FILE, near the end, describes an entry.
+*     Blocks 72-   the files. Each one is a single unbroken run of
+*                  blocks. Each line in it is a length byte, then text.
 *
 *  Halt codes (the last word of the wait PSW)
 *     600D  the operator typed HALT
@@ -29,6 +35,8 @@
 * ---------------------------------------------------------------------
 IMG      START 0
 DISKBUF  EQU   X'A000'             One disk block, above the nucleus
+FILELIST EQU   X'B000'             The file list, 4096 bytes
+FILEBUF  EQU   X'10000'            The file being used, 32768 bytes
          USING IMG,0               Low memory needs no base register
 *
 *  Card 1: the first 24 bytes
@@ -128,6 +136,8 @@ INBUF    DS    CL80                What the operator typed
          DS    CL8                 Blanks, so that a scan always stops
 VERB     DS    CL8                 The command, in capitals
 DSKINFO  DS    XL32                What the disk says about itself
+FNAME    DS    CL16                The file name typed, in capitals
+OLDENTRY DS    F                   The entry of a file being replaced
 MEMCOPY  DS    XL16                Memory being displayed
          DS    X                   Spare byte for UNPK
 *
@@ -286,7 +296,16 @@ CMDCRASH DC    X'0000'             Not an instruction
 *  52 bits. We divide it into minutes, then days, then years.
 *
 CMDTIME  STCK  WORK
-         LM    2,3,WORK
+         BAL   11,FMTTIME
+         LA    2,TIMELINE
+         LA    3,TIMELEN
+         BAL   10,PRINT
+         B     PROMPT
+*
+*  FMTTIME: turn the clock value in WORK into words, in TIMELINE
+*     Uses: R2, R3, R6 to R9. Returns through R11.
+*
+FMTTIME  LM    2,3,WORK
          SRDL  2,12                R2 and R3 = microseconds since 1900
          D     2,MINUTEUS          R3 = minutes, R2 = what is left over
          LR    7,3
@@ -358,10 +377,7 @@ GOTMONTH CVD   7,WORK
          CVD   9,WORK
          UNPK  TDATE,WORK
          OI    TDATE+1,C'0'
-         LA    2,TIMELINE
-         LA    3,TIMELEN
-         BAL   10,PRINT
-         B     PROMPT
+         BR    11
 *
 *  WAIT n: sleep for n seconds, using the timer interrupt
 *
@@ -511,6 +527,23 @@ CMDWRITE BAL   11,NEEDDISK
          BNL   NOBLOCK
          C     7,SYSLAST
          BNH   SYSBLOCK            Do not let it overwrite the system
+         BAL   11,READLIST           or a file, if there are files
+         CLC   0(8,9),LISTMARK
+         BNE   WRITEOK
+         LA    6,NFILES
+         USING FILE,9
+WRITECHK LA    9,FILELEN(,9)
+         CLI   FILENAME,0
+         BE    WRITENXT
+         L     1,FILESTRT
+         CR    7,1
+         BL    WRITENXT            Before this file
+         A     1,FILEBLKS
+         CR    7,1
+         BL    FILEBLK             Inside it
+WRITENXT BCT   6,WRITECHK
+         DROP  9
+WRITEOK  DS    0H
          LA    4,1(,4)             Step over the blank before the text
          BCTR  5,0
          LTR   5,5
@@ -566,10 +599,348 @@ SYSBLOCK LA    2,SYSBLMSG
          LA    3,L'SYSBLMSG
          BAL   10,PRINT
          B     PROMPT
+FILEBLK  LA    2,FILBLMSG
+         LA    3,L'FILBLMSG
+         BAL   10,PRINT
+         B     PROMPT
 DISKERR  LA    2,DSKERMSG
          LA    3,L'DSKERMSG
          BAL   10,PRINT
          B     PROMPT
+*
+* ---------------------------------------------------------------------
+*  The file commands
+* ---------------------------------------------------------------------
+*  FORMAT YES: start a new, empty file list
+*
+CMDFORM  BAL   11,NEEDDISK
+         BAL   11,GETNAME
+         CLC   FNAME,YES
+         BNE   FORMWARN            Make sure it is really wanted
+         L     2,ALIST
+         LA    3,4095(,0)
+         LA    3,1(,3)             R3 = 4096
+         SR    5,5                 Clear the whole list
+         MVCL  2,4
+         L     9,ALIST
+         MVC   0(8,9),LISTMARK
+         BAL   11,WRITLIST
+         LA    2,FORMMSG
+         LA    3,L'FORMMSG
+         B     SAYDONE
+FORMWARN LA    2,WARNMSG
+         LA    3,L'WARNMSG
+         BAL   10,PRINT
+         LA    2,WARNMSG2
+         LA    3,L'WARNMSG2
+         B     SAYDONE
+*
+*  LIST: show every file, then the totals
+*
+CMDLIST  BAL   11,OPENLIST
+         USING FILE,9
+         LA    4,NFILES            R4 = entries left to look at
+         SR    5,5                 R5 = files found
+         L     7,DSKSIZE
+         S     7,FIRSTBLK          R7 = blocks free
+         STM   4,7,LISTREGS
+LISTNEXT LA    9,FILELEN(,9)
+         CLI   FILENAME,0          Is this entry in use?
+         BE    LISTSKIP
+         LM    4,7,LISTREGS
+         LA    5,1(,5)
+         S     7,FILEBLKS
+         STM   4,7,LISTREGS
+         MVC   LNAME,FILENAME
+         L     3,FILEBYTS
+         CVD   3,WORK
+         MVC   LSIZE,DIGITS
+         ED    LSIZE,WORK+4
+         MVC   WORK(4),FILETIME
+         XC    WORK+4(4),WORK+4
+         ST    9,LISTHERE          FMTTIME uses R9
+         BAL   11,FMTTIME
+         MVC   LTIME,TYEAR
+         LA    2,LISTLINE
+         LA    3,LISTLINL
+         BAL   10,PRINT
+         L     9,LISTHERE
+LISTSKIP L     4,LISTREGS
+         BCTR  4,0
+         ST    4,LISTREGS
+         LTR   4,4
+         BNZ   LISTNEXT
+         DROP  9
+         LM    4,7,LISTREGS
+         CVD   5,WORK
+         MVC   LCOUNT,DIGITS
+         ED    LCOUNT,WORK+4
+         CVD   7,WORK
+         MVC   LFREE,DIGITS
+         ED    LFREE,WORK+4
+         LA    2,TOTALS
+         LA    3,TOTALSL
+         B     SAYDONE
+*
+*  SHOW name: print a file
+*
+CMDSHOW  BAL   11,OPENLIST
+         BAL   11,NEEDNAME
+         BAL   11,FINDFILE
+         LTR   9,9
+         BZ    NOFILE
+         USING FILE,9
+         MVI   LOCFILE,X'06'
+         MVI   FMOVE,X'42'
+         BAL   11,FILEIO
+         L     6,AFILEBUF          R6 = next line
+         LR    7,6
+         A     7,FILEBYTS          R7 = the end of the file
+         DROP  9
+SHOWLINE CR    6,7
+         BNL   PROMPT
+         SR    3,3
+         IC    3,0(,6)             The length byte
+         LA    2,1(,6)
+         LA    6,1(3,6)            Move on to the line after it
+         LTR   3,3
+         BNZ   SHOWIT
+         LA    2,BLANKS            The console cannot print nothing,
+         LA    3,1                   so print one blank instead
+SHOWIT   BAL   10,PRINT
+         B     SHOWLINE
+*
+*  DELETE name
+*
+CMDDEL   BAL   11,OPENLIST
+         BAL   11,NEEDNAME
+         BAL   11,FINDFILE
+         LTR   9,9
+         BZ    NOFILE
+         XC    0(FILELEN,9),0(9)   Its blocks are now free too
+         BAL   11,WRITLIST
+         LA    2,DELMSG
+         LA    3,L'DELMSG
+         B     SAYDONE
+*
+*  SAVE name: take lines from the operator until one is just a period
+*
+CMDSAVE  BAL   11,OPENLIST
+         BAL   11,NEEDNAME
+         BAL   11,FINDFILE
+         ST    9,OLDENTRY          Zero if this is a new file
+         LTR   9,9
+         BNZ   SAVEOLD
+         BAL   11,FINDFREE         Is there room in the list?
+         LTR   9,9
+         BZ    LISTFULL
+         B     SAVEASK
+SAVEOLD  LA    2,REPLMSG
+         LA    3,L'REPLMSG
+         BAL   10,PRINT
+SAVEASK  LA    2,SAVEMSG
+         LA    3,L'SAVEMSG
+         BAL   10,PRINT
+         L     2,AFILEBUF
+         L     3,FILEMAX
+         SR    5,5                 Clear the buffer
+         MVCL  2,4
+         L     6,AFILEBUF          R6 = where the next line goes
+         SR    7,7                 R7 = bytes so far
+SAVELINE LA    2,LINECH
+         LA    3,L'LINECH
+         BAL   10,PRINT
+         BAL   10,READ
+         C     3,ONE
+         BNE   SAVETEXT
+         CLI   INBUF,C'.'
+         BE    SAVEEND
+SAVETEXT LA    8,1(3,7)            Bytes, once this line is added
+         C     8,FILEMAX
+         BH    SAVEBIG
+         STC   3,0(,6)
+         LTR   1,3
+         BZ    SAVENEXT            An empty line has no text to move
+         BCTR  1,0
+         EX    1,MOVELINE
+SAVENEXT LA    6,1(3,6)
+         LR    7,8
+         B     SAVELINE
+MOVELINE MVC   1(0,6),INBUF
+SAVEBIG  LA    2,BIGMSG            Keep what we have so far
+         LA    3,L'BIGMSG
+         BAL   10,PRINT
+SAVEEND  LTR   7,7
+         BZ    SAVENONE
+*
+*  Find a run of free blocks: start at the first one, and move past
+*  each file that is in the way
+*
+         LA    8,511(,7)
+         SRL   8,9                 R8 = blocks needed
+         L     6,FIRSTBLK          R6 = where it might go
+FITAGAIN LR    3,6
+         AR    3,8                 R3 = just past where it would end
+         C     3,DSKSIZE
+         BH    DISKFULL
+         L     9,ALIST
+         LA    4,NFILES
+         USING FILE,9
+FITNEXT  LA    9,FILELEN(,9)
+         CLI   FILENAME,0
+         BE    FITSKIP
+         L     1,FILESTRT
+         CR    1,3
+         BNL   FITSKIP             This file is after our place
+         A     1,FILEBLKS
+         CR    1,6
+         BNH   FITSKIP             This file is before our place
+         LR    6,1                 In the way: try just past it
+         B     FITAGAIN
+FITSKIP  BCT   4,FITNEXT
+*
+*  Write the file first, and only then the list. If something goes
+*  wrong in between, any old version is still intact.
+*
+         L     9,OLDENTRY
+         LTR   9,9
+         BNZ   SAVEPUT
+         BAL   11,FINDFREE
+SAVEPUT  MVC   FILENAME,FNAME
+         ST    6,FILESTRT
+         ST    8,FILEBLKS
+         ST    7,FILEBYTS
+         STCK  WORK
+         MVC   FILETIME,WORK
+         MVI   LOCFILE,X'01'
+         MVI   FMOVE,X'41'
+         BAL   11,FILEIO
+         BAL   11,WRITLIST
+         DROP  9
+         LA    2,SAVEDMSG
+         LA    3,L'SAVEDMSG
+         B     SAYDONE
+SAVENONE LA    2,NONEMSG
+         LA    3,L'NONEMSG
+         B     SAYDONE
+DISKFULL LA    2,FULLMSG
+         LA    3,L'FULLMSG
+         B     SAYDONE
+LISTFULL LA    2,LFULLMSG
+         LA    3,L'LFULLMSG
+         B     SAYDONE
+NOFILE   LA    2,NOFILMSG
+         LA    3,L'NOFILMSG
+SAYDONE  BAL   10,PRINT
+         B     PROMPT
+*
+* ---------------------------------------------------------------------
+*  Subroutines for files. All return through R11.
+* ---------------------------------------------------------------------
+*  OPENLIST: read the file list, and make sure there is one
+*     Out:  R9 = its address
+*
+OPENLIST ST    11,OPENRET
+         BAL   11,NEEDDISK
+         BAL   11,READLIST
+         L     11,OPENRET
+         CLC   0(8,9),LISTMARK
+         BER   11
+         LA    2,NOLSTMSG
+         LA    3,L'NOLSTMSG
+         B     SAYDONE
+*
+*  READLIST and WRITLIST: read or write the file list
+*     Out:  R9 = its address. Uses R1, R2, R10, R14.
+*
+READLIST MVI   LOCLIST,X'06'
+         MVI   LMOVE,X'42'
+         B     LISTIO
+WRITLIST MVI   LOCLIST,X'01'
+         MVI   LMOVE,X'41'
+LISTIO   LA    2,LISTPGM
+         BAL   10,DISKIO
+         CLI   IODONE,1
+         BNE   DISKERR
+         L     9,ALIST
+         BR    11
+*
+*  FILEIO: read or write the file whose entry is at R9. The caller
+*  sets the two command codes. Uses R1, R2, R10, R14.
+*
+         USING FILE,9
+FILEIO   MVC   LOCFILE+4(4),FILESTRT
+         L     1,FILEBLKS
+         STH   1,LOCFILE+2
+         SLL   1,9                 Blocks to bytes
+         STH   1,FMOVE+6
+         LA    2,FILEPGM
+         BAL   10,DISKIO
+         CLI   IODONE,1
+         BNE   DISKERR
+         BR    11
+*
+*  FINDFILE: look for the file called FNAME
+*  FINDFREE: look for an entry that is not in use
+*     Out:  R9 = the entry, or zero. Uses R4.
+*
+FINDFILE L     9,ALIST
+         LA    4,NFILES
+FINDF1   LA    9,FILELEN(,9)
+         CLC   FILENAME,FNAME
+         BER   11
+         BCT   4,FINDF1
+         SR    9,9
+         BR    11
+FINDFREE L     9,ALIST
+         LA    4,NFILES
+FINDF2   LA    9,FILELEN(,9)
+         CLI   FILENAME,0
+         BER   11
+         BCT   4,FINDF2
+         SR    9,9
+         BR    11
+         DROP  9
+*
+*  NEEDNAME: like GETNAME, but insist on a good name
+*  GETNAME:  copy the next word on the command line to FNAME
+*     In:   R4 = where to look, R5 = characters left
+*     Out:  FNAME in capitals; R8 = its length, or 17 if too long
+*     Uses: R1, R6
+*
+NEEDNAME ST    11,OPENRET
+         BAL   11,GETNAME
+         L     11,OPENRET
+         LTR   8,8
+         BZ    BADNAME
+         C     8,SIXTEEN
+         BNHR  11
+BADNAME  LA    2,NAMEMSG
+         LA    3,L'NAMEMSG
+         B     SAYDONE
+GETNAME  MVC   FNAME,BLANKS
+         LA    6,FNAME
+         SR    8,8
+NAMESKIP LTR   5,5
+         BNPR  11                  End of the line
+         CLI   0(4),C' '
+         BNE   NAMECHAR
+         LA    4,1(,4)
+         BCTR  5,0
+         B     NAMESKIP
+NAMECHAR LA    8,1(,8)
+         C     8,SIXTEEN
+         BHR   11                  Too long
+         MVC   0(1,6),0(4)
+         OI    0(6),X'40'          Make it a capital
+         LA    6,1(,6)
+         LA    4,1(,4)
+         BCTR  5,0
+         LTR   5,5
+         BNPR  11
+         CLI   0(4),C' '
+         BNE   NAMECHAR
+         BR    11
 *
 *  GETNUM: read the next number on the command line
 *     In:   R4 = where to look, R5 = characters left, RADIX = 10 or 16
@@ -889,6 +1260,12 @@ SIZECCW  DC    X'64',AL3(DSKINFO),X'20000020'      What are you?
 BLOCKPGM DC    X'63',AL3(DXDATA),X'40000010'
          DC    X'43',AL3(LOCDATA),X'40000008'
 MOVECCW  DC    X'42',AL3(DISKBUF),X'00000200'
+LISTPGM  DC    X'63',AL3(DXDATA),X'40000010'
+         DC    X'43',AL3(LOCLIST),X'40000008'
+LMOVE    DC    X'42',AL3(FILELIST),X'00001000'
+FILEPGM  DC    X'63',AL3(DXDATA),X'40000010'
+         DC    X'43',AL3(LOCFILE),X'40000008'
+FMOVE    DC    X'42',AL3(FILEBUF),X'00000000'
 INSTPGM  DC    X'63',AL3(DXDATA),X'40000010'
          DC    X'43',AL3(LOCNUC),X'40000008'
          DC    X'41',AL3(NUC),X'4000',AL2(NUCBLKS*512)
@@ -927,13 +1304,23 @@ BOOTSID  DC    F'0'                The device we were IPLed from
 DSKSID   DC    F'0'                Zero if there is no disk
 IOSID    DC    F'0'                The device we are waiting for
 DSKSIZE  DC    F'0'
-SYSLAST  DC    F'63'               The last block kept for the system
+SYSLAST  DC    F'71'               The last block kept for the system
 ADISKBUF DC    A(DISKBUF)
 DXDATA   DC    XL12'00'            From block 0, writing allowed
 DXLAST   DC    F'0'                  to here
 LOCDATA  DS    0F
 LOCOP    DC    X'06',X'00',H'1'    Operation, and one block
 LOCBLOCK DC    F'0'                Which block
+LOCLIST  DC    X'0600',H'8',F'64'  The 8 blocks of the file list
+LOCFILE  DC    X'0600',H'0',F'0'   Filled in by FILEIO
+FIRSTBLK DC    F'72'               Where files may begin
+ALIST    DC    A(FILELIST)
+AFILEBUF DC    A(FILEBUF)
+FILEMAX  DC    F'32768'
+ONE      DC    F'1'
+OPENRET  DC    F'0'
+LISTHERE DC    F'0'
+LISTREGS DC    4F'0'
 LOCBOOT  DC    X'0100',H'1',F'0'   Write 1 block at block 0
 LOCLOW   DC    X'0100',H'1',F'1'   Write 1 block at block 1
 LOCNUC   DC    X'0100',AL2(NUCBLKS),F'2'   Write the rest from block 2
@@ -956,7 +1343,7 @@ HINT     DC    C'Type HELP for a list of commands.'
 PROMPTCH DC    C'>'
 NOTKNOWN DC    C'I do not know that command. Type HELP for a list.'
 GOODBYE  DC    C'Goodbye.'
-BLANKS   DC    CL8' '
+BLANKS   DC    CL16' '
 LOADMSG  DC    C'Loaded from device '
 LOADDEV  DC    CL4' '
 LOADLEN  EQU   *-LOADMSG
@@ -965,20 +1352,54 @@ DISKMSG  DC    C'Disk 0120 has'
 DISKNUM  DC    CL8' '
          DC    C' blocks of 512 bytes.'
 DISKMSGL EQU   *-DISKMSG
-DISKMSG2 DC    C'Blocks 0 to 63 are kept for the system.'
+DISKMSG2 DC    C'Blocks 0 to 71 hold the system and the file list.'
 READUSE  DC    C'Use READ with a block number, such as READ 100'
 WRITEUSE DC    C'Use WRITE with a block and text, such as WRITE 100 Hello'
 WROTE    DC    C'Written.'
 INSTMSG  DC    C'The system is on the disk. You can now IPL from 0120.'
 NODSKMSG DC    C'There is no usable disk at 0120.'
 NOBLKMSG DC    C'The disk has no such block. DISK shows its size.'
-SYSBLMSG DC    C'Blocks 0 to 63 are kept for the system.'
+SYSBLMSG DC    C'Blocks 0 to 71 hold the system and the file list.'
+FILBLMSG DC    C'That block belongs to a file.'
+LISTMARK DC    CL8'FILES 01'       Marks a disk that has a file list
+YES      DC    CL16'YES'
+FORMMSG  DC    C'The disk is ready for files.'
+WARNMSG  DC    C'This erases every file on the disk, but not the system.'
+WARNMSG2 DC    C'To go ahead, type FORMAT YES'
+LISTLINE DS    0C
+LNAME    DC    CL16' '
+LSIZE    DC    CL8' '
+         DC    C'  '
+LTIME    DC    CL20' '
+LISTLINL EQU   *-LISTLINE
+TOTALS   DC    C'Files:'
+LCOUNT   DC    CL8' '
+         DC    C'   Free blocks:'
+LFREE    DC    CL8' '
+TOTALSL  EQU   *-TOTALS
+DELMSG   DC    C'Deleted.'
+SAVEMSG  DC    C'Type your text. End with a line that is just a period.'
+REPLMSG  DC    C'This will replace the file of that name.'
+LINECH   DC    C':'
+SAVEDMSG DC    C'Saved.'
+NONEMSG  DC    C'No text, so nothing was saved.'
+BIGMSG   DC    C'The file is full. Saving all but that last line.'
+FULLMSG  DC    C'There is not enough free space on the disk.'
+LFULLMSG DC    C'The file list is full. Delete a file first.'
+NOFILMSG DC    C'There is no file of that name. LIST shows them all.'
+NOLSTMSG DC    C'This disk is not set up for files. Type FORMAT YES'
+NAMEMSG  DC    C'Give a file name of 1 to 16 characters.'
 DSKERMSG DC    C'The disk reported an error.'
 HELPTEXT DC    CL44'HELP     Show this list'
          DC    CL44'ECHO     Repeat whatever you type after it'
          DC    CL44'TIME     Show the day, date and time'
          DC    CL44'WAIT     Sleep: WAIT seconds (1 to 60)'
          DC    CL44'MEM      Show memory: MEM address length'
+         DC    CL44'LIST     List your files'
+         DC    CL44'SHOW     Print a file: SHOW name'
+         DC    CL44'SAVE     Type in a file: SAVE name'
+         DC    CL44'DELETE   Delete a file: DELETE name'
+         DC    CL44'FORMAT   Prepare the disk for files'
          DC    CL44'DISK     Describe the disk'
          DC    CL44'READ     Show a disk block: READ block'
          DC    CL44'WRITE    Fill a block: WRITE block text'
@@ -992,6 +1413,11 @@ COMMANDS DC    CL8'HELP',A(CMDHELP)
          DC    CL8'TIME',A(CMDTIME)
          DC    CL8'WAIT',A(CMDWAIT)
          DC    CL8'MEM',A(CMDMEM)
+         DC    CL8'LIST',A(CMDLIST)
+         DC    CL8'SHOW',A(CMDSHOW)
+         DC    CL8'SAVE',A(CMDSAVE)
+         DC    CL8'DELETE',A(CMDDEL)
+         DC    CL8'FORMAT',A(CMDFORM)
          DC    CL8'DISK',A(CMDDISK)
          DC    CL8'READ',A(CMDREAD)
          DC    CL8'WRITE',A(CMDWRITE)
@@ -1132,4 +1558,15 @@ NUCEND   DS    0X
 BTIRB    EQU   BOOTBLK+512         Just after the block, once at 800
 NUCBLKS  EQU   (NUCEND-NUC+511)/512
 NCARDS   EQU   (NUCEND-NUC+79)/80
+*
+*  One entry in the file list. A free entry is all zeros.
+*
+FILE     DSECT
+FILENAME DS    CL16
+FILESTRT DS    F                   Its first block
+FILEBLKS DS    F                   How many blocks it has
+FILEBYTS DS    F                   How many bytes are used
+FILETIME DS    XL4                 When it was saved
+FILELEN  EQU   *-FILE
+NFILES   EQU   4096/FILELEN-1
          END   IMG
