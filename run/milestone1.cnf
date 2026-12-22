@@ -1,6 +1,0 @@
-# Milestone 1: IPL a card deck and halt
-ARCHMODE  ESA/390
-MAINSIZE  16
-NUMCPU    1
-
-000C      3505    ipl1.deck ebcdic
