@@ -1,8 +1,8 @@
-# Milestone 2: load a nucleus and print a greeting
+# Milestone 3: interrupt handlers and an error report
 ARCHMODE  ESA/390
 MAINSIZE  16
 NUMCPU    1
 
 # The operator console. It appears in the Hercules window itself.
 0009      3215-C  /
-000C      3505    ipl2.deck ebcdic
+000C      3505    ipl3.deck ebcdic

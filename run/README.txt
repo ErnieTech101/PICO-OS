@@ -1,33 +1,39 @@
-MILESTONE 2: load a nucleus and greet the operator
+MILESTONE 3: interrupt handlers and an error report
 
 To run it (Hercules 3.x or 4.x, from this folder):
-  1. hercules -f milestone2.cnf
+  1. hercules -f milestone3.cnf
   2. At the Hercules prompt, type:  ipl 000c
-  3. You should see:
-        Hello. A new system is awake.
-        Loaded from device 000C
-     followed by a disabled wait state with PSW 000A0000 0000600D.
-     Hercules 4.x puts a / in front of each console line.
+  3. The system greets you, then runs a deliberate bug and reports it:
+        *** PROGRAM CHECK       0001 Not an instruction
+        Failed at  0000105C
+        PSW        00080000 8000105E
+        Regs 0     ........ ........ 22222222 33333333
+        Regs 4     44444444 55555555 66666666 77777777
+        Regs 8     88888888 99999999 ........ ........
+     It then halts with PSW 000A0000 00000BAD. This time, that is success.
   4. Type:  quit
 
+Hercules prints its own trace of the bug just before our report. The two
+should agree.
+
 To IPL a second time, put the deck back in the reader first:
-        devinit 000c ipl2.deck ebcdic
+        devinit 000c ipl3.deck ebcdic
         ipl 000c
 
 Halt codes
-  600D  success
-  0BAD  a program check: our code had a bug
+  0BAD  a bug: read the report on the console
+  DEAD  a machine check: the (virtual) hardware failed
   10AD  the loader could not read the deck
   C0E1  no console found at device 0009
   C0E2  the console reported an error
 
 Files
-  ipl2.asm        the assembler source
-  ipl2.lst        the assembly listing
-  ipl2.deck       the 7-card IPL deck, ready to run
+  ipl3.asm        the assembler source
+  ipl3.lst        the assembly listing (look up 0000105C here)
+  ipl3.deck       the 20-card IPL deck, ready to run
   mkdeck.py       turns the assembled image into the deck
-  milestone2.cnf  the Hercules configuration
+  milestone3.cnf  the Hercules configuration
 
 To rebuild it (needs Python 3 and SATK, https://github.com/s390guy/SATK):
-  python <SATK>/tools/asma.py -t s390 -d -i ipl2.img -l ipl2.lst ipl2.asm
-  python mkdeck.py ipl2.img ipl2.deck
+  python <SATK>/tools/asma.py -t s390 -d -i ipl3.img -l ipl3.lst ipl3.asm
+  python mkdeck.py ipl3.img ipl3.deck
