@@ -1,0 +1,21 @@
+PICO/OS EDITOR
+
+Type over the text to change it. Type over a line number to give one of
+these line commands, then press Enter:
+  I  insert    D  delete    R  repeat    C  copy    M  move
+  A number after it means so many lines: I5, D3, R10
+  C and M need a place: A after this line, or B before it
+  DD, RR, CC and MM mark a block: one at its first line, one at its last
+
+On the > line:
+  FIND word           look for it. PF5 finds the next one
+  CHANGE old new      change it. PF6 changes the next one
+  CHANGE old new ALL  change every one. Quotes hold blanks: 'two words'
+  SAVE   END   CANCEL (do not save)   RESET (forget line commands)
+  TOP    BOTTOM       or the number of a line
+
+PF12 jumps between the text and the > line, and back to the same place.
+PF3 saves and ends. PF7 and PF8 move up and down. PF11 shows columns 9
+to 80, and PF10 goes back. After CANCEL, EDIT alone goes back.
+
+Press Enter to go back to your text.

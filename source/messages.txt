@@ -86,6 +86,13 @@ PTM003W  TERMINAL LEFT, SO ITS WORK WAS STOPPED
 Someone closed a 3270 while a command or program was waiting for them.
 PICO/OS stopped it, so that the console could be used again.
 
+PTM004I  LOGGED OFF
+The terminal shows the welcome screen again. You can close the emulator,
+or type a new command.
+
+PTM005E  LOGOFF IS FOR A 3270
+The console stays connected. HALT stops PICO/OS.
+
 PDS001I  THE DISK IS READY
 PICO/OS found the disk and its file list. The volume is the name of the
 disk itself, as opposed to the files on it.
@@ -199,7 +206,7 @@ WRITE needs a block number and some text to put there.
 PDS032E  NO SUCH BLOCK
 The number is past the end of the disk.
 
-PDS033E  BLOCKS 0 TO 71 ARE KEPT FOR THE SYSTEM
+PDS033E  BLOCKS 0 TO 103 ARE KEPT FOR THE SYSTEM
 WRITE does not touch them, because they hold the core and the file list.
 
 PDS034E  THAT BLOCK BELONGS TO A FILE
@@ -208,12 +215,98 @@ WRITE does not touch blocks that hold files. Try a high number.
 PDS035I  DISK 0120 HAS
 The size of the disk. Each block holds 512 bytes.
 
-PDS036I  BLOCKS 0 TO 71 ARE KEPT FOR THE SYSTEM
+PDS036I  BLOCKS 0 TO 103 ARE KEPT FOR THE SYSTEM
 They hold the core and the file list. Your files come after them.
 
 PDS037I  SYSTEM FILES ARE NOW PICO1
 The disk came from milestone 9. Files that began with SYS now begin with
 PICO1, and the volume is called PICRES. Your own files are as they were.
+
+PED001E  USE EDIT LIKE THIS: EDIT NOTES
+EDIT needs the name of a file. If the file does not exist, EDIT makes it.
+
+PED002E  EDIT NEEDS A 3270 SCREEN
+The console works line by line. Connect a 3270 terminal and type EDIT
+there. On the console, SAVE makes a text.
+
+PED003W  TEXT NOT SAVED YET
+The last text that was edited has changes that are not on the disk. EDIT
+alone goes back to it. Type EDIT with the new name again to drop them.
+
+PED004E  IT HAS A LINE OF MORE THAN 80 CHARACTERS
+The editor would have to cut that line short, so it leaves the file alone.
+
+PED005W  EDITING WAS INTERRUPTED
+A key or the operator stopped the editor. The text is still in memory:
+EDIT alone goes back to it. HALT or an IPL would lose it.
+
+PED006W  NOT SAVED
+You used CANCEL, so the file is as it was. If that was a mistake, type
+EDIT alone, before you edit something else.
+
+PED007I  NOTHING WAS CHANGED
+There was nothing to save, so the file is as it was.
+
+PED008I  A NEW FILE
+There is no file with that name yet. It is made when you save.
+
+PED009E  NOT AN EDIT COMMAND
+The line beginning with > takes FIND, CHANGE, SAVE, END, CANCEL, TOP,
+BOTTOM, RESET, HELP or a line number. For the others, end the edit first.
+
+PED010E  NOT A LINE COMMAND
+On a line number you can type I, D, R, C, M, A, B, DD, RR, CC or MM.
+Correct it, or type RESET on the line beginning with >.
+
+PED011I  NOW MARK THE OTHER END OF THE BLOCK
+DD, RR, CC and MM go on the first and on the last line of the block. You
+can scroll in between. RESET forgets the mark.
+
+PED012I  MARK LINES (C OR M) AND A PLACE (A OR B)
+A copy or a move needs both: C or M on the lines, and A (after) or B
+(before) where they should go. You can scroll in between.
+
+PED013E  THAT DOES NOT WORK ON THIS LINE
+The lines at the top and the end are not part of the text. The top takes
+only I and A, the end only B.
+
+PED014E  ONE COPY OR MOVE AT A TIME, PLEASE
+There are too many marks to know what you mean. Type RESET and start again.
+
+PED015E  LINES CANNOT MOVE INTO THEMSELVES
+The place you marked is inside the lines you want to copy or move.
+
+PED016I  FOUND AFTER GOING BACK TO THE TOP
+There were no more below the cursor, so the search went on from line 1.
+
+PED017W  NOT FOUND
+The text does not have it. Capitals make no difference to FIND.
+
+PED018W  THE LINE WOULD BECOME TOO LONG
+With the new words the line would pass 80 characters. It is unchanged.
+
+PED019I  CHANGED
+How many were changed. With a W, some lines were left as they were,
+because they would have passed 80 characters.
+
+PED020E  USE FIND WORD OR CHANGE OLD NEW ALL
+Put quotes around words with blanks in them: CHANGE 'OLD CAT' 'NEW DOG'
+
+PED021E  TOO BIG TO SAVE
+A file can hold 32768 bytes. Every line takes its length plus one. Delete
+some lines, or move them to another file.
+
+PED022E  THERE IS NO ROOM FOR SO MANY LINES
+A text can have at most 10000 lines in the editor.
+
+PED023E  A TEXT CAN HAVE AT MOST 10000 LINES
+The file has more lines than the editor can hold.
+
+PED024E  EDIT NEEDS A MACHINE WITH 4 MB OF MEMORY
+Change MAINSIZE in the Hercules configuration to 4 or more, then IPL.
+
+PED025E  THE HELP IS MISSING: PICO1.EDIT.TEXT
+Load it from the cards in edithelp.txt. The editor works without it.
 
 PJL001I  JOB STARTED
 The whole job has been checked, and the first step is about to run.

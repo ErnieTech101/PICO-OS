@@ -10,12 +10,13 @@
 *  Or, once INSTALL has copied the system to disk
 *     Block 0      24 IPL bytes and the disk loader, read into 800
 *     Block 1      a copy of memory from 200
-*     Blocks 2-n   the core, a copy of memory from 1000
+*     Blocks 2-55  the core, a copy of memory from 1000
+*     Blocks 72-   the rest of it, up to block 103
 *
 *  Files
 *     Blocks 56-71 the file list: a heading, then 127 entries of 64
 *                  bytes. FILE, near the end, describes an entry.
-*     Blocks 72-   the files. Each one is a single unbroken run of
+*     Blocks 104-  the files. Each one is a single unbroken run of
 *                  blocks. Each line in it is a length byte, then text.
 *
 *  The parts of the system
@@ -82,6 +83,13 @@ JOBBUF   EQU   X'30000'            The job being run, 32768 bytes
 TERMTAB  EQU   X'90000'            One TERM entry for each 3270
 TERMOUT  EQU   X'98000'            What we send to a 3270
 TERMIN   EQU   X'99000'            What a 3270 sends to us
+EDLINES  EQU   X'100000'           The editor: its lines,
+EDTAB    EQU   X'200000'             their order,
+EDFREE   EQU   X'210000'             the free ones,
+EDTEMP   EQU   X'220000'             lines on their way,
+EDSCR    EQU   X'9A000'              the screen as it came back,
+EDDISP   EQU   X'9B000'              the numbers we showed,
+EDWORK   EQU   X'9B200'              and a work area
 LOGBUF   EQU   X'80000'            The system log, 32768 bytes
 DDBUFS   EQU   X'40000'            Lines for the DD statements: 8 areas
 *                                    of 32768 bytes
@@ -411,7 +419,7 @@ LOOKUP   LA    4,1(,4)             Step over the one blank after it
          SR    5,4                 R5 = length of the rest
          BNM   LOOKUP2
          SR    5,5                 There was nothing after it
-LOOKUP2  LA    6,COMMANDS
+LOOKUP2  L     6,ACOMMAND
          LA    7,NCOMMAND
 TRYCMD   CLC   VERB,0(6)
          BE    RUNCMD
@@ -741,8 +749,39 @@ WRITHELP LA    2,WRITEUSE-MSGS
 *  INSTALL: copy the running system to the disk, and list it there as
 *  PICO1.CORE
 *
+*  Before milestone 12, files could begin at block 72. The core needs
+*  blocks 72 to 103 now, so files there move out of the way first.
+*
 CMDINST  BAL   11,NEEDDISK
-         LA    2,INSTPGM
+INSTAGN  BAL   11,READLIST
+         CLC   0(8,9),LISTMARK
+         BNE   INSTPUT             No file list, so no files
+         USING FILE,9
+         LA    4,NFILES
+INSTNEXT LA    9,FILELEN(,9)
+         CLI   FILENAME,0
+         BE    INSTSKIP
+         CLI   FILETYPE,2
+         BE    INSTSKIP
+         CLC   FILESTRT,FIRSTBLK
+         BNL   INSTSKIP
+         MVC   HOLDINFO(8),FILEBYTS  Its true length, and when saved
+         MVI   LOCFILE,X'06'
+         MVI   FMOVE,X'42'
+         BAL   11,FILEIO
+         MVC   FNAME,FILENAME
+         MVC   NEWTYPE,FILETYPE
+         ST    9,OLDENTRY
+         LH    7,FILEBLKS          Keep all its blocks
+         SLL   7,9
+         BAL   11,PUTFILE
+         L     9,OLDENTRY
+         MVC   FILEBYTS(8),HOLDINFO
+         BAL   11,WRITLIST
+         B     INSTAGN
+INSTSKIP BCT   4,INSTNEXT
+         DROP  9
+INSTPUT  LA    2,INSTPGM
          BAL   10,DISKIO
          CLI   IODONE,1
          BNE   DISKERR
@@ -873,7 +912,7 @@ LISTNEXT LA    9,FILELEN(,9)
          BE    LISTSKIP
          LM    4,7,LISTREGS
          LA    5,1(,5)
-         CLI   FILETYPE,2          The core is in the first 72 blocks,
+         CLI   FILETYPE,2          The core is in the system blocks,  
          BE    LISTCORE              which are not counted as free
          SH    7,FILEBLKS
 LISTCORE STM   4,7,LISTREGS
@@ -3174,7 +3213,9 @@ FILEPGM  DC    X'63',AL3(DXDATA),X'40000010'
 FMOVE    DC    X'42',AL3(FILEBUF),X'00000000'
 INSTPGM  DC    X'63',AL3(DXDATA),X'40000010'
          DC    X'43',AL3(LOCCORE),X'40000008'
-         DC    X'41',AL3(CORE),X'4000',AL2(COREBLKS*512)
+         DC    X'41',AL3(CORE),X'4000',AL2(PART1*512)
+         DC    X'43',AL3(LOCCORE2),X'40000008'
+         DC    X'41',AL3(CORE+PART1*512),X'4000',AL2(PART2*512)
          DC    X'43',AL3(LOCLOW),X'40000008'
          DC    X'41',AL3(LOADER),X'40000200'
          DC    X'43',AL3(LOCBOOT),X'40000008'
@@ -3190,6 +3231,7 @@ USERHIGH DC    A(USERMEM+65536)
 AARGS    DC    A(USERARGS)
 ABACK    DC    A(USERBACK)
 AHELP    DC    A(HELPTEXT)
+ACOMMAND DC    A(COMMANDS)
 AMSGS    DC    A(MSGS)
 ANAMES   DC    A(NAMES)
 AREADABL DC    A(READABLE)
@@ -3233,7 +3275,7 @@ ATERMTAB DC    A(TERMTAB)
 ATERMADM DC    A(TERMADM)
 IOSID    DC    F'0'                The device we are waiting for
 DSKSIZE  DC    F'0'
-SYSLAST  DC    F'71'               The last block kept for the system
+SYSLAST  DC    F'103'              The last block kept for the system
 ADISKBUF DC    A(DISKBUF)
 DXDATA   DC    XL12'00'            From block 0, writing allowed
 DXLAST   DC    F'0'                  to here
@@ -3242,7 +3284,7 @@ LOCOP    DC    X'06',X'00',H'1'    Operation, and one block
 LOCBLOCK DC    F'0'                Which block
 LOCLIST  DC    X'0600',H'16',F'56'  The 16 blocks of the file list
 LOCFILE  DC    X'0600',H'0',F'0'   Filled in by FILEIO
-FIRSTBLK DC    F'72'               Where files may begin
+FIRSTBLK DC    F'104'              Where files may begin
 ALIST    DC    A(FILELIST)
 AFILEBUF DC    A(FILEBUF)
 FILEMAX  DC    F'32768'
@@ -3330,10 +3372,12 @@ SLASHES  DC    C'//'
 INSTREND DC    C'/*'
 FOURDIGS DC    X'402020202120'
 LISTHERE DC    F'0'
+HOLDINFO DC    2F'0'
 LISTREGS DC    4F'0'
 LOCBOOT  DC    X'0100',H'1',F'0'   Write 1 block at block 0
 LOCLOW   DC    X'0100',H'1',F'1'   Write 1 block at block 1
-LOCCORE  DC    X'0100',AL2(COREBLKS),F'2'  Write the rest from block 2
+LOCCORE  DC    X'0100',AL2(PART1),F'2'  The core, from block 2
+LOCCORE2 DC    X'0100',AL2(PART2),F'72'  The rest, from 72
 CONDEV   DC    X'0009'
 DSKDEV   DC    X'0120'
 NAMESIZE DC    H'22'
@@ -3352,6 +3396,9 @@ IODONE   DC    X'00'               0 waiting, 1 worked, 2 failed
 DISABLED DC    X'00'
 IOALLOW  DC    X'02'               I/O interrupts allowed
 CONATTN  DC    X'00'               1 if a console line is waiting
+EDSTATE  DC    X'00'               The editor: 1 in use, 2 saving
+EDLEFT   DC    X'00'               1 if it still has an old text, 2 if
+*                                    that was not saved
 KEYON    DC    X'01'               External interrupts allowed
 INUSER   DC    X'00'               1 if a program failed, not us
 NEWTYPE  DC    X'00'               Type of the file being saved
@@ -3431,29 +3478,6 @@ VOLMSG   DC    C'Volume '
 VOLNAME  DC    CL6' '
 VOLMSGL  EQU   *-VOLMSG
          DS    0F
-COMMANDS DC    CL8'HELP',A(CMDHELP)
-         DC    CL8'ECHO',A(CMDECHO)
-         DC    CL8'TIME',A(CMDTIME)
-         DC    CL8'WAIT',A(CMDWAIT)
-         DC    CL8'MEM',A(CMDMEM)
-         DC    CL8'LIST',A(CMDLIST)
-         DC    CL8'SHOW',A(CMDSHOW)
-         DC    CL8'SAVE',A(CMDSAVE)
-         DC    CL8'DELETE',A(CMDDEL)
-         DC    CL8'LOAD',A(CMDLOAD)
-         DC    CL8'RUN',A(CMDRUN)
-         DC    CL8'SUBMIT',A(CMDSUB)
-         DC    CL8'USER',A(CMDUSER)
-         DC    CL8'EXPLAIN',A(CMDEXPL)
-         DC    CL8'LOG',A(CMDLOG)
-         DC    CL8'FORMAT',A(CMDFORM)
-         DC    CL8'DISK',A(CMDDISK)
-         DC    CL8'READ',A(CMDREAD)
-         DC    CL8'WRITE',A(CMDWRITE)
-         DC    CL8'INSTALL',A(CMDINST)
-         DC    CL8'CRASH',A(CMDCRASH)
-         DC    CL8'HALT',A(CMDHALT)
-NCOMMAND EQU   (*-COMMANDS)/12
 TIMELINE DS    0C
 TDAY     DC    CL10' '
 TYEAR    DC    CL4' '
@@ -3541,6 +3565,35 @@ NAMES    DC    CL22'(other)'
          DC    CL22'Decimal too large'
          DC    CL22'Decimal divide error'
 *
+*  The commands. LOOKUP finds this table through ACOMMAND.
+*
+         DS    0F
+COMMANDS DC    CL8'HELP',A(CMDHELP)
+         DC    CL8'ECHO',A(CMDECHO)
+         DC    CL8'TIME',A(CMDTIME)
+         DC    CL8'WAIT',A(CMDWAIT)
+         DC    CL8'MEM',A(CMDMEM)
+         DC    CL8'LIST',A(CMDLIST)
+         DC    CL8'SHOW',A(CMDSHOW)
+         DC    CL8'SAVE',A(CMDSAVE)
+         DC    CL8'EDIT',A(CMDEDIT)
+         DC    CL8'DELETE',A(CMDDEL)
+         DC    CL8'LOAD',A(CMDLOAD)
+         DC    CL8'RUN',A(CMDRUN)
+         DC    CL8'SUBMIT',A(CMDSUB)
+         DC    CL8'USER',A(CMDUSER)
+         DC    CL8'EXPLAIN',A(CMDEXPL)
+         DC    CL8'LOG',A(CMDLOG)
+         DC    CL8'FORMAT',A(CMDFORM)
+         DC    CL8'DISK',A(CMDDISK)
+         DC    CL8'READ',A(CMDREAD)
+         DC    CL8'WRITE',A(CMDWRITE)
+         DC    CL8'INSTALL',A(CMDINST)
+         DC    CL8'CRASH',A(CMDCRASH)
+         DC    CL8'LOGOFF',A(CMDLOFF)
+         DC    CL8'HALT',A(CMDHALT)
+NCOMMAND EQU   (*-COMMANDS)/12
+*
 *  The help text. It is out of reach of R12 and R13, so HELP finds it
 *  through AHELP.
 *
@@ -3552,6 +3605,7 @@ HELPTEXT DC    CL44'HELP     Show this list'
          DC    CL44'LIST     List your files'
          DC    CL44'SHOW     Print a file: SHOW name'
          DC    CL44'SAVE     Type in a file: SAVE name'
+         DC    CL44'EDIT     Edit a file on a 3270: EDIT name'
          DC    CL44'DELETE   Delete a file: DELETE name'
          DC    CL44'LOAD     Read a file from cards: LOAD name'
          DC    CL44'RUN      Run a program: RUN name text'
@@ -3565,6 +3619,7 @@ HELPTEXT DC    CL44'HELP     Show this list'
          DC    CL44'WRITE    Fill a block: WRITE block text'
          DC    CL44'INSTALL  Copy the system to disk'
          DC    CL44'CRASH    Hit a bug, to show the report'
+         DC    CL44'LOGOFF   Leave a 3270: back to the start'
          DC    CL44'HALT     Stop the system'
 NHELP    EQU   (*-HELPTEXT)/L'HELPTEXT
 *
@@ -3573,6 +3628,7 @@ NHELP    EQU   (*-HELPTEXT)/L'HELPTEXT
 *
 *     Prefix  PCR SYSCORE   PMM MEMADM   PCN CONSADM   PDS DSETADM
 *             PJL job language           PTL SYSTOOL   PTM TERMADM
+*             PED EDITADM
 *     Letter  I information  W warning  E error  S severe
 *
 *  EXPLAIN looks the number up in PICO1.MESSAGES.TEXT.
@@ -3624,13 +3680,21 @@ WROTE    DC    C'PDS029I BLOCK WRITTEN'
 READUSE  DC    C'PDS030E USE READ WITH A BLOCK, LIKE /READ 100'
 WRITEUSE DC    C'PDS031E USE WRITE LIKE THIS: /WRITE 100 HELLO'
 NOBLKMSG DC    C'PDS032E NO SUCH BLOCK. /DISK SHOWS THE SIZE'
-SYSBLMSG DC    C'PDS033E BLOCKS 0 TO 71 ARE KEPT FOR THE SYSTEM'
+SYSBLMSG DC    C'PDS033E BLOCKS 0 TO 103 ARE KEPT FOR THE SYSTEM'
 FILBLMSG DC    C'PDS034E THAT BLOCK BELONGS TO A FILE'
-DISKMSG2 DC    C'PDS036I BLOCKS 0 TO 71 ARE KEPT FOR THE SYSTEM'
+DISKMSG2 DC    C'PDS036I BLOCKS 0 TO 103 ARE KEPT FOR THE SYSTEM'
 CONV2MSG DC    C'PDS037I SYSTEM FILES ARE NOW PICO1, VOLUME PICRES'
 TERMMSG  DC    C'PTM001I THIS IS TERMINAL'
 TERMHINT DC    C'PTM002I TYPE HELP AND PRESS ENTER FOR HELP'
 LOSTMSG  DC    C'PTM003W TERMINAL LEFT, SO ITS WORK WAS STOPPED'
+MUSE     DC    C'PED001E USE EDIT LIKE THIS: EDIT NOTES'
+M3270    DC    C'PED002E EDIT NEEDS A 3270 SCREEN'
+MWAITING DC    C'PED003W TEXT NOT SAVED YET. EDIT GOES BACK TO'
+MLONGLN  DC    C'PED004E IT HAS A LINE OF MORE THAN 80 CHARACTERS'
+MMANY    DC    C'PED023E A TEXT CAN HAVE AT MOST 10000 LINES'
+MNOMEM   DC    C'PED024E EDIT NEEDS A MACHINE WITH 4 MB OF MEMORY'
+OFFMSG   DC    C'PTM004I LOGGED OFF. YOU CAN CLOSE THE TERMINAL NOW'
+OFFUSE   DC    C'PTM005E LOGOFF IS FOR A 3270. HERE, USE /HALT'
 NOTRUN   DC    C'PJL004E NOTHING WAS RUN'
 NODDMSG  DC    C'PJL005E THERE IS NO DD STATEMENT CALLED'
 DDUSEMSG DC    C'PJL006E THE PROGRAM CANNOT USE THIS DD THAT WAY:'
@@ -3664,7 +3728,8 @@ MLONG    DC    CL55'036A STATEMENT CAN HAVE AT MOST 80 CHARACTERS'
 *  TERMGO, which saves all the registers. It may use the core's own
 *  routines and constants, through R12, R13 and R15.
 *
-*  The screen has 24 lines of 80:
+*  The screen has 24 lines of 80, or more if the terminal can show
+*  them. SIZE finds out. With 24, they are:
 *     1       a title
 *     2       a rule
 *     3-22    the text, from TROWS
@@ -3688,11 +3753,14 @@ TERMADM  DS    0H
 *  TERMINIT: find every 3270 and greet it
 *
 TERMINIT ST    14,TERMRET
+         MVI   EDSTATE,0
+         MVI   EDLEFT,0
          L     9,ATERMTAB
          LA    7,TERMDEVS
          LA    8,MAXTERM
 INITNEXT XC    0(256,9),0(9)
          MVC   TLAST,BLANKS80
+         MVC   TNROWS,HNROWS
          LH    3,0(,7)
          BAL   10,FINDDEV
          ST    1,TSID
@@ -3705,7 +3773,11 @@ INITNEXT XC    0(256,9),0(9)
          STM   7,8,INITREGS
          BAL   10,WELCOME
          BAL   10,SHOWASK          This finds out if anyone is there
-         BAL   10,LOGTERM
+         CLI   TCONN,1
+         BNE   INITLOG
+         BAL   10,SIZE
+         BAL   10,SHOWASK
+INITLOG  BAL   10,LOGTERM
          L     9,CURTERM
          LM    7,8,INITREGS
 INITSKIP LA    9,TERMLEN(,9)
@@ -3723,8 +3795,37 @@ TERMHI   ST    14,TERMRET
          MVI   TREADY,0
          MVI   TATTN,0
          MVI   TCONN,1
+         BAL   10,SIZE
          BAL   10,WELCOME
          BAL   10,LOGTERM
+         L     14,TERMRET
+         BR    14
+*
+*  LOGOFF: clear the terminal for whoever comes next. This is a command,
+*  so it does not come through TERMGO, and finds its base in R6.
+*
+         USING CMDLOFF,6
+CMDLOFF  CLC   CURTERM,ZERO
+         BE    LOFFCON
+         LA    2,OFFMSG-MSGS       For the log only
+         A     2,AMSGS
+         LA    3,L'OFFMSG
+         BAL   14,LOGADD
+         L     9,CURTERM
+         MVC   TLAST,BLANKS80
+         LA    1,TERMOFF-TERMADM
+         BAL   14,TERMGO
+         B     PROMPT
+LOFFCON  LA    2,OFFUSE-MSGS
+         LA    3,L'OFFUSE
+         B     SAYDONE
+         DROP  6
+TERMOFF  ST    14,TERMRET
+         BAL   10,WELCOME
+         L     7,AMSGS
+         LA    7,OFFMSG-MSGS(,7)
+         LA    3,L'OFFMSG
+         BAL   10,ADDROW
          L     14,TERMRET
          BR    14
 *
@@ -3732,6 +3833,19 @@ TERMHI   ST    14,TERMRET
 *
 TERMASK  ST    14,TERMRET
          L     9,CURTERM
+         CLI   EDSTATE,1           Did something stop the editor?
+         BL    TASKSHOW
+         BH    TASKSAVE
+         MVI   EDSTATE,0           Yes. Its text is still there.
+         MVI   EDLEFT,2
+         L     7,AEDLOST
+         LA    3,L'EDLOST
+         MVI   ATTR,BRIGHT
+         BAL   10,ADDROW
+         B     TASKSHOW
+TASKSAVE L     6,AEDFAIL           It could not save. Let it say so.
+         BR    6
+TASKSHOW DS    0H
          BAL   10,SHOWASK
          L     14,TERMRET
          BR    14
@@ -3826,6 +3940,18 @@ GETGOT   ST    3,TERMREGS+12
 *
 TERMPUT  ST    14,TERMRET
          L     9,CURTERM
+         CLI   EDSTATE,2           The editor shows messages itself
+         BNE   PUTSCRN
+         L     1,AEDMSG
+         MVC   0(79,1),BLANKS80
+         C     3,ROWTEXT
+         BNH   PUTEDIT
+         L     3,ROWTEXT
+PUTEDIT  BCTR  3,0
+         EX    3,PUTEDMVC
+         BR    14
+PUTEDMVC MVC   0(0,1),0(2)
+PUTSCRN  DS    0H
          CLI   TSKIP,0             Has the operator seen enough?
          BNE   PUTEXIT
          MVI   ATTR,PLAIN          Warnings and errors are bright
@@ -3845,7 +3971,7 @@ PUTLIT   MVI   ATTR,BRIGHT
 PUTSTART LR    7,2                 R7 = the text that is left
          LR    8,3                 R8 = how much
 PUTPART  LH    1,TLINES
-         CH    1,HNROWS            A screenful since someone typed?
+         CH    1,TNROWS            A screenful since someone typed?
          BL    PUTROOM
          STM   7,8,PUTREGS
          BAL   10,MORE
@@ -3895,17 +4021,20 @@ PUTECHO  MVI   ATTR,BRIGHT
 *
 ADDROW   MVI   MOVED,0
          LH    1,TROW
-         CH    1,HNROWS
+         CH    1,TNROWS
          BL    ADDPLACE
          MVI   MOVED,1
          LR    8,3                 MVCL uses R0 to R3
+         LH    1,TNROWS
+         BCTR  1,0
+         MH    1,H80
          LA    0,TROWS
-         LA    1,(NROWS-1)*80
          LA    2,TROWS+80
          LR    3,1
          MVCL  0,2
          LR    3,8
-         LA    1,NROWS-1
+         LH    1,TNROWS
+         BCTR  1,0
 ADDPLACE LR    4,1
          LA    1,1(,1)
          STH   1,TROW
@@ -3975,6 +4104,7 @@ SHOWRUN2 DS    0H
          ST    1,TLEGEND
          MVI   OPEN,KEEPLOCK
 SHOW     ST    10,SHOWRET
+         MVI   FULL,0
          MVC   HOLDWORK,WORK
          STCK  WORK
          BAL   11,FMTTIME
@@ -3994,7 +4124,7 @@ SHOW     ST    10,SHOWRET
          MVC   85(78,6),84(6)
          LA    6,163(,6)
          LA    4,TROWS
-         LA    1,NROWS
+         LH    1,TNROWS
 SHOWROW  MVI   0(6),X'1D'          Lines 3 to 22
          MVC   1(80,6),0(4)
          LA    6,81(,6)
@@ -4011,21 +4141,33 @@ SHOWTRIM BCTR  6,0                 Without the blanks after it
          CLI   0(6),C' '
          BE    SHOWTRIM
          LA    6,1(,6)
-SHOWLEG  LA    1,23*80             Line 24
+SHOWLEG  LH    1,TNROWS            Line 24
+         LA    1,3(,1)
+         MH    1,H80
          BAL   10,GOTO
          MVI   0(6),X'1D'
          MVI   1(6),PLAIN
          L     1,TLEGEND
          MVC   2(79,6),0(1)
          LA    6,81(,6)
-         LA    1,22*80+3
+         LH    1,TNROWS
+         LA    1,2(,1)
+         MH    1,H80
+         LA    1,3(,1)
          BAL   10,GOTO
          MVI   0(6),X'13'          The cursor
          LA    6,1(,6)
-         MVI   OUTCCW,X'05'        Erase, then write
-         BAL   10,SEND
+         BAL   10,SENDALL2
          L     10,SHOWRET
          BR    10
+*
+*  SENDALL2: send a whole new screen, the large one if we use that
+*
+SENDALL2 MVI   OUTCCW,X'05'        Erase, then write
+         CLC   TNROWS,HNROWS
+         BE    SEND
+         MVI   OUTCCW,X'0D'        The same, on the large screen
+         B     SEND
 *
 *  GOTO: add the order to go to a place. R1 = the place, counted from
 *  zero at the top left. The 3270 wants it as two characters, 6 bits
@@ -4068,6 +4210,9 @@ KEYWAIT  CLI   TATTN,0
          CLI   TREADY,0            Did they leave and come back?
          BE    KEYSLEEP
          MVI   TREADY,0
+         BAL   10,SIZE
+         CLI   FULL,0
+         BNE   KEYNONE             The editor redraws its own screen
          L     1,TLEGEND           Show them the screen again
          BAL   10,SHOWWAIT
          B     KEYWAIT
@@ -4097,9 +4242,13 @@ KEYREAD  MVI   TATTN,0
          L     1,ATERMIN
          XC    0(256,1),0(1)
          LA    2,INCCW
-         L     1,TSID
+         CLI   FULL,0
+         BE    KEYSTART
+         LA    2,ALLCCW            The editor wants the whole screen
+KEYSTART L     1,TSID
          BAL   14,STARTIO
-         LA    1,256
+         LA    1,4095
+         LA    1,1(,1)
          SH    1,IORESID
          ST    1,INLEN
          L     1,ATERMIN
@@ -4107,8 +4256,98 @@ KEYREAD  MVI   TATTN,0
          CLI   IODONE,1
          BE    KEYEXIT
          MVI   TCONN,0             They left
-         MVI   KEY,X'60'
+KEYNONE  MVI   KEY,X'60'
 KEYEXIT  L     10,KEYRET
+         BR    10
+*
+*  TERMFULL: show a screen that the editor has made in TERMOUT, and
+*  wait for a key
+*     In:   R6 = just past the end of it
+*     Out:  R3 = how much came back. In TERMIN: the key, two characters
+*           for the place of the cursor, and the whole screen.
+*
+TERMFULL ST    14,TERMRET
+         L     9,CURTERM
+         MVI   TATTN,0
+         BAL   10,SENDALL2
+         MVI   FULL,1
+         BAL   10,GETKEY
+         MVI   FULL,0
+         L     1,ATERMIN
+         MVC   0(1,1),KEY
+         L     3,INLEN
+         ST    3,TERMREGS+12
+         L     14,TERMRET
+         BR    14
+*
+*  SIZE: ask the terminal how many lines it can show
+*     Out:  TNROWS
+*     Uses: R0 to R3, R14
+*
+SIZE     ST    10,SIZERET
+         MVC   TNROWS,HNROWS
+         MVI   TATTN,0
+         LA    2,ASKCCW
+         L     1,TSID
+         BAL   14,STARTIO
+         CLI   IODONE,1
+         BNE   SIZEEXIT            It does not know the question
+         STCK  ASKTIME
+         L     3,ASKTIME
+         LA    3,2(,3)             This counts seconds, more or less
+SIZEWAIT SSM   IOALLOW
+         SSM   DISABLED
+         CLI   TATTN,0
+         BNE   SIZEREAD
+         STCK  ASKTIME
+         C     3,ASKTIME
+         BH    SIZEWAIT
+         B     SIZEEXIT            No answer
+SIZEREAD MVI   TATTN,0
+         LA    2,INCCW
+         L     1,TSID
+         BAL   14,STARTIO
+         CLI   IODONE,1
+         BNE   SIZEEXIT
+         LA    3,4095
+         LA    3,1(,3)
+         SH    3,IORESID           R3 = characters left
+         L     1,ATERMIN           R1 = where we are
+         CLI   0(1),X'88'          An answer, or just a key?
+         BNE   SIZEEXIT
+         LA    1,1(,1)
+         BCTR  3,0
+*
+*  The answer has several parts. Each begins with its length, then 81
+*  and what it is about. 81 again is the size of the screen.
+*
+SIZEPART C     3,TWELVE
+         BL    SIZEEXIT
+         CLC   2(2,1),SIZEMARK
+         BE    SIZEGOT
+         MVC   HALFWORK,0(1)
+         LH    0,HALFWORK
+         LTR   0,0
+         BNP   SIZEEXIT
+         AR    1,0
+         SR    3,0
+         B     SIZEPART
+SIZEGOT  MVC   HALFWORK,6(1)       Characters in a line
+         CLC   HALFWORK,H80
+         BNE   SIZEEXIT
+         MVC   HALFWORK,8(1)       Lines
+         LH    1,HALFWORK
+         S     1,FOUR
+         CH    1,HNROWS
+         BNH   SIZEEXIT
+         CH    1,HMAXROWS
+         BNH   SIZESET
+         LH    1,HMAXROWS
+SIZESET  STH   1,TNROWS
+SIZEEXIT CLC   TROW,TNROWS
+         BNH   SIZEOVER
+         BAL   10,WIPE             There is less room now
+SIZEOVER L     10,SIZERET
          BR    10
 *
 *  GETTEXT: take the text out of what GETKEY collected
@@ -4148,7 +4387,7 @@ TEXTMOVE MVC   INBUF(0),6(1)
 WIPE     XC    TROW,TROW
          XC    TLINES,TLINES
          LA    1,TROWS
-         LA    2,NROWS
+         LA    2,MAXROWS
 WIPEROW  MVI   0(1),PLAIN
          MVC   1(79,1),BLANKS80
          LA    1,80(,1)
@@ -4211,7 +4450,20 @@ UNLOCK   EQU   X'C2'                 or unlock it
          DS    0D
 KEYPSW   DC    X'030A0000',A(KEYAWAKE+X'80000000')  Sleep, all allowed
 OUTCCW   DC    X'05',AL3(TERMOUT),X'20000000'
-INCCW    DC    X'06',AL3(TERMIN),X'20000100'   Read what was typed
+INCCW    DC    X'06',AL3(TERMIN),X'20001000'   Read what was typed
+ALLCCW   DC    X'02',AL3(TERMIN),X'20001000'   Read the whole screen
+ASKCCW   DC    X'11',AL3(ASKSIZE),X'20000005'  Ask about it
+ASKSIZE  DC    X'000501FF02'
+SIZEMARK DC    X'8181'
+FULL     DC    X'00'               1 if the editor has the screen
+         DS    0D
+ASKTIME  DC    XL8'00'
+SIZERET  DC    F'0'
+AEDLOST  DC    A(EDLOST)
+AEDMSG   DC    A(EDMSG)
+AEDFAIL  DC    A(EDFAIL)
+HALFWORK DC    H'0'
+HMAXROWS DC    AL2(MAXROWS)
 INITREGS DC    2F'0'
 PUTREGS  DC    2F'0'
 TERMRET  DC    F'0'
@@ -4271,6 +4523,1918 @@ NLOGO    EQU   (*-LOGO)/L'LOGO
          DROP  5
 *
 * ---------------------------------------------------------------------
+*  EDITADM: Edit Administration, the full-screen editor
+*
+*  R5 and R4 are the bases, 4096 bytes apart. The text is in
+*  memory as lines of 80 characters at EDLINES, each with a few notes in
+*  front (see EDLINE). EDTAB holds the address of every line, in the
+*  order of the text, so that moving a line only means moving its
+*  address. Entry 0 is the marker "Top of text", and the entry after
+*  the last line is "End of text".
+*
+*  The screen, when it has 24 lines:
+*     1       the name of the file, and which lines we see
+*     2       a rule, or a message
+*     3-22    the text, with line numbers that one can type over
+*     23      where to type commands
+*     24      the keys
+*
+*  Subroutines return through R10, and the small ones that those use
+*  through R14 or R11.
+* ---------------------------------------------------------------------
+*
+*  EDIT name. We come here from the command table, so R6 is our address.
+*  The core's own routines need R4 to R6 for now, so R7 is the base.
+*
+         DS    0D
+CMDEDIT  LR    7,6
+         USING CMDEDIT,7
+         CLC   CURTERM,ZERO
+         BE    ED3270
+EDSKIP   LTR   5,5                 Is there a name?
+         BNP   EDNONAME
+         CLI   0(4),C' '
+         BNE   EDNAMED
+         LA    4,1(,4)
+         BCTR  5,0
+         B     EDSKIP
+EDNONAME CLI   EDLEFT,0            No. Go on with the last text?
+         BNE   EDRESUME
+         LA    2,MUSE-MSGS
+         LA    3,L'MUSE
+         B     SAYDONE
+ED3270   LA    2,M3270-MSGS
+         LA    3,L'M3270
+         B     SAYDONE
+EDRESUME LM    4,5,EDBASES
+         USING EDITADM,5
+         USING EDITADM+4096,4
+         MVC   EDMSG,BLANKS80
+         BAL   10,EDSIZE
+         MVI   EDSTATE,1
+         B     EDLOOP
+EDNAMED  CLI   EDLEFT,2            Is there a text that was not saved?
+         BNE   EDOPEN
+         MVI   EDLEFT,1            Warn just once
+         LM    4,5,EDBASES
+         MVC   FNAME,EDNAME
+         LA    2,MWAITING-MSGS
+         LA    3,L'MWAITING
+         B     SAYNAME
+EDOPEN   MVC   DEFTYPE,TTEXT
+         BAL   11,OPENLIST
+         BAL   11,NEEDNAME
+         CLI   NAMEPROG,0
+         BNE   SAVEPROG
+         CLC   FNAME,LOGFILE       The system writes that one itself
+         BE    SYSFILE
+         MVC   RECOVER,EDNOMEM     Is there enough memory? If not, the
+         L     1,EDMEMEND            machine sends us to EDNOROOM
+         IC    0,0(,1)
+         XC    RECOVER,RECOVER
+         MVI   EDLEFT,0
+         BAL   11,FINDFILE
+         LM    4,5,EDBASES
+         MVC   EDNAME,FNAME
+         LTR   9,9
+         BZ    EDEMPTY
+         USING FILE,9
+         CLI   FILETYPE,2
+         BE    SYSFILE
+         CLI   FILETYPE,0
+         BNE   SHOWPROG
+         MVI   LOCFILE,X'06'
+         MVI   FMOVE,X'42'
+         BAL   11,FILEIO
+         BAL   10,EDCLEAR
+         L     6,AFILEBUF          R6 = the next line of the file
+         LR    8,6
+         A     8,FILEBYTS          R8 = its end
+         DROP  9
+EDREAD   CR    6,8
+         BNL   EDREADY
+         SR    3,3
+         IC    3,0(,6)             The length byte
+         C     3,EIGHTY
+         BH    EDLONG
+         L     1,NLINES
+         C     1,EDMOST
+         BNL   EDMANY
+         BAL   14,EDNEW
+         L     9,NLINES            Put it at the end
+         LA    9,1(,9)
+         ST    9,NLINES
+         SLL   9,2
+         A     9,ATAB
+         ST    2,0(,9)
+         USING EDLINE,2
+         LTR   1,3
+         BZ    EDREADN
+         BCTR  1,0
+         EX    1,EDREADMV
+         DROP  2
+EDREADN  LA    6,1(3,6)
+         B     EDREAD
+EDREADMV MVC   LTEXT-EDLINE(0,2),1(6)
+EDREADY  BAL   14,EDEND
+         LA    1,1                 Begin at the first line
+         ST    1,TOPLINE
+         ST    1,CURLINE
+         MVI   EDSTATE,1
+         B     EDLOOP
+EDEMPTY  BAL   10,EDCLEAR
+         BAL   14,EDEND
+         SR    1,1
+         BAL   11,EDINS1    One line to start with
+         MVC   EDMSG(L'MNEW),MNEW
+         MVI   EDSTATE,1
+         B     EDLOOP
+EDLONG   LA    2,MLONGLN-MSGS
+         LA    3,L'MLONGLN
+         B     SAYDONE
+EDMANY   LA    2,MMANY-MSGS
+         LA    3,L'MMANY
+         B     SAYDONE
+EDNOROOM DS    0H
+         LA    2,MNOMEM-MSGS
+         LA    3,L'MNOMEM
+         B     SAYDONE
+         DS    0F
+EDBASES  DC    A(EDITADM+4096),A(EDITADM)
+EDNOMEM  DC    A(EDNOROOM+X'80000000')
+EDMEMEND DC    A(EDTEMP+X'10000')
+         DROP  4,5,7
+*
+*  From here on R5 and R4 are the bases
+*
+         DS    0D
+EDITADM  DS    0H
+         USING EDITADM,5
+         USING EDITADM+4096,4
+*
+*  The main loop: show the screen, wait for a key, do what it asks
+*
+EDLOOP   BAL   10,EDDRAW
+         L     1,ATIN
+         MVC   EDKEY,0(1)
+         CLI   EDKEY,KEYCLEAR      The screen is empty: show it again
+         BE    EDLOOP
+         CLI   EDKEY,X'60'         So too if they left and came back
+         BE    EDLOOP
+         MVC   EDMSG,BLANKS80
+         MVC   CURLINE,MINUSONE
+         BAL   10,EDTAKE           Take in what was typed
+         BAL   10,EDNOTECU         Remember the cursor's place
+         BAL   10,EDFRESH          See to lines that were inserted
+         MVI   EDSTOP,0
+         BAL   10,EDMARKS          Do the line commands
+         CLI   EDKEY,KEYENTER
+         BE    EDCMD
+         CLI   EDKEY,KEYPF1
+         BE    EDHELP
+         CLI   EDKEY,KEYPF12
+         BE    EDJUMP
+         CLI   EDSTOP,2            A mistake? Then nothing else.
+         BE    EDLOOP
+         CLI   EDKEY,KEYPF3
+         BE    EDENDCMD
+         CLI   EDKEY,X'F5'
+         BE    EDAGAIN
+         CLI   EDKEY,X'F6'
+         BE    EDCHNEXT
+         CLI   EDKEY,X'F7'
+         BE    EDUP
+         CLI   EDKEY,X'F8'
+         BE    EDDOWN
+         CLI   EDKEY,X'7A'         PF10
+         BE    EDLEFTC
+         CLI   EDKEY,X'7B'         PF11
+         BE    EDRIGHT
+         B     EDLOOP
+EDUP     L     1,TOPLINE           Leave one line of the old screen
+         SH    1,EDROWS
+         LA    1,1(,1)
+         ST    1,TOPLINE
+         B     EDLOOP
+EDDOWN   L     1,TOPLINE
+         AH    1,EDROWS
+         BCTR  1,0
+         ST    1,TOPLINE
+         B     EDLOOP
+EDLEFTC  MVC   EDCOL,ZERO
+         B     EDLOOP
+EDRIGHT  MVC   EDCOL,EIGHT
+         B     EDLOOP
+*
+*  PF12: from the text to the command line, and back to the same place
+*
+EDJUMP   MVC   CURLINE,MINUSONE
+         LH    1,EDROWS
+         LA    1,2(,1)
+         MH    1,EDH80             R1 = where the command line begins
+         C     1,EDCUR
+         MVC   EDCUR,MINUSONE
+         BH    EDLOOP              From the text: go to the command line
+         L     1,TOPLINE           The first line of text we can see
+         LTR   1,1
+         BNZ   *+8
+         LA    1,1
+         MVC   CURLINE,NLINES
+         C     1,NLINES
+         BH    EDJUMP1             No lines at all: stay here
+         ST    1,CURLINE
+         L     1,EDLASTC           Where were they last?
+         LTR   1,1
+         BM    EDLOOP
+         SR    0,0
+         D     0,EIGHTY            R1 = which row
+         BCTR  1,0
+         BCTR  1,0
+         A     1,TOPLINE           R1 = which line
+         LTR   1,1
+         BNP   EDLOOP
+         C     1,NLINES
+         BH    EDLOOP              That one is gone: the first will do
+         MVC   EDCUR,EDLASTC
+EDJUMP1  MVC   CURLINE,MINUSONE
+         B     EDLOOP
+*
+*  A command on the command line
+*
+EDCMD    LA    1,EDLINEIN          Step over blanks, and over a slash
+         LA    2,L'EDLINEIN
+EDCMD1   CLI   0(1),C' '
+         BE    EDCMD2
+         CLI   0(1),C'/'
+         BNE   EDCMD3
+EDCMD2   LA    1,1(,1)
+         BCT   2,EDCMD1
+         B     EDLOOP              Nothing there
+EDCMD3   LR    8,1                 R8 = the command, R9 = what is left
+         LR    9,2
+         TM    0(8),X'F0'          A number means: go to that line
+         BO    EDNUMBER
+         MVC   EDVERB,BLANKS80
+         LA    3,EDVERB
+         LA    6,8
+EDCMD4   CLI   0(8),C' '
+         BE    EDCMD5
+         LTR   6,6
+         BZ    EDUNKN
+         MVC   0(1,3),0(8)
+         OI    0(3),X'40'          In capitals
+         LA    3,1(,3)
+         BCTR  6,0
+         LA    8,1(,8)
+         BCT   9,EDCMD4
+EDCMD5   LA    1,EDCMDS
+         LA    2,NEDCMDS
+EDCMD6   CLC   EDVERB,0(1)
+         BE    EDCMD7
+         LA    1,L'EDCMDS(,1)
+         BCT   2,EDCMD6
+EDUNKN   LA    2,MUNKN             Leave it there to be corrected
+         LA    3,L'MUNKN
+EDSAY    BAL   14,EDSETMSG
+         B     EDLOOP
+EDCMD7   CLI   EDSTOP,2            After a mistake only these work:
+         BNE   EDCMD8                RESET, CANCEL, HELP
+         LA    2,EDCMDS+3*L'EDCMDS
+         CR    1,2
+         BNL   EDLOOP
+EDCMD8   LH    1,8(,1)
+         B     EDITADM(1)
+EDNUMBER CLI   EDSTOP,2
+         BE    EDLOOP
+         SR    1,1
+         LA    3,6
+EDNUM1   CLI   0(8),C'0'
+         BL    EDNUM2
+         MH    1,TENH
+         SR    2,2
+         IC    2,0(,8)
+         N     2,EDDIGIT
+         AR    1,2
+         LA    8,1(,8)
+         BCTR  9,0
+         BCT   3,EDNUM1
+EDNUM2   C     1,NLINES
+         BNH   EDNUM3
+         L     1,NLINES
+EDNUM3   ST    1,TOPLINE
+         B     EDDONE
+EDTOP    MVC   TOPLINE,ZERO
+         B     EDDONE
+EDBOTTOM MVC   TOPLINE,NLINES      EDDRAW moves it back if need be
+         L     1,NLINES
+         SH    1,EDROWS
+         LA    1,2(,1)
+         ST    1,TOPLINE
+EDDONE   MVC   EDLINEIN,BLANKS80   It is done, so wipe it
+         MVC   EDCUR,MINUSONE      The cursor goes to its start
+         B     EDLOOP
+EDRESET  L     6,ATAB              Forget all line commands
+         L     7,NLINES
+         LA    7,2(,7)
+         USING EDLINE,2
+EDRESET1 L     2,0(,6)
+         MVI   LMARK,0
+         LA    6,4(,6)
+         BCT   7,EDRESET1
+         DROP  2
+         MVC   EDMSG,BLANKS80
+         B     EDDONE
+*
+*  HELP: a screen of its own, until a key is pressed. The text is an
+*  ordinary file.
+*
+EDHELP   MVI   EDSTATE,2           If this goes wrong, go on at EDFAIL
+         MVC   FNAME,EDHFILE
+         BAL   11,OPENLIST
+         BAL   11,FINDFILE
+         LR    2,9
+         L     4,EDBASES2
+         LTR   9,2
+         BZ    EDHNONE
+         MVI   LOCFILE,X'06'
+         MVI   FMOVE,X'42'
+         BAL   11,FILEIO
+         MVI   EDSTATE,1
+         L     7,AFILEBUF          R7 = the next line
+         L     8,FILEBYTS-FILE(9)
+         AR    8,7                 R8 = the end
+         L     6,ATOUT
+         MVI   0(6),X'C3'
+         LA    6,1(,6)
+         LH    11,EDROWS
+         LA    11,4(,11)           R11 = room on the screen
+         SR    9,9                 R9 = the place on the screen
+EDHELP1  CR    7,8
+         BNL   EDHELP3
+         LR    1,9
+         BAL   10,EDGOTO
+         MVI   0(6),X'1D'
+         MVI   1(6),PLAIN
+         LA    6,2(,6)
+         SR    3,3
+         IC    3,0(,7)
+         LTR   1,3
+         BZ    EDHELP2
+         C     3,F72               Longer ones do not fit
+         BNH   *+8
+         LA    1,72
+         BCTR  1,0
+         EX    1,EDHMOVE
+         LA    6,1(1,6)
+EDHELP2  LA    7,1(3,7)
+         LA    9,80(,9)
+         BCT   11,EDHELP1
+EDHELP3  BAL   14,EDSHOW
+         B     EDDONE
+EDHMOVE  MVC   0(0,6),1(7)
+EDHNONE  MVI   EDSTATE,1
+         LA    2,MNOHELP
+         LA    3,L'MNOHELP
+         B     EDSAYX
+*
+*  SAVE, END and CANCEL
+*
+EDSAVCMD CLI   EDSTOP,0
+         BNE   EDLOOP
+         MVI   EDENDING,0
+         B     EDWRITE
+EDENDCMD CLI   EDSTOP,0            Line commands that are not finished?
+         BNE   EDLOOP
+         MVI   EDENDING,1
+         CLI   EDCHNG,0
+         BNE   EDWRITE
+         MVI   EDLEFT,0
+         LA    2,MSAME
+         LA    3,L'MSAME
+EDEXIT   MVI   EDSTATE,0
+         BAL   10,PRINT
+         B     PROMPT
+EDCANCEL MVI   EDLEFT,0
+         LA    2,MSAME
+         LA    3,L'MSAME
+         CLI   EDCHNG,0
+         BE    EDEXIT
+         MVI   EDLEFT,1
+         LA    2,MCANCEL
+         LA    3,L'MCANCEL
+         B     EDEXIT
+*
+*  Put the lines together in FILEBUF, without the blanks at their ends
+*
+EDWRITE  L     2,AFILEBUF          Clear it first
+         L     3,FILEMAX
+         SR    6,6
+         SR    7,7
+         MVCL  2,6
+         L     6,ATAB
+         L     8,NLINES
+         L     9,AFILEBUF          R9 = where the next one goes
+         LTR   8,8
+         BZ    EDWRITE4
+         USING EDLINE,2
+EDWRITE1 LA    6,4(,6)
+         L     2,0(,6)
+         LA    1,LTEXT
+         BAL   14,EDTRIM
+         LA    1,1(3,9)            Would it still fit?
+         S     1,AFILEBUF
+         C     1,FILEMAX
+         BH    EDTOOBIG
+         STC   3,0(,9)
+         LTR   1,3
+         BZ    EDWRITE3
+         BCTR  1,0
+         EX    1,EDWRITMV
+EDWRITE3 LA    9,1(3,9)
+         BCT   8,EDWRITE1
+         DROP  2
+EDWRITE4 S     9,AFILEBUF
+         ST    9,EDBYTES
+         MVI   EDSTATE,2           Messages now come to EDMSG, and if it
+*                                    fails we go on at EDFAIL
+         BZ    SAVENONE            Nothing at all
+         MVC   FNAME,EDNAME
+         BAL   11,OPENLIST
+         BAL   11,FINDFILE
+         ST    9,OLDENTRY
+         LTR   9,9
+         BNZ   EDWRITE5
+         BAL   11,FINDFREE
+         LTR   9,9
+         BZ    LISTFULL
+EDWRITE5 L     4,EDBASES2
+         L     7,EDBYTES
+         MVI   NEWTYPE,0
+         BAL   11,PUTFILE
+         LA    2,SAVEDMSG-MSGS
+         LA    3,L'SAVEDMSG
+         BAL   11,ADDNAME
+         BAL   10,TELLABS
+         BALR  6,0
+         USING *,6
+         LM    4,5,EDBASES2
+         DROP  6
+         MVI   EDSTATE,1
+         MVI   EDCHNG,0
+         CLI   EDENDING,0
+         BE    EDDONE
+         MVI   EDLEFT,0
+         LA    2,EDMSG
+         LA    3,L'EDMSG
+         B     EDEXIT
+EDWRITMV MVC   1(0,9),LTEXT-EDLINE(2)
+EDTOOBIG LA    2,MBIG
+         LA    3,L'MBIG
+         B     EDSAYX
+         DS    0F
+EDBASES2 DC    A(EDITADM+4096),A(EDITADM)
+*
+*  EDFAIL: saving went wrong. TERMASK sends us here, and the reason is
+*  in EDMSG. R6 is our address.
+*
+         USING EDFAIL,6
+EDFAIL   L     4,EDFBASE
+         L     5,EDFBASE+4
+         DROP  6
+         MVI   EDSTATE,1
+         B     EDLOOP
+         DS    0F
+EDFBASE  DC    A(EDITADM+4096),A(EDITADM)
+*
+*  EDTAKE: take in the screen as the operator left it
+*
+*  First spread it out in EDSCR, one byte for each place on the screen.
+*  Where a field starts there is its attribute, which ends in a 1 if
+*  the operator typed in it.
+*
+EDTAKE   ST    10,EDRET
+         L     6,ASCR
+         L     7,EDSCRLEN
+         SR    0,0
+         SR    1,1
+         LR    2,6
+         LR    3,7
+         MVCL  2,0
+         L     1,ATIN
+         LR    2,1
+         A     2,EDINLEN           R2 = the end of what came back
+         BAL   14,EDCURSOR
+         LA    1,3(,1)
+         LR    3,6
+         AR    3,7                 R3 = the end of the room
+EDTAKE1  CR    1,2
+         BNL   EDTAKE3
+         CR    6,3
+         BNL   EDTAKE3
+         CLI   0(1),X'1D'
+         BNE   EDTAKE2
+         LA    1,1(,1)
+EDTAKE2  MVC   0(1,6),0(1)
+         LA    1,1(,1)
+         LA    6,1(,6)
+         B     EDTAKE1
+*
+*  Then go through the lines
+*
+EDTAKE3  L     6,ASCR
+         LA    6,160(,6)           R6 = this line on the screen
+         L     7,TOPLINE           R7 = its number
+         LH    8,EDROWS            R8 = lines still to do
+         L     9,ADISP             R9 = the line number as we showed it
+EDTAKE4  L     1,NLINES
+         LA    1,1(,1)
+         CR    7,1
+         BH    EDTAKE9
+         LR    1,7
+         BAL   14,EDADDR
+         USING EDLINE,2
+         TM    0(6),X'01'          Did they type over the number?
+         BZ    EDTAKE5
+         BAL   10,EDPARSE
+EDTAKE5  TM    7(6),X'01'          Or in the text?
+         BZ    EDTAKE8
+         LTR   7,7                 The markers have no text
+         BZ    EDTAKE8
+         C     7,NLINES
+         BH    EDTAKE8
+         LA    1,8(,6)
+         LA    3,72
+EDTAKE6  CLI   0(1),C' '           An empty place becomes a blank
+         BNL   EDTAKE7
+         MVI   0(1),C' '
+EDTAKE7  LA    1,1(,1)
+         BCT   3,EDTAKE6
+         CLI   LNEW,0
+         BE    *+8
+         MVI   LNEW,2              It is in use now
+         LA    1,LTEXT
+         A     1,EDCOL
+         CLC   0(72,1),8(6)
+         BE    EDTAKE8
+         MVC   0(72,1),8(6)
+         MVI   EDCHNG,1
+         DROP  2
+EDTAKE8  LA    7,1(,7)
+         LA    6,80(,6)
+         LA    9,6(,9)
+         BCT   8,EDTAKE4
+EDTAKE9  LH    1,EDROWS            And last the command line
+         LA    1,2(,1)
+         MH    1,EDH80
+         A     1,ASCR
+         MVC   EDLINEIN,3(1)
+         LA    1,EDLINEIN
+         LA    3,L'EDLINEIN
+EDTAKEA  CLI   0(1),C' '
+         BNL   *+8
+         MVI   0(1),C' '
+         LA    1,1(,1)
+         BCT   3,EDTAKEA
+         L     10,EDRET
+         BR    10
+*
+*  EDPARSE: understand a line command
+*     In:   R2 = the line, R6 = it on the screen, R9 = the line number
+*           we showed there, and EDCUR = the cursor
+*     Uses: R0, R1, R3, R11. Returns through R10.
+*
+*  They type over the number, so what follows may be the rest of that.
+*  A digit counts if it differs from the one we showed, or if it is to
+*  the left of the cursor, or of another digit that counts.
+*
+         USING EDLINE,2
+EDPARSE  MVI   LMARK,0
+         MVC   LCMD,BLANKS80
+         XC    LCNT,LCNT
+         LR    11,6                R11 = end of what counts
+         LA    3,6
+EDPARS1  LR    1,6
+         AR    1,3
+         IC    0,0(,1)
+         LR    14,9
+         AR    14,3
+         BCTR  14,0
+         CLM   0,1,0(14)
+         BNE   EDPARS2
+         BCT   3,EDPARS1
+         LR    1,6
+EDPARS2  LA    11,1(,1)
+         L     1,EDCUR             The cursor, if it is in here
+         A     1,ASCR
+         LR    3,1
+         SR    3,6
+         C     3,SEVENF
+         BNL   EDPARS3
+         CR    1,11
+         BNH   EDPARS3
+         LR    11,1
+EDPARS3  LA    1,1(,6)             Now find the letters
+EDPARS4  CR    1,11
+         BNLR  10                  There are none: no command
+         CLI   0(1),C'9'
+         BH    EDPARS5
+         CLI   0(1),C'0'
+         BNL   EDPARS5
+         CLI   0(1),X'81'
+         BNL   EDPARS6
+EDPARS5  LA    1,1(,1)
+         B     EDPARS4
+EDPARS6  MVI   LMARK,1
+         MVC   LCMD(1),0(1)
+         LA    1,1(,1)
+         CR    1,11
+         BNL   EDPARS7
+         CLI   0(1),X'81'
+         BL    EDPARS7
+         CLI   0(1),C'0'
+         BNL   EDPARS7
+         MVC   LCMD+1(1),0(1)
+         LA    1,1(,1)
+EDPARS7  OC    LCMD,BLANKS80       In capitals
+         SR    3,3
+EDPARS8  CR    1,11
+         BNL   EDPARS9
+         CLI   0(1),C'0'
+         BL    EDPARS9
+         CLI   0(1),C'9'
+         BH    EDPARS9
+         MH    3,TENH
+         SR    0,0
+         IC    0,0(,1)
+         N     0,EDDIGIT
+         AR    3,0
+         LA    1,1(,1)
+         B     EDPARS8
+EDPARS9  ST    3,LCNT
+         BR    10
+         DROP  2
+*
+*  EDCURSOR: work out where the cursor was: EDCUR = its place
+*     In:   R1 = what came back. Uses R0, R3. Returns through R14.
+*
+EDCURSOR SR    3,3
+         IC    3,1(,1)
+         N     3,LOW6
+         SLL   3,6
+         SR    0,0
+         IC    0,2(,1)
+         N     0,LOW6
+         AR    3,0
+         ST    3,EDCUR
+         BR    14
+*
+*  EDNOTECU: if the cursor was in the text, remember where
+*     Uses: R1, R2. Returns through R10.
+*
+EDNOTECU L     2,EDCUR
+         C     2,TWOROWS
+         BLR   10
+         LH    1,EDROWS
+         LA    1,2(,1)
+         MH    1,EDH80
+         CR    2,1
+         BNLR  10
+         ST    2,EDLASTC
+         BR    10
+*
+*  EDFRESH: a line that was inserted and has text now is a normal one.
+*  If it is still empty, it goes away again, unless they only looked at
+*  another part. After the last one that was filled in comes another,
+*  so that one can go on typing.
+*
+EDFRESH  ST    10,EDRET
+         SR    0,0
+         ST    0,EDCONT            Zero: we need not add a line
+         L     7,NLINES
+EDFRESH1 LTR   7,7
+         BNP   EDFRESH8
+         LR    1,7
+         BAL   14,EDADDR
+         USING EDLINE,2
+         CLI   LNEW,0
+         BE    EDFRESH7
+         CLI   LNEW,2
+         BE    EDFRESH3
+         CLI   EDKEY,X'F7'         PF7 and PF8, PF10 and PF11
+         BE    EDFRESH7
+         CLI   EDKEY,X'F8'
+         BE    EDFRESH7
+         CLI   EDKEY,X'7A'
+         BE    EDFRESH7
+         CLI   EDKEY,X'7B'
+         BE    EDFRESH7
+         CLI   EDKEY,KEYPF12
+         BE    EDFRESH7
+         CLI   LMARK,0             Did they give it a line command?
+         BNE   EDFRESH2
+         LR    1,7
+         LR    2,7
+         BAL   11,EDDEL
+         MVC   EDCUR,MINUSONE      Done typing: on to the command line
+         L     1,EDCONT
+         LTR   1,1
+         BZ    EDFRESH7
+         BCTR  1,0
+         ST    1,EDCONT
+         B     EDFRESH7
+EDFRESH2 MVI   LNEW,0
+         B     EDFRESH7
+EDFRESH3 MVI   LNEW,0
+         MVI   EDCHNG,1
+         CLI   EDKEY,KEYENTER
+         BNE   EDFRESH7
+         LR    1,7                 Is the cursor in this line?
+         S     1,TOPLINE
+         LA    1,2(,1)
+         MH    1,EDH80
+         L     3,EDCUR
+         SR    3,1
+         BM    EDFRESH7
+         C     3,EIGHTY
+         BNL   EDFRESH7
+         ST    7,EDCONT
+EDFRESH7 BCT   7,EDFRESH1
+EDFRESH8 L     1,EDCONT
+         LTR   1,1
+         BNZ   EDFRESH9
+         CLC   NLINES,ZERO         A text without lines gets one, too
+         BNE   EDFRESHX
+         CLI   EDKEY,KEYENTER
+         BNE   EDFRESHX
+EDFRESH9 BAL   11,EDINS1
+EDFRESHX L     10,EDRET
+         BR    10
+         DROP  2
+*
+*  EDINS1: insert one empty line after line R1, and put the cursor
+*  there, below the first letter of the line above
+*     Uses: R0 to R3, R6 to R8, R14. Returns through R11.
+*
+EDINS1   LA    8,1
+EDINSN   ST    11,EDRET2           The same, for R8 lines
+         ST    1,EDHERE
+         BAL   14,EDGAP            Make room in the table
+         L     6,EDHERE
+         LA    6,1(,6)
+         ST    6,CURLINE
+         SLL   6,2
+         A     6,ATAB
+EDINS2   BAL   14,EDNEW
+         USING EDLINE,2
+         MVI   LNEW,1
+         DROP  2
+         ST    2,0(,6)
+         LA    6,4(,6)
+         BCT   8,EDINS2
+         XC    CURCOL,CURCOL
+         L     1,EDHERE
+         LTR   1,1
+         BZ    EDINS4
+         BAL   14,EDADDR
+         LA    1,LTEXT-EDLINE(,2)
+         A     1,EDCOL
+         LA    2,71
+         LR    3,1
+EDINS3   CLI   0(1),C' '
+         BNE   EDINS5
+         LA    1,1(,1)
+         BCT   2,EDINS3
+EDINS4   L     11,EDRET2
+         BR    11
+EDINS5   SR    1,3
+         ST    1,CURCOL
+         B     EDINS4
+*
+*  EDMARKS: carry out the line commands. After each one the lines have
+*  other numbers, so start looking from the top again.
+*
+EDMARKS  ST    10,EDRET
+EDMARK0  XC    EDBLK1(EDBLKLEN),EDBLK1
+         MVC   EDDEST,MINUSONE
+         SR    7,7                 R7 = the line, R6 = its entry
+         L     6,ATAB
+EDMARK1  L     2,0(,6)
+         USING EDLINE,2
+         CLI   LMARK,0
+         BNE   EDMARK3
+EDMARK2  LA    6,4(,6)
+         LA    7,1(,7)
+         L     1,NLINES
+         LA    1,1(,1)
+         CR    7,1
+         BNH   EDMARK1
+         B     EDMARK9
+EDMARK3  L     8,LCNT              R8 = how many, at least 1
+         LTR   8,8
+         BNZ   *+8
+         LA    8,1
+         CLC   LCMD,LI
+         BE    EDMI
+         CLC   LCMD,LA
+         BE    EDMA
+         CLC   LCMD,LB
+         BE    EDMB
+         LTR   7,7                 The rest needs a real line
+         BZ    EDMNOT
+         C     7,NLINES
+         BH    EDMNOT
+         CLC   LCMD,LD
+         BE    EDMD
+         CLC   LCMD,LR
+         BE    EDMR
+         CLC   LCMD,LC
+         BE    EDMSRC
+         CLC   LCMD,LM
+         BE    EDMSRC
+         LA    3,EDBLK1            Two of the same make a block
+         CLC   LCMD,LDD
+         BE    EDMBLK
+         LA    3,EDBLK2
+         CLC   LCMD,LRR
+         BE    EDMBLK
+         LA    3,EDBLK3
+         CLC   LCMD,LCC
+         BE    EDMBLK
+         LA    3,EDBLK4
+         CLC   LCMD,LMM
+         BE    EDMBLK
+         LA    2,MBADLC
+         LA    3,L'MBADLC
+         B     EDMERR
+EDMNOT   LA    2,MNOTHERE
+         LA    3,L'MNOTHERE
+EDMERR   ST    7,CURLINE           Put the cursor there. The command
+         MVI   CURNUM,1              stays, so it can be corrected
+         BAL   14,EDSETMSG
+         MVI   EDSTOP,2
+         B     EDMARKX
+*
+EDMI     C     7,NLINES            I: insert lines
+         BH    EDMNOT
+         MVI   LMARK,0
+         BAL   14,EDROOM
+         LR    1,7
+         BAL   11,EDINSN
+         B     EDMARK0
+EDMD     MVI   LMARK,0             D: delete them
+         LR    1,7
+         LA    2,0(8,7)
+         BCTR  2,0
+EDMDEL   C     2,NLINES
+         BNH   *+8
+         L     2,NLINES
+         ST    1,CURLINE
+         MVI   CURNUM,0
+         MVI   EDCHNG,1
+         BAL   11,EDDEL
+         B     EDMARK0
+EDMR     MVI   LMARK,0             R: repeat a line
+         BAL   14,EDROOM
+         LR    9,7
+EDMREP   BAL   11,EDCOPY           Lines R7 to R9, after R9
+         BCT   8,EDMREP
+         B     EDMARK0
+EDMA     C     7,NLINES            A: after this line
+         BH    EDMNOT
+         LR    1,7
+         B     EDMDEST
+EDMB     LTR   1,7                 B: before it
+         BZ    EDMNOT
+         BCTR  1,0
+EDMDEST  CLC   EDDEST,MINUSONE
+         BNE   EDMTWO
+         ST    1,EDDEST
+         B     EDMARK2
+EDMSRC   CLC   EDSRC1,ZERO         C or M: take these lines
+         BNE   EDMTWO
+         ST    7,EDSRC1
+         LA    1,0(8,7)
+         BCTR  1,0
+         C     1,NLINES
+         BNH   *+8
+         L     1,NLINES
+         ST    1,EDSRC2
+         MVC   EDSRCT,LCMD
+         B     EDMARK2
+EDMBLK   L     1,0(,3)             The first or the second end?
+         LTR   1,1
+         BNZ   EDMBLK2
+         ST    7,0(,3)
+         MVC   4(4,3),LCNT         A number with RR counts
+         B     EDMARK2
+EDMBLK2  LR    9,7                 Lines R7 to R9
+         LR    7,1
+         CLC   LCMD,LDD
+         BNE   EDMBLK3
+         LR    1,7
+         LR    2,9
+         B     EDMDEL
+EDMBLK3  CLC   LCMD,LRR
+         BNE   EDMBLK4
+         O     8,4(,3)             The number may be at either end
+         CLC   LCNT,ZERO
+         BNE   EDMBLK5
+         L     8,4(,3)
+         LTR   8,8
+         BNZ   EDMBLK6
+         LA    8,1
+         B     EDMBLK6
+EDMBLK5  L     8,LCNT
+EDMBLK6  MVI   LMARK,0
+         LR    1,7
+         BAL   14,EDADDR
+         MVI   LMARK,0
+         LR    1,9                 Is there room for all of them?
+         SR    1,7
+         LA    1,1(,1)
+         LR    3,8
+         MR    2,1
+         LR    1,3
+         BAL   14,EDROOM1
+         B     EDMREP
+EDMBLK4  CLC   EDSRC1,ZERO
+         BNE   EDMTWO
+         ST    7,EDSRC1
+         ST    9,EDSRC2
+         MVC   EDSRCT,LCMD
+         XC    0(8,3),0(3)
+         LR    7,9                 Go on after the second one
+         B     EDMARK2
+EDMTWO   LA    2,MTWO
+         LA    3,L'MTWO
+         B     EDMERR
+*
+*  We have seen them all. Is there something to copy or move?
+*
+EDMARK9  L     7,EDSRC1
+         LTR   7,7
+         BZ    EDMARKP
+         L     1,EDDEST
+         LTR   1,1
+         BM    EDMARKP
+         L     9,EDSRC2
+         LR    8,9
+         SR    8,7
+         LA    8,1(,8)             R8 = how many
+         CLI   EDSRCT,C'M'
+         BE    EDMMOVE
+         BAL   14,EDROOM
+         BAL   10,EDUNMARK
+         L     3,EDDEST
+         BAL   11,EDCOPY3
+         B     EDMARK0
+EDMMOVE  CR    1,7                 Not into the middle of themselves
+         BL    EDMMOVE1
+         CR    1,9
+         BNL   EDMMOVE1
+         LA    2,MITSELF
+         LA    3,L'MITSELF
+         B     EDMERR
+EDMMOVE1 BAL   10,EDUNMARK
+         MVI   EDCHNG,1
+         BAL   14,EDGRAB           Remember their addresses
+         L     1,EDDEST
+         LA    3,1(,1)
+         ST    3,CURLINE
+         MVI   CURNUM,0
+         BAL   14,EDGAP
+         L     3,EDDEST
+         BAL   14,EDDROP           Put them there
+         L     1,EDSRC1            And take them out here, which may
+         L     2,EDSRC2              have moved down
+         C     1,EDDEST
+         BNH   EDMMOVE2
+         AR    1,8
+         AR    2,8
+         B     EDMMOVE3
+EDMMOVE2 L     3,CURLINE
+         SR    3,8
+         ST    3,CURLINE
+EDMMOVE3 BAL   14,EDCLOSE
+         B     EDMARK0
+*
+*  Something is still missing: say what, and leave the marks
+*
+EDMARKP  LA    2,MOTHER
+         LA    3,L'MOTHER
+         LA    1,EDBLK1
+         LA    8,4
+EDMARKP1 CLC   0(4,1),ZERO
+         BNE   EDMARKP2
+         LA    1,8(,1)
+         BCT   8,EDMARKP1
+         LA    2,MPLACE
+         LA    3,L'MPLACE
+         LTR   7,7
+         BNZ   EDMARKP2
+         CLC   EDDEST,MINUSONE
+         BE    EDMARKX
+EDMARKP2 MVI   EDSTOP,1
+         BAL   14,EDSETMSG
+EDMARKX  L     10,EDRET
+         BR    10
+*
+*  EDUNMARK: wipe the commands of a copy or move. Uses R1, R2, R14.
+*
+EDUNMARK LR    1,7
+         BAL   14,EDADDR
+         MVI   LMARK,0
+         LR    1,9
+         BAL   14,EDADDR
+         MVI   LMARK,0
+         L     1,EDDEST            The A or B is on this line or on
+         BAL   14,EDADDR             the one after it
+         CLC   LCMD,LA
+         BNE   *+8
+         MVI   LMARK,0
+         L     1,EDDEST
+         LA    1,1(,1)
+         BAL   14,EDADDR
+         CLC   LCMD,LB
+         BNE   *+8
+         MVI   LMARK,0
+         BR    10
+         DROP  2
+*
+*  EDROOM: is there room for R8 more lines? If not, say so and stop.
+*  EDROOM1: the same for R1 lines, after R2 = 0
+*     Uses: R1, R2, R3. Returns through R14.
+*
+EDROOM   LR    1,8
+EDROOM1  A     1,NLINES
+         C     1,EDLIMIT
+         BNHR  14
+         LA    2,MFULL
+         LA    3,L'MFULL
+         B     EDMERR
+*
+*  EDCOPY: copy lines R7 to R9, and put them after line R9
+*  EDCOPY3: the same, but put them after line R3
+*     Uses: R0 to R3, R6, R14. Returns through R11.
+*
+EDCOPY   LR    3,9
+EDCOPY3  ST    11,EDRET2
+         ST    3,EDHERE
+         ST    8,EDHOLD8
+         MVI   EDCHNG,1
+         LR    8,9
+         SR    8,7
+         LA    8,1(,8)
+         LA    3,1(,3)
+         ST    3,CURLINE
+         MVI   CURNUM,0
+         BAL   14,EDGRAB
+         L     1,EDHERE
+         BAL   14,EDGAP
+         L     6,ATEMP             Make a new line for each
+         LR    3,8
+EDCOPY4  BAL   14,EDNEW
+         L     1,0(,6)
+         MVC   LTEXT-EDLINE(80,2),LTEXT-EDLINE(1)
+         ST    2,0(,6)
+         LA    6,4(,6)
+         BCT   3,EDCOPY4
+         L     3,EDHERE
+         BAL   14,EDDROP
+         L     8,EDHOLD8
+         L     11,EDRET2
+         BR    11
+*
+*  EDGRAB: copy the entries of lines R7 on, R8 of them, to EDTEMP
+*  EDDROP: copy them from there to the places after line R3
+*     Uses: R0 to R2, R6. Return through R14.
+*
+EDGRAB   LR    1,7
+         SLL   1,2
+         A     1,ATAB
+         L     2,ATEMP
+         B     EDGRAB1
+EDDROP   LA    2,1(,3)
+         SLL   2,2
+         A     2,ATAB
+         L     1,ATEMP
+EDGRAB1  LR    6,8
+EDGRAB2  L     0,0(,1)
+         ST    0,0(,2)
+         LA    1,4(,1)
+         LA    2,4(,2)
+         BCT   6,EDGRAB2
+         BR    14
+*
+*  EDGAP: open a gap of R8 entries after line R1
+*     Uses: R0 to R3. Returns through R14.
+*
+EDGAP    L     2,NLINES
+         LA    2,1(,2)             The end marker moves as well
+         LR    3,2
+         SR    3,1                 R3 = how many have to move
+         SLL   2,2
+         A     2,ATAB              R2 = the last one
+         LR    1,8
+         SLL   1,2                 R1 = how far
+EDGAP1   L     0,0(,2)
+         ST    0,0(1,2)
+         S     2,FOUR
+         BCT   3,EDGAP1
+         A     8,NLINES
+         ST    8,NLINES
+         SRL   1,2
+         LR    8,1
+         BR    14
+*
+*  EDDEL: delete lines R1 to R2
+*  EDCLOSE: take them out of the table, but keep the lines themselves
+*     Uses: R0 to R3, R6. EDDEL returns through R11, EDCLOSE through R14.
+*
+EDDEL    LR    6,1
+EDDEL1   CR    6,2
+         BH    EDDEL2
+         LR    3,6
+         SLL   3,2
+         A     3,ATAB
+         L     0,0(,3)             This line is free again
+         L     3,NFREE
+         LA    3,1(,3)
+         ST    3,NFREE
+         BCTR  3,0
+         SLL   3,2
+         A     3,AFREE
+         ST    0,0(,3)
+         LA    6,1(,6)
+         B     EDDEL1
+EDDEL2   BAL   14,EDCLOSE
+         BR    11
+EDCLOSE  L     3,NLINES
+         LA    3,1(,3)
+         SR    3,2                 R3 = how many come after them
+         LR    6,2
+         SR    6,1
+         LA    6,1(,6)
+         L     0,NLINES
+         SR    0,6
+         ST    0,NLINES
+         SLL   1,2
+         A     1,ATAB
+         SLL   2,2
+         A     2,ATAB
+EDCLOSE1 L     0,4(,2)
+         ST    0,0(,1)
+         LA    1,4(,1)
+         LA    2,4(,2)
+         BCT   3,EDCLOSE1
+         BR    14
+*
+*  EDADDR: R2 = the address of line R1. Returns through R14.
+*
+EDADDR   LR    2,1
+         SLL   2,2
+         A     2,ATAB
+         L     2,0(,2)
+         BR    14
+*
+*  EDNEW: R2 = the address of a new, blank line
+*     Uses: R1. Returns through R14.
+*
+EDNEW    L     1,NFREE
+         BCTR  1,0
+         ST    1,NFREE
+         SLL   1,2
+         A     1,AFREE
+         L     2,0(,1)
+         XC    0(8,2),0(2)
+         MVC   LTEXT-EDLINE(80,2),BLANKS80
+         BR    14
+*
+*  EDCLEAR: forget the old text
+*     Uses: R0 to R3, R14. Returns through R10.
+*  EDEND: put the end marker in place. Uses R1 to R3.
+*
+EDCLEAR  L     1,ALINES
+         L     2,AFREE
+         L     3,EDSLOTS
+         ST    3,NFREE
+EDCLEAR1 ST    1,0(,2)
+         LA    1,EDLINEL(,1)
+         LA    2,4(,2)
+         BCT   3,EDCLEAR1
+         XC    NLINES(EDZERO),NLINES
+         MVC   EDLINEIN,BLANKS80
+         MVC   EDMSG,BLANKS80
+         MVI   EDCHNG,0
+         BAL   14,EDNEW
+         L     1,ATAB
+         ST    2,0(,1)             The top marker
+EDSIZE   L     1,CURTERM
+         MVC   EDROWS,TNROWS-TERM(1)
+         MVC   EDLASTC,MINUSONE
+         MVC   EDCUR,MINUSONE
+         BR    10
+EDEND    LR    3,14
+         BAL   14,EDNEW
+         L     1,NLINES
+         LA    1,1(,1)
+         SLL   1,2
+         A     1,ATAB
+         ST    2,0(,1)
+         BR    3
+*
+*  EDTRIM: R3 = the length of the 80 characters at R1, without the
+*  blanks at the end. Uses R1. Returns through R14.
+*
+EDTRIM   LA    3,80
+         LA    1,79(,1)
+EDTRIM1  CLI   0(1),C' '
+         BNER  14
+         BCTR  1,0
+         BCT   3,EDTRIM1
+         BR    14
+*
+*  EDSETMSG: show the message at R2, R3 long. Returns through R14.
+*
+EDSETMSG MVC   EDMSG,BLANKS80
+         BCTR  3,0
+         EX    3,EDSETMVC
+         BR    14
+EDSETMVC MVC   EDMSG(0),0(2)
+*
+*  FIND and CHANGE
+*
+*  FIND looks for the text without minding capitals. EDFLINE and
+*  EDFCOL say where to begin, and then where it was found.
+*
+EDFIND   BAL   10,EDPLACE
+         BAL   14,EDBLSKIP
+         BZ    EDFUSE
+         CLI   0(8),C''''
+         BE    EDFIND1
+         CLI   0(8),C'"'
+         BE    EDFIND1
+         LA    1,EDLINEIN+L'EDLINEIN-80   Without quotes: all of it
+         LR    1,8
+         LR    3,9
+         AR    1,3
+EDFIND0  BCTR  1,0
+         CLI   0(1),C' '
+         BNE   EDFIND2
+         BCT   3,EDFIND0
+EDFIND1  LA    11,EDFROM
+         BAL   10,EDWORD
+         BZ    EDFUSE
+         B     EDFIND3
+EDFIND2  C     3,FORTY
+         BH    EDFUSE
+         ST    3,EDFROM
+         BCTR  3,0
+         MVC   EDFROM+4(40),BLANKS80
+         EX    3,EDFMOVE
+EDFIND3  OC    EDFROM+4(40),BLANKS80
+         BAL   10,EDSEEK
+         BNZ   EDFNONE
+EDFSHOW  BAL   10,EDSEEN
+         B     EDDONE
+EDFMOVE  MVC   EDFROM+4(0),0(8)
+EDFUSE   LA    2,MFUSE
+         LA    3,L'MFUSE
+         B     EDSAY
+EDFNONE  LA    2,MNONE
+         LA    3,L'MNONE
+EDSAYX   BAL   14,EDSETMSG         Say it, but do not leave the command,
+         B     EDDONE                or the next Enter would do it again
+EDAGAIN  CLC   EDFROM,ZERO         PF5: the next one
+         BE    EDFUSE
+         CLI   EDFHIT,0            Not the same one again
+         BE    EDAGAIN1
+         L     1,EDFCOL
+         LA    1,1(,1)
+         ST    1,EDFCOL
+EDAGAIN1 BAL   10,EDSEEK
+         BNZ   EDFNONE
+         B     EDFSHOW
+*
+EDCHANGE BAL   10,EDPLACE
+         LA    11,EDFROM
+         BAL   10,EDWORD
+         BZ    EDFUSE
+         OC    EDFROM+4(40),BLANKS80
+         LA    11,EDTO
+         MVI   EDQUOTED,0
+         BAL   10,EDWORD
+         BNZ   EDCHANG1
+         CLI   EDQUOTED,1          Only quotes may be empty
+         BNE   EDFUSE
+EDCHANG1 MVI   EDTOSET,1
+         BAL   14,EDBLSKIP
+         BZ    EDCHNEXT
+         MVC   EDVERB(3),0(8)
+         OC    EDVERB(3),BLANKS80
+         CLC   EDVERB(3),EDALL
+         BNE   EDFUSE
+*
+*  ... ALL: every one, from the first line to the last
+*
+         XC    EDTIMES(8),EDTIMES
+         MVC   EDFLINE,ONE
+         XC    EDFCOL,EDFCOL
+EDCHALL  MVI   EDWRAP,1            Do not start again at the top
+         BAL   10,EDSEEK2
+         BNZ   EDCHALL9
+         BAL   10,EDSWAP
+         BZ    EDCHALL2
+         L     1,EDSKIPS           It does not fit: step over it
+         LA    1,1(,1)
+         ST    1,EDSKIPS
+         L     1,EDFCOL
+         A     1,EDFROM
+         ST    1,EDFCOL
+         B     EDCHALL
+EDCHALL2 L     1,EDTIMES
+         LA    1,1(,1)
+         ST    1,EDTIMES
+         B     EDCHALL
+EDCHALL9 MVI   EDFHIT,0
+         CLC   EDTIMES(8),ZERO8
+         BE    EDFNONE
+         LA    2,MTIMES
+         LA    3,L'MTIMES
+         BAL   14,EDSETMSG
+         L     1,EDTIMES
+         CVD   1,EDDEC
+         MVC   EDMSG+16(6),EDPAT
+         ED    EDMSG+16(6),EDDEC+5
+         CLC   EDSKIPS,ZERO
+         BE    EDDONE
+         MVI   EDMSG+6,C'W'
+         MVC   EDMSG+L'MTIMES(L'MSKIPS),MSKIPS
+         L     1,EDSKIPS
+         CVD   1,EDDEC
+         MVC   EDMSG+L'MTIMES(6),EDPAT
+         ED    EDMSG+L'MTIMES(6),EDDEC+5
+         B     EDDONE
+*
+EDCHNEXT CLI   EDTOSET,0           PF6: change this one or the next
+         BE    EDFUSE
+         BAL   10,EDSEEK
+         BNZ   EDFNONE
+         BAL   10,EDSWAP
+         BNZ   EDCHLONG
+         MVI   EDFHIT,0
+         BAL   10,EDSEEN
+         B     EDDONE
+EDCHLONG BAL   10,EDSEEN
+         LA    2,MTOOLONG
+         LA    3,L'MTOOLONG
+         B     EDSAYX
+*
+*  EDPLACE: start looking at the first line on the screen
+*
+EDPLACE  L     1,TOPLINE
+         LTR   1,1
+         BNZ   *+8
+         LA    1,1
+         ST    1,EDFLINE
+         XC    EDFCOL,EDFCOL
+         BR    10
+*
+*  EDSEEN: show the line we found, with the cursor on the spot
+*
+EDSEEN   L     1,EDFLINE
+         ST    1,CURLINE
+         MVI   CURNUM,0
+         L     2,EDFCOL
+         C     2,F72               Is it to the right of what we see?
+         BL    EDSEEN1
+         MVC   EDCOL,EIGHT
+         B     EDSEEN2
+EDSEEN1  C     2,EDCOL
+         BNL   EDSEEN2
+         XC    EDCOL,EDCOL
+EDSEEN2  S     2,EDCOL
+         C     2,F71
+         BNH   *+8
+         LA    2,71
+         ST    2,CURCOL
+         C     1,TOPLINE           Is the line on the screen?
+         BL    EDSEEN3
+         LR    2,1
+         S     2,TOPLINE
+         CH    2,EDROWS
+         BLR   10
+EDSEEN3  S     1,FOUR              No. Put it near the top.
+         ST    1,TOPLINE
+         BR    10
+*
+*  EDSEEK: look for EDFROM, at first from EDFLINE and EDFCOL
+*     Out:  condition code zero if found
+*     Uses: R0 to R3, R6 to R9, R14. Returns through R10.
+*
+EDSEEK   MVI   EDWRAP,0
+EDSEEK2  L     7,EDFLINE
+         L     8,EDFCOL
+         L     6,NLINES            R6 = lines to look at: all, and the
+         LA    6,1(,6)               first one twice
+EDSEEK3  C     7,NLINES
+         BNH   EDSEEK4
+         CLI   EDWRAP,1
+         BE    EDSEEKNO
+         LA    7,1                 Go on from the top
+         SR    8,8
+         MVI   EDWRAP,1
+         CLC   NLINES,ZERO
+         BE    EDSEEKNO
+         MVC   EDMSG,BLANKS80
+         MVC   EDMSG(L'MWRAP),MWRAP
+EDSEEK4  LR    1,7
+         BAL   14,EDADDR
+         L     1,AWORK
+         MVC   0(80,1),LTEXT-EDLINE(2)
+         OC    0(80,1),BLANKS80
+         LA    3,80
+         S     3,EDFROM            R3 = the last place it could be
+         L     9,EDFROM
+         BCTR  9,0
+         AR    1,8
+EDSEEK5  CR    8,3
+         BH    EDSEEK6
+         EX    9,EDSEEKCL
+         BE    EDSEEKOK
+         LA    8,1(,8)
+         LA    1,1(,1)
+         B     EDSEEK5
+EDSEEK6  LA    7,1(,7)
+         SR    8,8
+         BCT   6,EDSEEK3
+EDSEEKNO MVI   EDFHIT,0
+         LTR   10,10               Not zero
+         BR    10
+EDSEEKOK ST    7,EDFLINE
+         ST    8,EDFCOL
+         MVI   EDFHIT,1
+         SR    1,1                 Zero
+         BR    10
+EDSEEKCL CLC   0(0,1),EDFROM+4
+*
+*  EDSWAP: put EDTO in the place of what we found, and move EDFCOL past
+*     Out:  condition code zero if it fitted
+*     Uses: R0 to R3, R7 to R9, R14. Returns through R10.
+*
+EDSWAP   L     1,EDFLINE
+         BAL   14,EDADDR
+         L     11,AWORK
+         MVC   0(130,11),BLANKS80
+         MVC   130(30,11),BLANKS80
+         L     7,EDFCOL
+         LR    8,11
+         LTR   3,7                 What comes before it
+         BZ    EDSWAP1
+         BCTR  3,0
+         EX    3,EDSWAPM1
+         AR    8,7
+EDSWAP1  L     9,EDTO              The new text
+         LTR   3,9
+         BZ    EDSWAP2
+         BCTR  3,0
+         EX    3,EDSWAPM2
+         AR    8,9
+EDSWAP2  L     9,EDFROM            What comes after it
+         AR    9,7
+         LA    3,80
+         SR    3,9
+         BNP   EDSWAP3
+         BCTR  3,0
+         LA    9,LTEXT-EDLINE(9,2)
+         EX    3,EDSWAPM3
+EDSWAP3  CLC   80(80,11),BLANKS80
+         BNER  10                  It has become too long
+         MVC   LTEXT-EDLINE(80,2),0(11)
+         MVI   EDCHNG,1
+         A     7,EDTO
+         ST    7,EDFCOL
+         SR    1,1
+         BR    10
+EDSWAPM1 MVC   0(0,11),LTEXT-EDLINE(2)
+EDSWAPM2 MVC   0(0,8),EDTO+4
+EDSWAPM3 MVC   0(0,8),0(9)
+*
+*  EDBLSKIP: move R8 and R9 past the blanks on the command line
+*     Out:  condition code zero if nothing is left. Through R14.
+*
+EDBLSKIP LTR   9,9
+         BNP   EDBLNONE
+         CLI   0(8),C' '
+         BNER  14
+         LA    8,1(,8)
+         BCTR  9,0
+         B     EDBLSKIP
+EDBLNONE SR    9,9
+         BR    14
+*
+*  EDWORD: read a word, or something in quotes, from the command line
+*     In:   R11 = where to put its length and then the text itself
+*     Out:  condition code zero if there was none
+*     Uses: R0 to R3, R14. Returns through R10.
+*
+EDWORD   XC    0(4,11),0(11)
+         MVC   4(40,11),BLANKS80
+         BAL   14,EDBLSKIP
+         BZR   10
+         MVI   EDQUOTE,C' '
+         CLI   0(8),C''''
+         BE    EDWORD1
+         CLI   0(8),C'"'
+         BNE   EDWORD2
+EDWORD1  MVC   EDQUOTE,0(8)
+         MVI   EDQUOTED,1
+         LA    8,1(,8)
+         BCTR  9,0
+EDWORD2  LA    1,4(,11)
+         SR    3,3
+EDWORD3  LTR   9,9
+         BNP   EDWORD5
+         CLC   EDQUOTE,0(8)
+         BE    EDWORD4
+         C     3,FORTY             At most 40 characters
+         BNL   EDFUSE
+         MVC   0(1,1),0(8)
+         LA    1,1(,1)
+         LA    3,1(,3)
+         LA    8,1(,8)
+         BCTR  9,0
+         B     EDWORD3
+EDWORD4  LA    8,1(,8)
+         BCTR  9,0
+EDWORD5  ST    3,0(,11)
+         LTR   3,3
+         BR    10
+*
+*  EDDRAW: make the screen, show it, and wait for a key
+*
+EDDRAW   ST    10,EDRET
+         BAL   10,EDSIZE2
+         L     1,CURLINE           Keep the cursor's line in view
+         LTR   1,1
+         BM    EDDRAW2
+         C     1,NLINES
+         BNH   *+8
+         L     1,NLINES
+         ST    1,CURLINE
+         C     1,TOPLINE
+         BNL   EDDRAW1
+         ST    1,TOPLINE
+EDDRAW1  LR    2,1
+         S     2,TOPLINE
+         CH    2,EDROWS
+         BL    EDDRAW2
+         SH    1,EDROWS
+         LA    1,1(,1)
+         ST    1,TOPLINE
+EDDRAW2  L     1,NLINES            No more than one screen from the end
+         LA    1,2(,1)
+         SH    1,EDROWS
+         C     1,TOPLINE
+         BNL   *+8
+         ST    1,TOPLINE
+         L     1,TOPLINE
+         LTR   1,1
+         BNM   *+10
+         XC    TOPLINE,TOPLINE
+*
+         L     6,ATOUT             R6 = where the next thing goes
+         MVI   0(6),X'C3'          Forget what was typed, and unlock
+         MVI   1(6),X'1D'          Line 1
+         MVI   2(6),BRIGHT
+         MVC   3(79,6),EDHEAD
+         MVC   9(44,6),EDNAME
+         L     1,TOPLINE
+         LTR   1,1
+         BNZ   *+8
+         LA    1,1
+         CVD   1,EDDEC
+         MVC   EDPATW,EDPAT
+         ED    EDPATW,EDDEC+5
+         MVC   58(6,6),EDPATW
+         L     1,NLINES
+         CVD   1,EDDEC
+         MVC   EDPATW,EDPAT
+         ED    EDPATW,EDDEC+5
+         MVC   67(6,6),EDPATW
+         CLC   EDCOL,ZERO
+         BE    *+8
+         MVI   81(6),C'9'
+         LA    6,82(,6)
+         MVI   0(6),X'1D'          Line 2
+         MVI   1(6),PLAIN
+         MVI   2(6),C'-'
+         MVC   3(78,6),2(6)
+         CLC   EDMSG,BLANKS80
+         BE    EDDRAW3
+         MVC   2(79,6),EDMSG
+         CLI   EDMSG+6,C'I'
+         BE    EDDRAW3
+         MVI   1(6),BRIGHT
+EDDRAW3  LA    6,81(,6)
+         L     7,TOPLINE
+         LH    8,EDROWS
+         L     9,ADISP
+         LA    11,160              R11 = the place on the screen
+EDDRAW4  L     1,NLINES
+         LA    1,1(,1)
+         CR    7,1
+         BH    EDDRAW9
+         LR    1,11
+         BAL   10,EDGOTO
+         LR    1,7
+         BAL   14,EDADDR
+         USING EDLINE,2
+         MVC   0(6,9),EDSTARS      What goes in the number field?
+         MVI   EDATTR,PLAIN
+         LA    3,EDTOPTXT
+         LTR   7,7
+         BZ    EDDRAW6
+         LA    3,EDENDTXT
+         C     7,NLINES
+         BH    EDDRAW6
+         MVI   EDATTR,TYPEHERE
+         LA    3,LTEXT
+         A     3,EDCOL
+         MVC   0(6,9),EDDOTS
+         CLI   LNEW,0
+         BNE   EDDRAW6
+         CVD   7,EDDEC
+         MVC   0(6,9),EDPAT
+         ED    0(6,9),EDDEC+5
+EDDRAW6  CLI   LMARK,0             A line command that is still waiting
+         BE    EDDRAW7
+         MVC   0(6,9),BLANKS80
+         MVC   0(2,9),LCMD
+         CLC   LCNT,ZERO
+         BE    EDDRAW7
+         L     1,LCNT
+         CVD   1,EDDEC
+         UNPK  EDPATW,EDDEC+5(3)
+         OI    EDPATW+5,X'F0'
+         LA    1,EDPATW            Without the zeros in front
+         CLI   0(1),C'0'
+         BNE   *+12
+         LA    1,1(,1)
+         B     *-12
+         LA    14,1(,9)
+         CLI   LCMD+1,C' '
+         BE    *+8
+         LA    14,1(,14)
+         LA    0,EDPATW+6
+         MVC   0(1,14),0(1)
+         LA    14,1(,14)
+         LA    1,1(,1)
+         CR    1,0
+         BL    *-16
+         DROP  2
+EDDRAW7  MVI   0(6),X'1D'
+         MVI   1(6),TYPEHERE
+         MVC   2(6,6),0(9)
+         MVI   8(6),X'1D'
+         MVC   9(1,6),EDATTR
+         MVC   10(72,6),0(3)
+         LA    1,10(,6)
+         LA    3,72
+         LR    6,1                 R6 = just past the last one that
+EDDRAW8  CLI   0(1),C' '             is not a blank
+         BE    EDDRAW8B
+         BH    EDDRAW8A
+         MVI   0(1),C'.'           Cannot be shown
+EDDRAW8A LA    6,1(,1)
+EDDRAW8B LA    1,1(,1)
+         BCT   3,EDDRAW8
+         LA    7,1(,7)
+         LA    9,6(,9)
+         LA    11,80(,11)
+         BCT   8,EDDRAW4
+*
+*  The command line and the keys
+*
+EDDRAW9  LH    11,EDROWS
+         LA    11,2(,11)
+         MH    11,EDH80
+         LR    1,11
+         BAL   10,EDGOTO
+         MVC   0(5,6),EDINFLD
+         MVC   5(L'EDLINEIN,6),EDLINEIN
+         LA    1,EDLINEIN
+         LA    3,L'EDLINEIN
+         LA    1,L'EDLINEIN-1(,1)
+EDDRAWA  CLI   0(1),C' '
+         BNE   EDDRAWB
+         BCTR  1,0
+         BCT   3,EDDRAWA
+EDDRAWB  LA    6,5(3,6)
+         LA    1,80(,11)
+         BAL   10,EDGOTO
+         MVI   0(6),X'1D'
+         MVI   1(6),PLAIN
+         MVC   2(79,6),EDKEYS
+         LA    6,81(,6)
+         L     1,CURLINE           Where does the cursor go?
+         LTR   1,1
+         BM    EDDRAWC
+         S     1,TOPLINE
+         LA    1,2(,1)
+         MH    1,EDH80
+         CLI   CURNUM,1
+         LA    1,1(,1)             The number
+         BE    EDDRAWD
+         LA    1,7(,1)             The text
+         A     1,CURCOL
+         B     EDDRAWD
+EDDRAWC  L     1,EDCUR             Where it was
+         LTR   1,1
+         BNM   EDDRAWD
+         LA    1,3(,11)            The command line
+EDDRAWD  BAL   10,EDGOTO
+         MVI   0(6),X'13'
+         LA    6,1(,6)
+         XC    CURCOL,CURCOL
+         MVI   CURNUM,0
+         BAL   14,EDSHOW
+         L     10,EDRET
+         BR    10
+*
+*  EDSIZE2: like EDSIZE, but the cursor stays
+*
+EDSIZE2  L     1,CURTERM
+         MVC   EDROWS,TNROWS-TERM(1)
+         BR    10
+*
+*  EDSHOW: send the screen up to R6, and wait for a key
+*     Out:  EDINLEN. Uses R0, R1, R3. Returns through R14.
+*
+EDSHOW   ST    14,EDRET2
+         LA    1,TERMFULL-TERMADM
+         BAL   14,TERMGO
+         ST    3,EDINLEN
+         L     14,EDRET2
+         BR    14
+*
+*  EDGOTO: add the order to go to place R1. The same as GOTO in TERMADM.
+*     Uses: R0, R1. R6 moves along. Returns through R10.
+*
+EDGOTO   MVI   0(6),X'11'
+         LR    0,1
+         SRL   0,6
+         STC   0,1(,6)
+         N     1,LOW6
+         STC   1,2(,6)
+         L     1,ASIXBITS
+         TR    1(2,6),0(1)
+         LA    6,3(,6)
+         BR    10
+         DROP  4,5
+*
+*  The editor's data
+*
+TYPEHERE EQU   X'40'               Attribute: one can type here
+         DS    0D
+EDDEC    DC    D'0'
+ZERO8    DC    XL8'00'
+ALINES   DC    A(EDLINES)
+ATAB     DC    A(EDTAB)
+AFREE    DC    A(EDFREE)
+ATEMP    DC    A(EDTEMP)
+ASCR     DC    A(EDSCR)
+ADISP    DC    A(EDDISP)
+AWORK    DC    A(EDWORK)
+ATIN     DC    A(TERMIN)
+ATOUT    DC    A(TERMOUT)
+ASIXBITS DC    A(SIXBITS)
+EDSLOTS  DC    A(MAXLINES+60)
+EDMOST   DC    A(MAXLINES)
+EDLIMIT  DC    A(MAXLINES+50)
+EDSCRLEN DC    A((MAXROWS+4)*80)
+LOW6     DC    X'0000003F'
+EDDIGIT  DC    X'0000000F'
+SEVENF   DC    F'7'
+FORTY    DC    F'40'
+F71      DC    F'71'
+F72      DC    F'72'
+EDRET    DC    F'0'
+EDRET2   DC    F'0'
+EDHOLD8  DC    F'0'
+EDBYTES  DC    F'0'
+EDINLEN  DC    F'0'
+EDCONT   DC    F'0'
+EDHERE   DC    F'0'
+CURLINE  DC    F'-1'               The line to put the cursor in, or -1
+NLINES   DC    F'0'                How many lines the text has
+TOPLINE  DC    F'0'                The first one on the screen
+EDCOL    DC    F'0'                0, or 8 to see columns 9 to 80
+CURCOL   DC    F'0'
+EDFLINE  DC    F'0'
+EDFCOL   DC    F'0'
+EDFROM   DC    F'0',CL40' '        What to look for: length and text
+EDTO     DC    F'0',CL40' '        And what to put there
+EDTOSET  DC    X'00'               1 if there was a CHANGE
+EDFHIT   DC    X'00'               1 if EDFLINE is where we found it
+CURNUM   DC    X'00'               1 for the number, not the text
+EDZERO   EQU   *-NLINES
+EDCUR    DC    F'-1'               Where the cursor was
+EDLASTC  DC    F'-1'               Where it last was in the text
+TWOROWS  DC    F'160'
+NFREE    DC    F'0'
+EDBLK1   DC    2F'0'               DD: the first line, and a number
+EDBLK2   DC    2F'0'               RR
+EDBLK3   DC    2F'0'               CC
+EDBLK4   DC    2F'0'               MM
+EDSRC1   DC    F'0'                Lines to copy or move
+EDSRC2   DC    F'0'
+EDSRCT   DC    CL2' '
+EDBLKLEN EQU   *-EDBLK1
+EDDEST   DC    F'0'                After which line, or -1
+EDTIMES  DC    F'0'
+EDSKIPS  DC    F'0'
+EDROWS   DC    H'20'
+TENH     DC    H'10'
+EDH80    DC    H'80'
+EDKEY    DC    X'00'
+EDSTOP   DC    X'00'               Line commands: 1 waiting, 2 wrong
+EDCHNG   DC    X'00'               1 if the text is not as on the disk
+EDENDING DC    X'00'
+EDWRAP   DC    X'00'
+EDQUOTE  DC    X'00'
+EDQUOTED DC    X'00'
+EDATTR   DC    X'00'
+EDVERB   DC    CL8' '
+EDNAME   DC    CL44' '
+EDMSG    DC    CL79' '
+         DC    CL40' '
+EDLINEIN DC    CL76' '
+EDHFILE  DC    CL44'PICO1.EDIT.TEXT'
+EDPAT    DC    X'402020202120'
+EDPATW   DC    CL6' '
+EDSTARS  DC    C'******'
+EDDOTS   DC    C'......'
+EDINFLD  DC    X'1DF86E1D40'
+EDALL    DC    C'ALL'
+EDTOPTXT DC    CL72'********** Top of text **********'
+EDENDTXT DC    CL72'********** End of text **********'
+EDHEAD   DC    CL79' EDIT'
+         ORG   EDHEAD+50
+         DC    C'Line'
+         ORG   EDHEAD+61
+         DC    C' of'
+         ORG   EDHEAD+72
+         DC    C'  Col 1'
+EDKEYS   DS    0CL79
+         DC    CL35' PF1 Help  PF3 Save+end  PF5 Find'
+         DC    CL44'PF6 Change  PF7 Up  PF8 Down  PF12 Jump'
+LI       DC    CL2'I'
+LA       DC    CL2'A'
+LB       DC    CL2'B'
+LC       DC    CL2'C'
+LD       DC    CL2'D'
+LM       DC    CL2'M'
+LR       DC    CL2'R'
+LCC      DC    CL2'CC'
+LDD      DC    CL2'DD'
+LMM      DC    CL2'MM'
+LRR      DC    CL2'RR'
+EDCMDS   DS    0CL10               The first three must stay first
+         DC    CL8'RESET',AL2(EDRESET-EDITADM)
+         DC    CL8'HELP',AL2(EDHELP-EDITADM)
+         DC    CL8'CANCEL',AL2(EDCANCEL-EDITADM)
+         DC    CL8'SAVE',AL2(EDSAVCMD-EDITADM)
+         DC    CL8'END',AL2(EDENDCMD-EDITADM)
+         DC    CL8'FIND',AL2(EDFIND-EDITADM)
+         DC    CL8'F',AL2(EDFIND-EDITADM)
+         DC    CL8'CHANGE',AL2(EDCHANGE-EDITADM)
+         DC    CL8'C',AL2(EDCHANGE-EDITADM)
+         DC    CL8'TOP',AL2(EDTOP-EDITADM)
+         DC    CL8'BOTTOM',AL2(EDBOTTOM-EDITADM)
+NEDCMDS  EQU   (*-EDCMDS)/L'EDCMDS
+MNEW     DC    C'PED008I A NEW FILE. TYPE A LINE, THEN PRESS ENTER'
+MSAME    DC    C'PED007I NOTHING WAS CHANGED'
+MCANCEL  DC    C'PED006W NOT SAVED. TO GO BACK TO THAT TEXT, TYPE EDIT'
+EDLOST   DC    C'PED005W EDITING WAS INTERRUPTED. TYPE EDIT TO GO ON'
+MUNKN    DC    C'PED009E NOT AN EDIT COMMAND. PF1 SHOWS THEM ALL'
+MBADLC   DC    C'PED010E NOT A LINE COMMAND. PF1 SHOWS THEM ALL'
+MOTHER   DC    C'PED011I NOW MARK THE OTHER END OF THE BLOCK'
+MPLACE   DC    C'PED012I MARK LINES (C OR M) AND A PLACE (A OR B)'
+MNOTHERE DC    C'PED013E THAT DOES NOT WORK ON THIS LINE'
+MTWO     DC    C'PED014E ONE COPY OR MOVE AT A TIME, PLEASE'
+MITSELF  DC    C'PED015E LINES CANNOT MOVE INTO THEMSELVES'
+MWRAP    DC    C'PED016I FOUND AFTER GOING BACK TO THE TOP'
+MNONE    DC    C'PED017W NOT FOUND'
+MTOOLONG DC    C'PED018W THE LINE WOULD BECOME TOO LONG'
+MTIMES   DC    C'PED019I CHANGED        '
+MSKIPS   DC    C'       NOT CHANGED: THE LINE WOULD BE TOO LONG'
+MFUSE    DC    C'PED020E USE  FIND WORD  OR  CHANGE OLD NEW ALL'
+MNOHELP  DC    C'PED025E THE HELP IS MISSING: PICO1.EDIT.TEXT'
+MBIG     DC    C'PED021E TOO BIG TO SAVE. A FILE CAN HOLD 32768 BYTES'
+MFULL    DC    C'PED022E THERE IS NO ROOM FOR SO MANY LINES'
+*
+* ---------------------------------------------------------------------
 *  The boot block. INSTALL writes this to block 0 of the disk. An IPL
 *  reads it into address 800, so it must run there, not here. That is
 *  why its addresses are worked out from its own start.
@@ -4305,16 +6469,21 @@ BTPGM    DC    X'63',AL3(BTEXT-BOOTBLK+X'800'),X'40000010'
          DC    X'43',AL3(BTLOW-BOOTBLK+X'800'),X'40000008'
          DC    X'42',AL3(LOADER),X'40000200'
          DC    X'43',AL3(BTCORE-BOOTBLK+X'800'),X'40000008'
-         DC    X'42',AL3(CORE),X'0000',AL2(COREBLKS*512)
+         DC    X'42',AL3(CORE),X'4000',AL2(PART1*512)
+         DC    X'43',AL3(BTCORE2-BOOTBLK+X'800'),X'40000008'
+         DC    X'42',AL3(CORE+PART1*512),X'0000',AL2(PART2*512)
 BTORB    DC    F'0',X'0000FF00',A(BTPGM-BOOTBLK+X'800')
-BTEXT    DC    X'40000000',2F'0',F'63'      Blocks 0 to 63, no writing
+BTEXT    DC    X'40000000',2F'0',F'103'     Blocks 0 to 103, no writing
 BTLOW    DC    X'0600',H'1',F'1'            Read 1 block at block 1
-BTCORE   DC    X'0600',AL2(COREBLKS),F'2'   Read the rest from block 2
+BTCORE   DC    X'0600',AL2(PART1),F'2'   Read the core from block 2
+BTCORE2  DC    X'0600',AL2(PART2),F'72'  and the rest from block 72
          ORG   BOOTBLK+512
          DROP  15
 COREEND  DS    0X
 BTIRB    EQU   BOOTBLK+512         Just after the block, once at 800
 COREBLKS EQU   (COREEND-CORE+511)/512
+PART1    EQU   54                  Those in blocks 2 to 55
+PART2    EQU   COREBLKS-PART1      Those in blocks 72 and up
 NCARDS   EQU   (COREEND-CORE+79)/80
 *
 *  One entry in the file list. A free entry is all zeros.
@@ -4343,13 +6512,14 @@ OLDBYTS  DS    F
 OLDTIME  DS    XL4
 OLDLEN   EQU   *-OLDFILE
 *
-*  One 3270. TROWS is a copy of the 20 lines in the middle of its
-*  screen. Each has an attribute, then 79 characters.
+*  One 3270. TROWS is a copy of the lines in the middle of its
+*  screen, 20 or more. Each has an attribute, then 79 characters.
 *
 TERM     DSECT
 TSID     DS    F                   Its subchannel, zero if none
 TNUMBER  DS    CL4                 Its device number, to show
 TLEGEND  DS    F                   The last line of the screen
+TNROWS   DS    H                   Lines of text it can show
 TROW     DS    H                   Lines in use
 TLINES   DS    H                   Lines since someone last typed
 TCONN    DS    X                   1 if someone is connected
@@ -4359,11 +6529,24 @@ TSKIP    DS    X                   1 to drop the rest of the output
 TFILL    DS    X                   1 to fill in the last command
 TLAST    DS    CL80                The last command
          DS    0D
-TROWS    DS    20CL80
-         ORG   TERM+2048
+TROWS    DS    39CL80
+         ORG   TERM+3584
 TERMLEN  EQU   *-TERM
 MAXTERM  EQU   4
 NROWS    EQU   20
+MAXROWS  EQU   39                  With 43 lines, a model 4
+*
+*  One line in the editor. EDTAB lists their addresses, in the order
+*  of the text.
+*
+EDLINE   DSECT
+LNEW     DS    X                   1 inserted, nothing typed there yet
+LMARK    DS    X                   1 if there is a line command
+LCMD     DS    CL2                 The line command
+LCNT     DS    F                   The number after it, or zero
+LTEXT    DS    CL80
+EDLINEL  EQU   *-EDLINE
+MAXLINES EQU   10000
 *
 *  One step of a job, for the log
 *
