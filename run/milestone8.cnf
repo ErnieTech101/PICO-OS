@@ -1,4 +1,4 @@
-# Milestone 7: a simple file system
+# PICO/OS milestone 8: running programs
 ARCHMODE  ESA/390
 MAINSIZE  16
 NUMCPU    1
@@ -8,5 +8,5 @@ TZOFFSET  -0500
 
 # The operator console. It appears in the Hercules window itself.
 0009      3215-C  noprompt /
-000C      3505    ipl7.deck ebcdic
+000C      3505    ipl8.deck ebcdic
 0120      3370    system.disk

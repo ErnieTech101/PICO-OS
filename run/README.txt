@@ -1,45 +1,53 @@
-MILESTONE 7: a simple file system
+PICO/OS MILESTONE 8: running programs
 
-First time (Hercules 3.x or 4.x, from this folder)
-  1. hercules -f milestone7.cnf
-  2. At the Hercules prompt, type:  ipl 00c
-  3. At the > prompt, type these, one at a time:
-        /install
-        /format yes
-        /halt
-  4. Now boot from the disk:        ipl 120
+Quick start (Hercules 3.x or 4.x, from this folder)
+  1. hercules -f milestone8.cnf
+  2. At the Hercules prompt, type:  ipl 120
+  3. At the > prompt, type:         /list
+     Two programs, HELLO and GUESS, are already on this disk.
 
-From then on, ipl 120 is all you need. Your files stay on the disk.
+To keep your files from milestone 7 instead
+  1. Copy system.disk from your milestone 7 folder into this one, in place
+     of the one here.
+  2. Start Hercules, then type:  ipl 00c
+                                 /install
+                                 /halt
+                                 ipl 120
+     Your files are still there. Load HELLO and GUESS as shown below.
 
-File commands
-  /save notes       Type in a file. Each : is asking for a line. Start every
-                    line with / as usual. A line that is just /. ends it.
-  /list             List your files, with sizes and dates
-  /show notes       Print a file
-  /delete notes     Delete a file
-  /format yes       Start again with an empty disk (this erases every file)
+New commands
+  /run hello              Run a program
+  /run hello any text     Run it, and give it some text
+  /load name              Read a program from the card reader and save it
 
-File names can be 1 to 16 characters, with no blanks. Capitals and small
-letters are treated the same. Saving under an existing name replaces that
-file. The disk can hold 127 files, each up to 32768 bytes.
+Loading a program from cards
+  devinit 000c oops.deck ebcdic       (to Hercules: put the deck in)
+  /load oops                          (to PICO/OS: read it and save it)
+  /run oops
 
-From before: HELP, ECHO, TIME, WAIT, MEM, DISK, READ, WRITE, INSTALL,
-CRASH, HALT. WRITE now refuses to touch a block that belongs to a file.
+The sample programs
+  HELLO   Greets you, tells the time, and repeats any text you gave it.
+  GUESS   A number game. Remember the / before each answer.
+  OOPS    Tries to overwrite PICO/OS. The hardware stops it, and PICO/OS
+          reports it and carries on.
+          /run oops loop never ends. To stop it, type  ext  with no slash.
+          That is the operator's interrupt key, and it stops any program.
 
-If you want to keep using your milestone 6 disk
-  Copy its system.disk into this folder in place of the blank one, then
-  follow the same steps. Text you put there with WRITE stays readable with
-  READ until a file is saved over that block.
+What a program may do
+  It runs at address 20000, in 64K of its own. It can change nothing
+  outside that. It asks PICO/OS for services with the SVC instruction:
+     SVC 0   finish. R15 = return code, 0 to 4095
+     SVC 1   print a line. R1 = its address, R0 = its length (up to 130)
+     SVC 2   read a line. R1 = an 80-byte area. R0 = length typed
+     SVC 3   get the day, date and time. R1 = a 30-byte area
+  hello.asm shows them all in use. A program can be up to 32768 bytes.
 
-How the disk is laid out
-  Blocks 0-16     the system
-  Blocks 17-63    spare, for the system to grow
-  Blocks 64-71    the file list
-  Blocks 72-4095  files
+From before: HELP, ECHO, TIME, WAIT, MEM, LIST, SHOW, SAVE, DELETE,
+FORMAT, DISK, READ, WRITE, INSTALL, CRASH, HALT
 
 Halt codes
   600D  the operator typed HALT
-  0BAD  a bug: read the report on the console
+  0BAD  a bug in PICO/OS itself: read the report on the console
   DEAD  a machine check: the (virtual) hardware failed
   10AD  the card loader could not read the deck
   D15C  the disk loader could not read the disk
@@ -47,13 +55,18 @@ Halt codes
   C0E2  the console reported an error
 
 Files
-  ipl7.asm        the assembler source
-  ipl7.lst        the assembly listing
-  ipl7.deck       the 98-card IPL deck
-  system.disk     a blank disk
-  mkdeck.py       turns the assembled image into the deck
-  milestone7.cnf  the Hercules configuration
+  ipl8.asm, ipl8.lst          PICO/OS: the source and the listing
+  ipl8.deck                   PICO/OS as a 117-card IPL deck
+  system.disk                 a ready-to-run disk
+  milestone8.cnf              the Hercules configuration
+  hello, guess, oops          .asm source, .lst listing, .deck cards
+  mkdeck.py                   makes the IPL deck
+  mkprog.py                   makes a program deck
 
-To rebuild it (needs Python 3 and SATK, https://github.com/s390guy/SATK):
-  python <SATK>/tools/asma.py -t s390 -d -i ipl7.img -l ipl7.lst ipl7.asm
-  python mkdeck.py ipl7.img ipl7.deck
+To rebuild PICO/OS (needs Python 3 and SATK,
+https://github.com/s390guy/SATK):
+  python <SATK>/tools/asma.py -t s390 -d -i ipl8.img -l ipl8.lst ipl8.asm
+  python mkdeck.py ipl8.img ipl8.deck
+To rebuild a program:
+  python <SATK>/tools/asma.py -t s390 -d -i hello.img -l hello.lst hello.asm
+  python mkprog.py hello.img hello.deck

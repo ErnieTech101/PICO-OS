@@ -1,6 +1,6 @@
 """Turn an assembled memory image into an IPL card deck.
 
-Usage: python mkdeck.py ipl7.img ipl7.deck
+Usage: python mkdeck.py ipl8.img ipl8.deck
 
 Card 1      the 24 IPL bytes from address 0
 Cards 2-3   the loader, from address 200 (hex)

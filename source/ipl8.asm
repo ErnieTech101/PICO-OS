@@ -1,4 +1,4 @@
-         TITLE 'MILESTONE 7 - A SIMPLE FILE SYSTEM'
+         TITLE 'PICO/OS MILESTONE 8 - RUNNING PROGRAMS'
 * ---------------------------------------------------------------------
 *  Original work. ESA/390, 31-bit. Runs on the bare machine.
 *
@@ -17,6 +17,13 @@
 *                  bytes. FILE, near the end, describes an entry.
 *     Blocks 72-   the files. Each one is a single unbroken run of
 *                  blocks. Each line in it is a length byte, then text.
+*
+*  Programs
+*     RUN copies a program to address 20000 and starts it there, in
+*     problem state with storage key 8. It can change only its own
+*     64K, from 20000 to 2FFFF, and it asks the system for services
+*     with the SVC instruction. PROGHDR, near the end, describes the
+*     first 16 bytes of every program.
 *
 *  Halt codes (the last word of the wait PSW)
 *     600D  the operator typed HALT
@@ -37,6 +44,9 @@ IMG      START 0
 DISKBUF  EQU   X'A000'             One disk block, above the nucleus
 FILELIST EQU   X'B000'             The file list, 4096 bytes
 FILEBUF  EQU   X'10000'            The file being used, 32768 bytes
+USERMEM  EQU   X'20000'            Where programs run, 65536 bytes
+USERARGS EQU   X'2FF80'            What was typed after the program name
+USERBACK EQU   X'2FF70'            Holds an SVC 0, for BR 14 to reach
          USING IMG,0               Low memory needs no base register
 *
 *  Card 1: the first 24 bytes
@@ -137,6 +147,11 @@ INBUF    DS    CL80                What the operator typed
 VERB     DS    CL8                 The command, in capitals
 DSKINFO  DS    XL32                What the disk says about itself
 FNAME    DS    CL16                The file name typed, in capitals
+         DS    0D
+USERPSW  DS    XL8                 The program's PSW and registers,
+USERREGS DS    16F                   while the system works for it
+ARGLEN   DS    F
+ARGTEXT  DS    CL80                What was typed after its name
 OLDENTRY DS    F                   The entry of a file being replaced
 MEMCOPY  DS    XL16                Memory being displayed
          DS    X                   Spare byte for UNPK
@@ -157,6 +172,26 @@ NUC      DS    0H
 *
          MVC   EXTNEW(40),NEWPSWS  All five new PSWs in one move
          LCTL  6,6,CR6VAL          Accept I/O interrupts, all classes
+*
+*  Give the system's memory key 0 and the program area key 8. A
+*  program runs with key 8, so the hardware stops it from changing
+*  anything outside its own area.
+*
+         SR    2,2                 R2 = key
+         SR    3,3                 R3 = page
+         L     4,USERLOW
+KEYSYS   SSKE  2,3
+         LA    3,4095(,3)
+         LA    3,1(,3)
+         CR    3,4
+         BL    KEYSYS
+         LA    2,X'80'
+         L     4,USERHIGH
+KEYUSER  SSKE  2,3
+         LA    3,4095(,3)
+         LA    3,1(,3)
+         CR    3,4
+         BL    KEYUSER
 *
 *  Find the console. We cannot go on without it.
 *
@@ -268,7 +303,7 @@ RUNCMD   L     6,8(,6)
 * ---------------------------------------------------------------------
 *  HELP: list the commands
 *
-CMDHELP  LA    4,HELPTEXT
+CMDHELP  L     4,AHELP
          LA    5,NHELP
 HELPNEXT LR    2,4
          LA    3,L'HELPTEXT
@@ -538,7 +573,7 @@ WRITECHK LA    9,FILELEN(,9)
          L     1,FILESTRT
          CR    7,1
          BL    WRITENXT            Before this file
-         A     1,FILEBLKS
+         AH    1,FILEBLKS
          CR    7,1
          BL    FILEBLK             Inside it
 WRITENXT BCT   6,WRITECHK
@@ -649,9 +684,14 @@ LISTNEXT LA    9,FILELEN(,9)
          BE    LISTSKIP
          LM    4,7,LISTREGS
          LA    5,1(,5)
-         S     7,FILEBLKS
+         SH    7,FILEBLKS
          STM   4,7,LISTREGS
          MVC   LNAME,FILENAME
+         MVC   LTYPE,TTEXT
+         CLI   FILETYPE,0
+         BE    LISTTEXT
+         MVC   LTYPE,TPROG
+LISTTEXT DS    0H
          L     3,FILEBYTS
          CVD   3,WORK
          MVC   LSIZE,DIGITS
@@ -690,6 +730,8 @@ CMDSHOW  BAL   11,OPENLIST
          LTR   9,9
          BZ    NOFILE
          USING FILE,9
+         CLI   FILETYPE,0
+         BNE   SHOWPROG
          MVI   LOCFILE,X'06'
          MVI   FMOVE,X'42'
          BAL   11,FILEIO
@@ -710,6 +752,10 @@ SHOWLINE CR    6,7
 SHOWIT   BAL   10,PRINT
          B     SHOWLINE
 *
+SHOWPROG LA    2,ISPROG
+         LA    3,L'ISPROG
+         B     SAYDONE
+*
 *  DELETE name
 *
 CMDDEL   BAL   11,OPENLIST
@@ -725,7 +771,8 @@ CMDDEL   BAL   11,OPENLIST
 *
 *  SAVE name: take lines from the operator until one is just a period
 *
-CMDSAVE  BAL   11,OPENLIST
+CMDSAVE  MVI   NEWTYPE,0
+         BAL   11,OPENLIST
          BAL   11,NEEDNAME
          BAL   11,FINDFILE
          ST    9,OLDENTRY          Zero if this is a new file
@@ -772,6 +819,7 @@ SAVEBIG  LA    2,BIGMSG            Keep what we have so far
          BAL   10,PRINT
 SAVEEND  LTR   7,7
          BZ    SAVENONE
+SAVEFIT  DS    0H                  LOAD joins in here
 *
 *  Find a run of free blocks: start at the first one, and move past
 *  each file that is in the way
@@ -792,7 +840,7 @@ FITNEXT  LA    9,FILELEN(,9)
          L     1,FILESTRT
          CR    1,3
          BNL   FITSKIP             This file is after our place
-         A     1,FILEBLKS
+         AH    1,FILEBLKS
          CR    1,6
          BNH   FITSKIP             This file is before our place
          LR    6,1                 In the way: try just past it
@@ -808,7 +856,8 @@ FITSKIP  BCT   4,FITNEXT
          BAL   11,FINDFREE
 SAVEPUT  MVC   FILENAME,FNAME
          ST    6,FILESTRT
-         ST    8,FILEBLKS
+         STH   8,FILEBLKS
+         MVC   FILETYPE,NEWTYPE
          ST    7,FILEBYTS
          STCK  WORK
          MVC   FILETIME,WORK
@@ -833,6 +882,214 @@ NOFILE   LA    2,NOFILMSG
          LA    3,L'NOFILMSG
 SAYDONE  BAL   10,PRINT
          B     PROMPT
+*
+* ---------------------------------------------------------------------
+*  Programs
+* ---------------------------------------------------------------------
+*  LOAD name: read a program from the card reader and save it
+*
+CMDLOAD  MVI   NEWTYPE,1
+         BAL   11,OPENLIST
+         BAL   11,NEEDNAME
+         BAL   11,FINDFILE
+         ST    9,OLDENTRY
+         LTR   9,9
+         BNZ   LOADRDR
+         BAL   11,FINDFREE
+         LTR   9,9
+         BZ    LISTFULL
+LOADRDR  LH    3,RDRDEV
+         BAL   10,FINDDEV
+         LTR   1,1
+         BZ    NORDR
+         ST    1,RDRSID
+         L     6,AFILEBUF          R6 = where the next card goes
+         BAL   11,READCARD
+         BNE   NOCARDS
+         L     9,AFILEBUF
+         USING PROGHDR,9
+         CLC   PROGMARK,PROGWORD
+         BNE   NOTPROG
+         L     7,PROGLEN           R7 = bytes in the program
+         C     7,SIXTEEN
+         BNH   NOTPROG
+         C     7,FILEMAX
+         BH    NOTPROG
+         DROP  9
+         LR    4,7
+         BCTR  4,0
+         SR    5,5
+         SRDL  4,32
+         D     4,EIGHTY            R5 = cards still to read
+         LTR   5,5
+         BZ    SAVEFIT
+LOADCARD LA    6,80(,6)
+         BAL   11,READCARD
+         BNE   NOCARDS
+         BCT   5,LOADCARD
+         B     SAVEFIT             The rest is just like SAVE
+NORDR    LA    2,NORDRMSG
+         LA    3,L'NORDRMSG
+         B     SAYDONE
+NOCARDS  LA    2,NOCRDMSG
+         LA    3,L'NOCRDMSG
+         B     SAYDONE
+NOTPROG  LA    2,NOPRGMSG
+         LA    3,L'NOPRGMSG
+         B     SAYDONE
+*
+*  READCARD: read one card to the address in R6
+*     Out:  condition code "equal" if it worked. Returns through R11.
+*
+READCARD ST    6,CARDPGM
+         MVI   CARDPGM,X'02'
+         LA    2,CARDPGM
+         L     1,RDRSID
+         BAL   14,STARTIO
+         CLI   IODONE,1
+         BR    11
+*
+*  RUN name text: run a program, and give it the text
+*
+CMDRUN   BAL   11,OPENLIST
+         BAL   11,NEEDNAME
+         MVC   ARGTEXT,BLANKS80
+         LA    4,1(,4)             Step over the blank after the name
+         BCTR  5,0
+         LTR   5,5
+         BP    RUNARGS
+         SR    5,5
+         B     RUNFIND
+RUNARGS  LR    1,5
+         BCTR  1,0
+         EX    1,MOVEARGS
+RUNFIND  ST    5,ARGLEN
+         BAL   11,FINDFILE
+         LTR   9,9
+         BZ    NOFILE
+         USING FILE,9
+         CLI   FILETYPE,1
+         BNE   NOTPROG2
+         MVI   LOCFILE,X'06'
+         MVI   FMOVE,X'42'
+         BAL   11,FILEIO
+         DROP  9
+         L     9,AFILEBUF
+         USING PROGHDR,9
+         CLC   PROGMARK,PROGWORD   Make sure it is still a good one
+         BNE   NOTPROG2
+         L     5,PROGLEN
+         C     5,FILEMAX
+         BH    NOTPROG2
+         L     8,PROGSTRT          R8 = where it starts, from its
+         CR    8,5                      first byte
+         BNL   NOTPROG2
+         DROP  9
+         LR    4,9                 Copy it to the program area, and
+         L     2,USERLOW             clear the rest of that area
+         L     3,USERHIGH
+         SR    3,2
+         MVCL  2,4
+         L     1,AARGS
+         MVC   0(80,1),ARGTEXT
+         L     2,ABACK
+         MVC   0(2,2),SVCZERO
+*
+*  Set up its first registers and PSW
+*
+         XC    USERREGS(64),USERREGS
+         ST    1,USERREGS+4        R1  = the text
+         MVC   USERREGS(4),ARGLEN  R0  = its length
+         ST    2,USERREGS+56       R14 = where to go when finished
+         A     8,USERLOW
+         ST    8,USERREGS+60       R15 = its own starting address
+         ST    8,USERPSW+4
+         MVC   USERPSW(4),PROGPSW
+         OI    USERPSW+4,X'80'
+*
+*  Let the operator's interrupt key stop it. If the key was pressed
+*  earlier, get that one out of the way first.
+*
+         LCTL  0,0,CR0KEY
+         SSM   KEYON
+         SSM   DISABLED
+RESUME   LM    0,15,USERREGS       Hand over to the program
+         LPSW  USERPSW
+MOVEARGS MVC   ARGTEXT(0),0(4)
+NOTPROG2 LA    2,ISTEXT
+         LA    3,L'ISTEXT
+         B     SAYDONE
+*
+* ---------------------------------------------------------------------
+*  The services. SVCINT comes here with R0 and R1 as the program set
+*  them. Each service ends by going to RESUME.
+* ---------------------------------------------------------------------
+*  SVC 0: the program has finished. R15 = its return code.
+*
+SVCEND   LCTL  0,0,CR0NONE
+         L     3,USERREGS+60
+         N     3,CODEMASK          Codes are 0 to 4095
+         BZ    PROMPT              Zero means all went well
+         CVD   3,WORK
+         MVC   RCNUM,DIGITS
+         ED    RCNUM,WORK+4
+         LA    2,RCMSG
+         LA    3,RCMSGL
+         B     SAYDONE
+*
+*  SVC 1: print a line. R1 = the text, R0 = its length.
+*
+SVCPRINT LR    7,0
+         LTR   7,7
+         BP    SVCPR1
+         LA    2,BLANKS            Nothing to print: a blank line
+         LA    3,1
+         B     SVCPR3
+SVCPR1   C     7,LINEMAX
+         BNH   SVCPR2
+         L     7,LINEMAX
+SVCPR2   LR    3,7
+         BAL   11,CHKUSER
+         LR    2,6
+SVCPR3   BAL   10,PRINT
+         B     RESUME
+*
+*  SVC 2: read a line. R1 = an 80-byte area. R0 is set to the length.
+*
+SVCREAD  LA    7,80
+         BAL   11,CHKUSER
+         BAL   10,READ
+         MVC   0(80,6),INBUF
+         ST    3,USERREGS
+         B     RESUME
+*
+*  SVC 3: the day, date and time. R1 = a 30-byte area.
+*
+SVCTIME  LA    7,TIMELEN
+         BAL   11,CHKUSER
+         ST    6,TIMEAREA
+         STCK  WORK
+         BAL   11,FMTTIME
+         L     6,TIMEAREA
+         MVC   0(TIMELEN,6),TIMELINE
+         B     RESUME
+*
+*  CHKUSER: is an area the program gave us really its own?
+*     In:   R1 = address, R7 = length
+*     Out:  R6 = address. Does not return if the answer is no.
+*     Uses: R7. Returns through R11.
+*
+CHKUSER  LA    6,0(,1)             Drop any mode flag
+         C     6,USERLOW
+         BL    BADAREA
+         AR    7,6
+         C     7,USERHIGH
+         BNHR  11
+BADAREA  LA    7,SVCCODE
+         LA    8,SVCOLD
+         MVC   TITLE,TAREA
+         MVC   TNAME,BLANKS80
+         B     REPORT
 *
 * ---------------------------------------------------------------------
 *  Subroutines for files. All return through R11.
@@ -870,7 +1127,7 @@ LISTIO   LA    2,LISTPGM
 *
          USING FILE,9
 FILEIO   MVC   LOCFILE+4(4),FILESTRT
-         L     1,FILEBLKS
+         LH    1,FILEBLKS
          STH   1,LOCFILE+2
          SLL   1,9                 Blocks to bytes
          STH   1,FMOVE+6
@@ -1146,14 +1403,29 @@ PGMBAD   DS    0H
 *
 SVCINT   STM   0,15,REGSAVE
          LM    12,13,NUCADDR
+         TM    SVCOLD+1,X'01'      Was it a program that asked?
+         BZ    SVCBAD
+         SR    5,5
+         IC    5,SVCCODE+1
+         C     5,LASTSVC           Is there such a service?
+         BH    SVCBAD
+         MVC   USERREGS(64),REGSAVE
+         MVC   USERPSW,SVCOLD
+         SLL   5,2
+         L     5,SERVICES(5)
+         BR    5
+SVCBAD   DS    0H
          MVC   PGMNEW(8),BADPSW
          LA    7,SVCCODE
          LA    8,SVCOLD
          MVC   TITLE,TSVC
+         MVC   TNAME,BLANKS80      These have no second name
          B     REPORT
 *
 EXTINT   STM   0,15,REGSAVE
          LM    12,13,NUCADDR
+         CLC   EXTCODE,KEYINT      Is it the operator's key?
+         BE    EXTKEY
          CLC   EXTCODE,TIMERINT    Is it our alarm?
          BNE   EXTBAD
          MVI   ALARM,1
@@ -1161,15 +1433,32 @@ EXTINT   STM   0,15,REGSAVE
          NI    EXTOLD+1,X'FD'        and no longer waiting
          LM    0,15,REGSAVE
          LPSW  EXTOLD
+EXTKEY   TM    EXTOLD+1,X'01'      Is a program running?
+         BO    EXTSTOP
+         NI    EXTOLD,X'FE'        No: ignore it
+         LM    0,15,REGSAVE
+         LPSW  EXTOLD
+EXTSTOP  LCTL  0,0,CR0NONE
+         LA    2,STOPMSG
+         LA    3,L'STOPMSG
+         B     SAYDONE
 EXTBAD   DS    0H
          MVC   PGMNEW(8),BADPSW
          LA    7,EXTCODE
          LA    8,EXTOLD
          MVC   TITLE,TEXT
+         MVC   TNAME,BLANKS80
 *
 *  The report
 *
-REPORT   UNPK  HEXWORK(5),0(3,7)
+*  If a program was to blame, we carry on afterwards. If it was the
+*  system itself, we halt.
+*
+REPORT   MVI   INUSER,0
+         TM    1(8),X'01'          Look at the old PSW
+         BZ    REPORT2
+         MVI   INUSER,1
+REPORT2  UNPK  HEXWORK(5),0(3,7)
          TR    HEXWORK(4),HEXTAB-240
          MVC   TCODE,HEXWORK
          LA    2,HEADING
@@ -1218,11 +1507,20 @@ REGNEXT  LR    2,5
          BAL   10,PANIC
          LA    9,4(,9)
          BCT   6,REGLINE
-         LPSW  BADPSW              The report is done: halt with 0BAD
+         CLI   INUSER,1
+         BE    PROGDEAD
+         LPSW  BADPSW              The system failed: halt with 0BAD
+PROGDEAD LCTL  0,0,CR0NONE
+         MVC   PGMNEW(8),NEWPSWS+16   Ready for the next one
+         LA    2,DEADMSG
+         LA    3,L'DEADMSG
+         B     SAYDONE
 *
 *  PANIC: like PRINT, but without interrupts
 *
-PANIC    ST    2,CONCCW
+PANIC    CLI   INUSER,1            If only a program failed, the normal
+         BE    PRINT                 way still works
+         ST    2,CONCCW
          MVI   CONCCW,X'09'
          STH   3,CONCCW+6
          L     1,CONSID
@@ -1277,6 +1575,22 @@ CONCCW   DC    X'09000000',X'20000000'
 READCCW  DC    X'0A',AL3(INBUF),X'20000050'   Read up to 80 characters
 CR0TIMER DC    X'00000800'         Only the alarm may interrupt
 CR0NONE  DC    F'0'
+CR0KEY   DC    X'00000040'         Only the interrupt key may interrupt
+PROGPSW  DC    X'01890000'         Key 8, problem state, key allowed
+USERLOW  DC    A(USERMEM)
+USERHIGH DC    A(USERMEM+65536)
+AARGS    DC    A(USERARGS)
+ABACK    DC    A(USERBACK)
+AHELP    DC    A(HELPTEXT)
+CODEMASK DC    X'00000FFF'
+LINEMAX  DC    F'130'
+EIGHTY   DC    F'80'
+TIMEAREA DC    F'0'
+RDRSID   DC    F'0'
+CARDPGM  DC    X'02000000',X'20000050'   Read a card
+LASTSVC  DC    A((SERVEND-SERVICES)/4-1)
+SERVICES DC    A(SVCEND,SVCPRINT,SVCREAD,SVCTIME)
+SERVEND  DS    0F
 RECOVER  DC    F'0'                Where to go after a program check
 ANOMEM   DC    A(NOMEMORY+X'80000000')
 ZERO     DC    F'0'
@@ -1333,12 +1647,18 @@ MONTHS   DC    H'31,28,31,30,31,30,31,31,30,31,30,31'
 FEB28    DC    H'28'
 FEB29    DC    H'29'
 DAYSIZE  DC    H'10'
+KEYINT   DC    X'0040'             External interrupt code of the key
+RDRDEV   DC    X'000C'
+SVCZERO  DC    X'0A00'             The instruction SVC 0
 TIMERINT DC    X'1004'             External interrupt code of the alarm
 ALARM    DC    X'00'               1 once the alarm has gone off
 IODONE   DC    X'00'               0 waiting, 1 worked, 2 failed
 DISABLED DC    X'00'
+KEYON    DC    X'01'               External interrupts allowed
+INUSER   DC    X'00'               1 if a program failed, not us
+NEWTYPE  DC    X'00'               Type of the file being saved
 HEXTAB   DC    C'0123456789ABCDEF'
-HELLO    DC    C'Hello. A new system is awake.'
+HELLO    DC    C'PICO/OS  Personal Interactive Control Operating System'
 HINT     DC    C'Type HELP for a list of commands.'
 PROMPTCH DC    C'>'
 NOTKNOWN DC    C'I do not know that command. Type HELP for a list.'
@@ -1368,15 +1688,30 @@ WARNMSG  DC    C'This erases every file on the disk, but not the system.'
 WARNMSG2 DC    C'To go ahead, type FORMAT YES'
 LISTLINE DS    0C
 LNAME    DC    CL16' '
+LTYPE    DC    CL7' '
 LSIZE    DC    CL8' '
          DC    C'  '
 LTIME    DC    CL20' '
 LISTLINL EQU   *-LISTLINE
+TTEXT    DC    CL7'Text'
+TPROG    DC    CL7'Program'
 TOTALS   DC    C'Files:'
 LCOUNT   DC    CL8' '
          DC    C'   Free blocks:'
 LFREE    DC    CL8' '
 TOTALSL  EQU   *-TOTALS
+PROGWORD DC    CL8'PROGRAM1'       Every program starts with this
+ISPROG   DC    C'That is a program. Use RUN with it.'
+ISTEXT   DC    C'That file is not a program.'
+NORDRMSG DC    C'There is no card reader at 000C.'
+NOCRDMSG DC    C'The card reader is empty, or ran out of cards.'
+NOPRGMSG DC    C'The cards in the reader are not a program.'
+STOPMSG  DC    C'The program was stopped by the operator.'
+DEADMSG  DC    C'The program was stopped. PICO/OS is still running.'
+RCMSG    DC    C'Return code'
+RCNUM    DC    CL8' '
+RCMSGL   EQU   *-RCMSG
+BLANKS80 DC    CL80' '
 DELMSG   DC    C'Deleted.'
 SAVEMSG  DC    C'Type your text. End with a line that is just a period.'
 REPLMSG  DC    C'This will replace the file of that name.'
@@ -1390,23 +1725,6 @@ NOFILMSG DC    C'There is no file of that name. LIST shows them all.'
 NOLSTMSG DC    C'This disk is not set up for files. Type FORMAT YES'
 NAMEMSG  DC    C'Give a file name of 1 to 16 characters.'
 DSKERMSG DC    C'The disk reported an error.'
-HELPTEXT DC    CL44'HELP     Show this list'
-         DC    CL44'ECHO     Repeat whatever you type after it'
-         DC    CL44'TIME     Show the day, date and time'
-         DC    CL44'WAIT     Sleep: WAIT seconds (1 to 60)'
-         DC    CL44'MEM      Show memory: MEM address length'
-         DC    CL44'LIST     List your files'
-         DC    CL44'SHOW     Print a file: SHOW name'
-         DC    CL44'SAVE     Type in a file: SAVE name'
-         DC    CL44'DELETE   Delete a file: DELETE name'
-         DC    CL44'FORMAT   Prepare the disk for files'
-         DC    CL44'DISK     Describe the disk'
-         DC    CL44'READ     Show a disk block: READ block'
-         DC    CL44'WRITE    Fill a block: WRITE block text'
-         DC    CL44'INSTALL  Copy the system to disk'
-         DC    CL44'CRASH    Hit a bug, to show the report'
-         DC    CL44'HALT     Stop the system'
-NHELP    EQU   (*-HELPTEXT)/L'HELPTEXT
          DS    0F
 COMMANDS DC    CL8'HELP',A(CMDHELP)
          DC    CL8'ECHO',A(CMDECHO)
@@ -1417,6 +1735,8 @@ COMMANDS DC    CL8'HELP',A(CMDHELP)
          DC    CL8'SHOW',A(CMDSHOW)
          DC    CL8'SAVE',A(CMDSAVE)
          DC    CL8'DELETE',A(CMDDEL)
+         DC    CL8'LOAD',A(CMDLOAD)
+         DC    CL8'RUN',A(CMDRUN)
          DC    CL8'FORMAT',A(CMDFORM)
          DC    CL8'DISK',A(CMDDISK)
          DC    CL8'READ',A(CMDREAD)
@@ -1466,6 +1786,7 @@ HEADLEN  EQU   *-HEADING
 TPGM     DC    CL20'PROGRAM CHECK'
 TSVC     DC    CL20'UNEXPECTED SVC'
 TEXT     DC    CL20'UNEXPECTED EXTERNAL'
+TAREA    DC    CL20'BAD AREA FOR SVC'
 WHERE    DC    C'Failed at  '
 WHEREHEX DC    CL8' '
 WHERELEN EQU   *-WHERE
@@ -1511,6 +1832,29 @@ READABLE DS    0C
          DC    X'4BD1D2D3D4D5D6D7D8D94B4B4B4B4B4B'
          DC    X'4B4BE2E3E4E5E6E7E8E94B4B4B4B4B4B'
          DC    X'F0F1F2F3F4F5F6F7F8F94B4B4B4B4B4B'
+*
+*  The help text. It is out of reach of R12 and R13, so HELP finds it
+*  through AHELP.
+*
+HELPTEXT DC    CL44'HELP     Show this list'
+         DC    CL44'ECHO     Repeat whatever you type after it'
+         DC    CL44'TIME     Show the day, date and time'
+         DC    CL44'WAIT     Sleep: WAIT seconds (1 to 60)'
+         DC    CL44'MEM      Show memory: MEM address length'
+         DC    CL44'LIST     List your files'
+         DC    CL44'SHOW     Print a file: SHOW name'
+         DC    CL44'SAVE     Type in a file: SAVE name'
+         DC    CL44'DELETE   Delete a file: DELETE name'
+         DC    CL44'LOAD     Read a program from cards: LOAD name'
+         DC    CL44'RUN      Run a program: RUN name text'
+         DC    CL44'FORMAT   Prepare the disk for files'
+         DC    CL44'DISK     Describe the disk'
+         DC    CL44'READ     Show a disk block: READ block'
+         DC    CL44'WRITE    Fill a block: WRITE block text'
+         DC    CL44'INSTALL  Copy the system to disk'
+         DC    CL44'CRASH    Hit a bug, to show the report'
+         DC    CL44'HALT     Stop the system'
+NHELP    EQU   (*-HELPTEXT)/L'HELPTEXT
 *
 * ---------------------------------------------------------------------
 *  The boot block. INSTALL writes this to block 0 of the disk. An IPL
@@ -1564,9 +1908,18 @@ NCARDS   EQU   (NUCEND-NUC+79)/80
 FILE     DSECT
 FILENAME DS    CL16
 FILESTRT DS    F                   Its first block
-FILEBLKS DS    F                   How many blocks it has
+FILETYPE DS    X                   0 for text, 1 for a program
+         DS    X
+FILEBLKS DS    H                   How many blocks it has
 FILEBYTS DS    F                   How many bytes are used
 FILETIME DS    XL4                 When it was saved
 FILELEN  EQU   *-FILE
 NFILES   EQU   4096/FILELEN-1
+*
+*  The first 16 bytes of every program
+*
+PROGHDR  DSECT
+PROGMARK DS    CL8                 PROGRAM1
+PROGLEN  DS    F                   Its length, including these bytes
+PROGSTRT DS    F                   Where it starts, from its first byte
          END   IMG
