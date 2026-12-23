@@ -1,94 +1,75 @@
-PICO/OS MILESTONE 9: file names and jobs
+PICO/OS MILESTONE 10: names and messages
 
 Quick start (Hercules 3.x or 4.x, from this folder)
-  1. hercules -f milestone9.cnf
+  1. hercules -f milestone10.cnf
   2. At the Hercules prompt, type:  ipl 120
-  3. At the > prompt, type:         /list
-  4. Then run the sample job:       /submit demo
+  3. At the > prompt, try:          /list
+                                    /submit demo
+                                    /run nothere
+                                    /explain
+                                    /log
 
-To keep your files from milestone 8 (or 7) instead
+To keep your files from milestone 7, 8 or 9 instead
   1. Copy system.disk from that folder into this one, in place of the
-     one here. Keep the original: the older PICO/OS cannot read the disk
-     once it has been converted.
+     one here. Keep the original as a backup.
   2. Start Hercules, then type:  ipl 00c
-                                 /list
                                  /install
                                  /halt
                                  ipl 120
-     Your files get full names: NOTES becomes DAVE.NOTES.TEXT, and the
-     program HELLO becomes DAVE.HELLO.PROG.
-  3. Bring in the new programs and the sample job:
+     SYS.COPY.PROG becomes PICO1.COPY.PROG, and so on. The disk becomes
+     PICRES. Your own files keep their names.
+  3. Bring in the explanations and the new tools:
+        devinit 000c messages.txt ascii
+        /load pico1.messages.text
         devinit 000c copy.deck ebcdic
-        /load sys.copy.prog
+        /load pico1.copy.prog
         devinit 000c sort.deck ebcdic
-        /load sys.sort.prog
-        devinit 000c guess.deck ebcdic
-        /load guess
+        /load pico1.sort.prog
+     From milestone 7 or 8, load demo.job as well:
         devinit 000c demo.job ascii
         /load demo.job
 
-File names
-  A name has parts of 1 to 8 letters or digits, with periods between,
-  and up to 44 characters in all. The first part is the owner. The last
-  says what the file is: TEXT, JOB or PROG. You can leave parts out:
-     /show notes             DAVE.NOTES.TEXT   owner and type added
-     /show demo.job          DAVE.DEMO.JOB     owner added
-     /show dave.demo.job     DAVE.DEMO.JOB     used as typed
-  RUN adds PROG, SUBMIT adds JOB, and the others add TEXT, except that
-  LOAD adds PROG.
-  RUN also looks for a program under the owner SYS, so /run copy finds
-  SYS.COPY.PROG.
-  /user shows the owner. /user name changes it, and the disk remembers.
+Messages
+  PDS010E THERE IS NO FILE DAVE.NOTES.TEXT
+  PDS  the part of PICO/OS that sent it
+  010  the number of the message
+  E    I information, W warning, E error, S severe
 
-The disk now has a volume serial, PICO01. LIST and DISK show it.
+  /explain pds010   says what it means and what to do
+  /explain          explains the last W, E or S message
+  The explanations are ordinary text, in PICO1.MESSAGES.TEXT. You can
+  edit messages.txt in Notepad and load it again.
+  In a job log, the letter follows the return code: I below 4, W from 4,
+  E from 8, S from 12.
 
-Jobs
-  //DEMO     JOB
-  //*        A comment
-  //SORTIT   EXEC PGM=SORT,PARM='DOWN'
-  //SYSIN    DD   *
-  Lines of data, up to the /* line
-  /*
-  //SYSOUT   DD   DSN=DAVE.PEOPLE.TEXT
-  //SHOWIT   EXEC PGM=COPY
-  //SYSIN    DD   DSN=DAVE.PEOPLE.TEXT
-  //SYSOUT   DD   SYSOUT=*
+The parts of PICO/OS
+  SYSCORE  PCR  the core: start-up, commands, programs, errors, log
+  DSETADM  PDS  Data Set Administration: the disk and its files
+  MEMADM   PMM  Memory Administration
+  CONSADM  PCN  Console Administration
+  PJL      PJL  Pico Job Language: JOB, EXEC and DD
+  SYSTOOL  PTL  the system tools, COPY and SORT
+  TERMADM  PTM  Terminal Administration: only a name until 3270 support
 
-  JOB   names the job, and comes first.
-  EXEC  runs one program. Each one is a step. PARM= is optional.
-  DD    connects a name that the program uses to a file (DSN=), to the
-        console (SYSOUT=*), or to lines in the job itself (*).
+System files
+  PICO1.CORE           PICO/OS itself, as /install wrote it. The system
+                       protects it.
+  PICO1.LOG            the system log: every command and every numbered
+                       message, with the date and time. /log shows the
+                       last 20 lines, and /log 50 the last 50. It keeps
+                       about 32 KB and drops the oldest lines. To start a
+                       new one, delete it.
+  PICO1.MESSAGES.TEXT  the explanations
+  PICO1.COPY.PROG
+  PICO1.SORT.PROG      the tools. /run and jobs look for your own program
+                       first, and then for one that begins with PICO1.
+  PICO1.LIB            only a name so far, for a library of programs
+  A name that begins with PICO1. is always used just as you type it.
 
-  PICO/OS checks the whole job before it runs any of it. If a step
-  returns 8 or more, or breaks, the steps after it are skipped. A step
-  that writes a file replaces any old file of that name, and does so only
-  if the step ends normally. To cancel a running job, type  ext  with no
-  slash.
+The volume, which is the disk itself, is called PICRES.
 
-Submitting a job
-  From Notepad:   save it in this folder as, say, myjob.txt. Then
-        devinit 000c myjob.txt ascii
-        /submit
-  From the disk:  /submit demo
-  To keep a job from Notepad on the disk, use  /load myjob.job  in place
-  of  /submit.  Text files work the same way:  /load notes.text
-  You can also type a job in with SAVE. There you may leave out the //
-  at the start of each statement.
-
-The programs
-  COPY    Copies SYSIN to SYSOUT.
-  SORT    Sorts SYSIN to SYSOUT, up to 400 lines. PARM=DOWN reverses it.
-          In EBCDIC, small letters come before capitals, and digits last.
-  HELLO, GUESS and OOPS are from milestone 8. GUESS now reminds you about
-  the slash.
-
-New services for programs
-  SVC 4   get the next line from a DD statement
-  SVC 5   put a line to one
-     R1 = an area: 8 bytes with the DD name, then 130 for the text.
-     R0 = the length of the line. R15 comes back as 0 for good, 4 for no
-     more lines, or 8 if it cannot be done.
-  copy.asm shows both in use.
+Jobs, file names, programs and the SVC services work as in milestone 9.
+Its README describes them.
 
 Halt codes
   600D  the operator typed HALT
@@ -100,20 +81,22 @@ Halt codes
   C0E2  the console reported an error
 
 Files
-  ipl9.asm, ipl9.lst          PICO/OS: the source and the listing
-  ipl9.deck                   PICO/OS as a 190-card IPL deck
+  syscore.asm, .lst, .deck    the core: source, listing and IPL deck.
+                              This was ipl9 in milestone 9.
   system.disk                 a ready-to-run disk
-  milestone9.cnf              the Hercules configuration
-  demo.job                    the sample job, as a text file
+  milestone10.cnf             the Hercules configuration
+  messages.txt                the explanations
+  demo.job                    the sample job
   copy, sort, hello,
   guess, oops                 .asm source, .lst listing, .deck cards
   mkdeck.py                   makes the IPL deck
   mkprog.py                   makes a program deck
 
-To rebuild PICO/OS (needs Python 3 and SATK,
+To rebuild the core (needs Python 3 and SATK,
 https://github.com/s390guy/SATK):
-  python <SATK>/tools/asma.py -t s390 -d -i ipl9.img -l ipl9.lst ipl9.asm
-  python mkdeck.py ipl9.img ipl9.deck
+  python <SATK>/tools/asma.py -t s390 -d -i syscore.img -l syscore.lst
+         syscore.asm                       (all on one line)
+  python mkdeck.py syscore.img syscore.deck
 To rebuild a program:
   python <SATK>/tools/asma.py -t s390 -d -i copy.img -l copy.lst copy.asm
   python mkprog.py copy.img copy.deck

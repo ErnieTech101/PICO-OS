@@ -1,0 +1,311 @@
+How to read a message number, such as PDS010E:
+  PDS   the part of PICO/OS that sent it
+  010   its number
+  E     how serious it is: I information, W warning, E error, S severe
+
+PCR001I  LOADED FROM DEVICE
+PICO/OS has started. The number is the device it was IPLed from: 000C is
+the card reader, and 0120 is the disk.
+
+PCR002E  THAT IS NOT A COMMAND
+The first word you typed is not one that PICO/OS knows. Check the
+spelling, or type /help for the list.
+
+PCR003I  GOODBYE
+You typed /halt. The log has been written, and the machine is stopped.
+To start again, type  ipl 120  with no slash.
+
+PCR004I  TIME IS UP
+The number of seconds you gave to WAIT has passed.
+
+PCR005E  USE WAIT WITH 1 TO 60 SECONDS
+WAIT needs one whole number, from 1 to 60.
+
+PCR006I  THE CORE IS ON THE DISK
+INSTALL has copied PICO/OS to the disk, so you no longer need the cards.
+The copy is listed as PICO1.CORE.
+
+PCR007E  THAT FILE IS NOT A PROGRAM
+RUN needs a file that LOAD made from a program deck. For text, use SHOW.
+For a job, use SUBMIT.
+
+PCR008I  RETURN CODE
+The program finished and gave this number. Its meaning is up to the
+program. By custom, 0 is good, 4 a warning, 8 an error and 12 severe.
+
+PCR009W  THE OPERATOR STOPPED THE PROGRAM
+You typed  ext , the interrupt key. The program did not get to finish.
+If it was part of a job, the rest of the job is skipped.
+
+PCR010E  PROGRAM STOPPED. PICO/OS IS STILL RUNNING
+The program did something it may not do. The report above this message
+says what, and where. The fault is in the program, not in PICO/OS.
+
+PCR011W  THE SYSTEM LOG IS NOT BEING KEPT
+PICO/OS could not write PICO1.LOG. The message before this one says why.
+Often the disk or the file list is full. Delete a file or two, then
+start PICO/OS again. Everything else still works.
+
+PCR012E  USE EXPLAIN LIKE THIS
+Give the number of a message, such as /explain pds010. The letter at the
+end is not needed. Just /explain explains the last warning or error.
+
+PCR013E  THERE IS NO EXPLANATION OF
+PICO1.MESSAGES.TEXT does not mention that number. Check it again. If a
+program of your own sent it, you can add it to the file.
+
+PCR900S  PROGRAM CHECK, or another failure
+The machine found an instruction it could not carry out. The lines below
+it show the PSW, which holds the address, and all 16 registers.
+If message PCR010E follows, a program was to blame and all is well. If
+the machine stops with code 0BAD, the bug is in PICO/OS itself.
+
+PMM001E  USE MEM WITH HEX NUMBERS
+MEM needs an address, and can take a length up to 100. Both are in hex:
+/mem 1000 40 shows 64 bytes of the core.
+
+PMM002E  THERE IS NO MEMORY AT THAT ADDRESS
+The address is past the end of memory. This machine has 16 MB, so the
+last address is FFFFFF.
+
+PCN001I  START EVERY LINE WITH /
+Hercules shares this window with PICO/OS. A line that starts with a
+slash goes to PICO/OS. Any other line goes to Hercules.
+
+PDS001I  THE DISK IS READY
+PICO/OS found the disk and its file list. The volume is the name of the
+disk itself, as opposed to the files on it.
+
+PDS002E  THERE IS NO USABLE DISK AT 0120
+Either the Hercules configuration has no disk at 0120, or its file is
+missing or too small. Check the line that starts with 0120.
+
+PDS003S  THE DISK REPORTED AN ERROR
+A read or a write failed. Look for messages from Hercules above this
+one. Make a copy of system.disk before you go on.
+
+PDS004E  THE DISK HAS NO FILE LIST
+This disk has never held files. /format yes prepares it.
+
+PDS005W  FORMAT ERASES EVERY FILE
+This is only a warning. Nothing has been erased yet.
+
+PDS006I  TO GO AHEAD, TYPE /FORMAT YES
+Type exactly that only if you want to lose every file on the disk.
+
+PDS007I  THE DISK IS READY FOR FILES
+The file list is new and empty. Load the system files again if you want
+them: PICO1.MESSAGES.TEXT and the tools.
+
+PDS008I  SAVED
+The file is on the disk, under this name.
+
+PDS009I  DELETED
+The file is gone, and its blocks can be used again.
+
+PDS010E  THERE IS NO FILE
+PICO/OS looked for exactly this name. If you left out the owner or the
+type, it filled them in, so check that it guessed right. /list shows
+every file.
+
+PDS011E  GIVE A FILE NAME
+The command needs a name after it, such as /show notes.
+
+PDS012E  THAT IS NOT A VALID FILE NAME
+A name has parts of 1 to 8 letters or digits, with periods between, and
+at most 44 characters. The characters $ # @ and - are fine too.
+
+PDS013E  PROG IS ONLY FOR PROGRAMS
+A name that ends in PROG promises a program, and those come from cards.
+Give your text another ending, such as TEXT or JOB.
+
+PDS014E  THAT FILE IS NOT TEXT
+It is a program, or the core. It has no lines to show or to read.
+
+PDS015E  THAT FILE BELONGS TO THE SYSTEM
+PICO1.CORE is PICO/OS itself, so it cannot be deleted or replaced.
+INSTALL puts a new one there.
+
+PDS016W  NO TEXT, SO NOTHING WAS SAVED
+You ended the text before typing any. An old file of that name is still
+there.
+
+PDS017W  FILE FULL
+A file can hold 32768 bytes. PICO/OS saves what fits, and leaves out the
+last line you typed.
+
+PDS018E  NOT ENOUGH FREE SPACE ON THE DISK
+A file needs its blocks side by side, and there is no gap that large.
+Delete a file you do not need.
+
+PDS019E  THE FILE LIST IS FULL
+The list has room for 127 files. Delete one first.
+
+PDS020I  TYPE YOUR TEXT
+Each line needs a slash in front. The slash itself is not saved. When
+you are done, type a slash and a period.
+
+PDS021W  THIS WILL REPLACE THE FILE OF THAT NAME
+The old file stays until you finish. To keep it, type /. right away.
+
+PDS022E  THERE IS NO CARD READER AT 000C
+The Hercules configuration needs a line that starts with 000C 3505.
+
+PDS023E  THE CARD READER IS EMPTY OR RAN OUT
+First put cards in the reader with a Hercules command, such as
+  devinit 000c myjob.txt ascii
+Use ascii for a file from Notepad, and ebcdic for a deck.
+
+PDS024E  THESE CARDS ARE NOT A PROGRAM
+Without a type, LOAD expects a program. For text or a job, say so:
+/load notes.text or /load myjob.job
+
+PDS025E  TOO MANY CARDS
+A file can hold 32768 bytes. Split the text into smaller files.
+
+PDS026I  YOUR FILES BEGIN WITH
+This is the owner that PICO/OS puts in front of a short file name.
+
+PDS027E  USE USER WITH ONE NAME
+The owner is a single part, of 1 to 8 letters or digits.
+
+PDS028I  FILES NOW HAVE FULL NAMES
+The disk came from milestone 7 or 8. NOTES is now DAVE.NOTES.TEXT.
+
+PDS029I  BLOCK WRITTEN
+The block now holds your text, filled up with blanks.
+
+PDS030E  USE READ WITH A BLOCK
+READ needs the number of a disk block. /disk shows how many there are.
+
+PDS031E  USE WRITE LIKE THIS
+WRITE needs a block number and some text to put there.
+
+PDS032E  NO SUCH BLOCK
+The number is past the end of the disk.
+
+PDS033E  BLOCKS 0 TO 71 ARE KEPT FOR THE SYSTEM
+WRITE does not touch them, because they hold the core and the file list.
+
+PDS034E  THAT BLOCK BELONGS TO A FILE
+WRITE does not touch blocks that hold files. Try a high number.
+
+PDS035I  DISK 0120 HAS
+The size of the disk. Each block holds 512 bytes.
+
+PDS036I  BLOCKS 0 TO 71 ARE KEPT FOR THE SYSTEM
+They hold the core and the file list. Your files come after them.
+
+PDS037I  SYSTEM FILES ARE NOW PICO1
+The disk came from milestone 9. Files that began with SYS now begin with
+PICO1, and the volume is called PICRES. Your own files are as they were.
+
+PJL001I  JOB STARTED
+The whole job has been checked, and the first step is about to run.
+
+PJL002I  JOB ENDED
+The lines below show how each step ended.
+
+PJL003I  STEP RUNS
+A step is starting. The first name is the step, the second its program.
+
+PJL004E  NOTHING WAS RUN
+PICO/OS checks a job before it starts. Correct the line in the message
+above this one, and submit the job again.
+
+PJL005E  THERE IS NO DD STATEMENT CALLED
+The program asked for this DD name, but the step does not have it. Add
+a DD statement with that name after the EXEC statement.
+
+PJL006E  THE PROGRAM CANNOT USE THIS DD THAT WAY
+The program tried to write to a DD it was reading, or the other way
+round, or to read from SYSOUT.
+
+PJL007E  THE FILE IS FULL
+A step can write at most 32768 bytes to one DD statement.
+
+PJL010I  RETURN CODE
+The step finished. The letter shows how it went: I for codes below 4, W
+from 4, E from 8 and S from 12. After E or S, later steps are skipped.
+
+PJL011W  SKIPPED
+This step did not run, because one before it failed.
+
+PJL012E  STOPPED BY AN ERROR
+The program failed. The report is further up, or in /show pico1.log
+
+PJL013W  STOPPED BY THE OPERATOR
+You typed  ext  while this step was running, which cancels the job.
+
+PJL014E  COULD NOT START
+There is no such program. PICO/OS looks for your own program first, and
+then for one that begins with PICO1.
+
+PJL015E  ITS OUTPUT WAS NOT SAVED
+The program finished, but its file did not fit on the disk or in the
+file list.
+
+PJL021E  I EXPECTED A JOB, EXEC OR DD STATEMENT
+A statement is a name, then one of those three words. Data for a program
+belongs between a line with DD * and a line with just /*
+
+PJL022E  THE NAME CAN HAVE AT MOST 8 CHARACTERS
+Shorten the name at the start of the line.
+
+PJL023E  THIS STATEMENT NEEDS A NAME
+JOB and DD need a name in front, such as //SYSIN DD *
+
+PJL024E  THERE CAN BE ONLY ONE JOB STATEMENT
+Put each job in a file of its own.
+
+PJL025E  A JOB MUST BEGIN WITH A JOB STATEMENT
+The first line should look like //MYJOB JOB
+
+PJL026E  A DD STATEMENT MUST COME AFTER AN EXEC
+DD describes something for a step, so EXEC must come first.
+
+PJL027E  THIS JOB HAS NO EXEC STATEMENT
+A job needs at least one step, such as //SHOWIT EXEC PGM=COPY
+
+PJL028E  A JOB CAN HAVE AT MOST 50 STEPS
+Split it into two jobs.
+
+PJL029E  A STEP CAN HAVE AT MOST 8 DD STATEMENTS
+Remove those that the program does not use.
+
+PJL030E  THIS STEP ALREADY HAS A DD OF THAT NAME
+Each DD name can appear once in a step.
+
+PJL031E  I DO NOT KNOW WHAT COMES AFTER EXEC OR DD
+After EXEC: PGM= and perhaps PARM=, with a comma and no blanks between.
+After DD: DSN= and a file name, or SYSOUT=*, or just *
+
+PJL032E  EXEC NEEDS PGM= AND A PROGRAM NAME
+The program name is a single part, of 1 to 8 letters or digits.
+
+PJL033E  THE QUOTE AFTER PARM= HAS NO PARTNER
+Put a quote at both ends: PARM='SOME TEXT'
+
+PJL034E  THAT IS NOT A VALID FILE NAME
+See PDS012E for what a name may look like.
+
+PJL035E  A DD STATEMENT CANNOT USE A PROG FILE
+DD statements handle lines of text, and a program has none.
+
+PJL036E  A STATEMENT CAN HAVE AT MOST 80 CHARACTERS
+That is the width of a punched card.
+
+PTL001I  COPY: LINES COPIED
+COPY has finished. This is the number of lines.
+
+PTL002W  COPY: NOTHING TO COPY
+The SYSIN file or data has no lines. COPY returns 4.
+
+PTL003I  SORT: LINES SORTED
+SORT has finished. This is the number of lines.
+
+PTL004W  SORT: NOTHING TO SORT
+The SYSIN file or data has no lines. SORT returns 4.
+
+PTL005E  SORT: MORE THAN 400 LINES
+SORT keeps every line in its own 64K, which holds 400. SORT returns 8.

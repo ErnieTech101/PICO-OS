@@ -1,4 +1,4 @@
-         TITLE 'SORT - PUT LINES IN ORDER'
+         TITLE 'SYSTOOL SORT - PUT LINES IN ORDER'
 * ---------------------------------------------------------------------
 *  Runs in a job. It reads every line of the DD statement SYSIN, puts
 *  them in order, and writes them to the DD statement SYSOUT.
@@ -118,11 +118,11 @@ DOWN     DC    CL4'DOWN'
 SYSIN    DC    CL8'SYSIN'
 SYSOUT   DC    CL8'SYSOUT'
 DIGITS   DC    X'4020202020202120'
-MESSAGE  DC    C'SORT: lines sorted:'
+MESSAGE  DC    C'PTL003I SORT: LINES SORTED'
 COUNT    DC    CL8' '
 MSGLEN   EQU   *-MESSAGE
-NOTHING  DC    C'SORT: there was nothing to sort.'
-LIMIT    DC    C'SORT: I can sort at most 400 lines.'
+NOTHING  DC    C'PTL004W SORT: NOTHING TO SORT'
+LIMIT    DC    C'PTL005E SORT: MORE THAN 400 LINES'
 AREA     DS    0C                  What SVC 4 and SVC 5 want:
 DDNAME   DS    CL8                   the name of a DD statement,
 TEXT     DS    CL130                 then the text of the line

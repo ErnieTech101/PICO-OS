@@ -1,4 +1,4 @@
-# PICO/OS milestone 9: file names and jobs
+# PICO/OS milestone 10: names and messages
 ARCHMODE  ESA/390
 MAINSIZE  16
 NUMCPU    1
@@ -8,5 +8,5 @@ TZOFFSET  -0500
 
 # The operator console. It appears in the Hercules window itself.
 0009      3215-C  noprompt /
-000C      3505    ipl9.deck ebcdic
+000C      3505    syscore.deck ebcdic
 0120      3370    system.disk
