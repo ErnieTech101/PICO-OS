@@ -1,4 +1,4 @@
-         TITLE 'PICO/OS MILESTONE 8 - RUNNING PROGRAMS'
+         TITLE 'PICO/OS MILESTONE 9 - FILE NAMES AND JOBS'
 * ---------------------------------------------------------------------
 *  Original work. ESA/390, 31-bit. Runs on the bare machine.
 *
@@ -13,10 +13,22 @@
 *     Blocks 2-n   the nucleus, a copy of memory from 1000
 *
 *  Files
-*     Blocks 64-71 the file list: a heading, then 127 entries of 32
+*     Blocks 56-71 the file list: a heading, then 127 entries of 64
 *                  bytes. FILE, near the end, describes an entry.
 *     Blocks 72-   the files. Each one is a single unbroken run of
 *                  blocks. Each line in it is a length byte, then text.
+*
+*  File names
+*     Up to 44 characters, in parts of 1 to 8 with a period between.
+*     The first part is the owner, the last says what the file is:
+*     DAVE.NOTES.TEXT, DAVE.DEMO.JOB, SYS.SORT.PROG. GETNAME fills in
+*     what the operator leaves out.
+*
+*  Jobs
+*     SUBMIT goes through the job twice. Pass 1 only checks it. Pass 2
+*     runs it: it collects one step's EXEC and DD statements, starts
+*     the program, and carries on when the program has ended. While a
+*     job is running, PROMPT leads to JOBHOOK, not to the operator.
 *
 *  Programs
 *     RUN copies a program to address 20000 and starts it there, in
@@ -39,14 +51,20 @@
 *     R12  nucleus base address
 *     R13  the same plus 4096, since one base covers only 4096 bytes
 *     R14  return address
+*     R15  the same as R12 plus 8192
 * ---------------------------------------------------------------------
 IMG      START 0
 DISKBUF  EQU   X'A000'             One disk block, above the nucleus
-FILELIST EQU   X'B000'             The file list, 4096 bytes
+FILELIST EQU   X'B000'             The file list, 8192 bytes
+STEPTAB  EQU   X'D000'             One STEP entry for each job step
+DDTAB    EQU   X'D800'             One DD entry for each DD statement
 FILEBUF  EQU   X'10000'            The file being used, 32768 bytes
 USERMEM  EQU   X'20000'            Where programs run, 65536 bytes
 USERARGS EQU   X'2FF80'            What was typed after the program name
 USERBACK EQU   X'2FF70'            Holds an SVC 0, for BR 14 to reach
+JOBBUF   EQU   X'30000'            The job being run, 32768 bytes
+DDBUFS   EQU   X'40000'            Lines for the DD statements: 8 areas
+*                                    of 32768 bytes
          USING IMG,0               Low memory needs no base register
 *
 *  Card 1: the first 24 bytes
@@ -146,7 +164,10 @@ INBUF    DS    CL80                What the operator typed
          DS    CL8                 Blanks, so that a scan always stops
 VERB     DS    CL8                 The command, in capitals
 DSKINFO  DS    XL32                What the disk says about itself
-FNAME    DS    CL16                The file name typed, in capitals
+FNAME    DS    CL44                The full name of a file
+         DS    CL8                 Blanks, to end a scan or a compare
+NAMEWORK DS    CL44                The name as it was typed
+         DS    CL1
          DS    0D
 USERPSW  DS    XL8                 The program's PSW and registers,
 USERREGS DS    16F                   while the system works for it
@@ -155,6 +176,13 @@ ARGTEXT  DS    CL80                What was typed after its name
 OLDENTRY DS    F                   The entry of a file being replaced
 MEMCOPY  DS    XL16                Memory being displayed
          DS    X                   Spare byte for UNPK
+JCAPS    DS    CL81                A job statement, in capitals
+JTEXT    DS    CL81                The same, as it was typed
+JNAME    DS    CL8                 The name on the statement
+JWORD    DS    CL8                 A word from it
+PARMTEXT DS    CL80                The PARM text for this step
+MSGLINE  DS    CL130               Where some messages are put together
+WORKEND  DS    0X                  Must not pass 800
 *
 * ---------------------------------------------------------------------
 *  Cards 4 onward: the nucleus
@@ -162,6 +190,8 @@ MEMCOPY  DS    XL16                Memory being displayed
          ORG   IMG+X'1000'
 NUC      DS    0H
          USING NUC,12,13
+         L     15,ANUC3
+         USING NUC+8192,15
 *
 *  Note which device we came from now. Every I/O interrupt will
 *  store its own device in the same place.
@@ -200,6 +230,8 @@ KEYUSER  SSKE  2,3
          LTR   1,1
          BZ    NOCON
          ST    1,CONSID
+         BAL   11,CLEARDD          No DD statements yet
+         MVI   JOBON,0
 *
 *  Find the disk, and ask how big it is. We can manage without it.
 *
@@ -248,7 +280,9 @@ NODISK   DS    0H
 *  A command gets R4 = address of whatever follows its name, and
 *  R5 = the length of that, which may be zero. It returns to PROMPT.
 * ---------------------------------------------------------------------
-PROMPT   LA    2,PROMPTCH
+PROMPT   CLI   JOBON,0             Is a job running?
+         BNE   JOBHOOK             Yes: go back to it
+         LA    2,PROMPTCH
          LA    3,L'PROMPTCH
          BAL   10,PRINT
          BAL   10,READ             R3 = number of characters typed
@@ -496,7 +530,8 @@ MEMWORD  LR    2,5
          LA    4,9(,4)
          BCT   6,MEMWORD
          MVC   MEMTEXT,MEMCOPY
-         TR    MEMTEXT,READABLE    Show a dot for what cannot be printed
+         L     1,AREADABL
+         TR    MEMTEXT,0(1)        Show a dot for what cannot be printed
          LA    2,MEMOUT
          LA    3,MEMOUTL
          BAL   10,PRINT
@@ -525,7 +560,11 @@ CMDDISK  BAL   11,NEEDDISK
          LA    2,DISKMSG2
          LA    3,L'DISKMSG2
          BAL   10,PRINT
-         B     PROMPT
+         BAL   11,OPENLIST         It has a name only if it has files
+         MVC   VOLNAME,VOLUME
+         LA    2,VOLMSG
+         LA    3,VOLMSGL
+         B     SAYDONE
 *
 *  READ block: read a block, and show the first 128 of its 512 bytes
 *
@@ -649,16 +688,10 @@ DISKERR  LA    2,DSKERMSG
 *  FORMAT YES: start a new, empty file list
 *
 CMDFORM  BAL   11,NEEDDISK
-         BAL   11,GETNAME
-         CLC   FNAME,YES
+         OC    0(4,4),BLANKS       Capitals
+         CLC   0(4,4),YES
          BNE   FORMWARN            Make sure it is really wanted
-         L     2,ALIST
-         LA    3,4095(,0)
-         LA    3,1(,3)             R3 = 4096
-         SR    5,5                 Clear the whole list
-         MVCL  2,4
-         L     9,ALIST
-         MVC   0(8,9),LISTMARK
+         BAL   11,NEWLIST
          BAL   11,WRITLIST
          LA    2,FORMMSG
          LA    3,L'FORMMSG
@@ -670,9 +703,48 @@ FORMWARN LA    2,WARNMSG
          LA    3,L'WARNMSG2
          B     SAYDONE
 *
+*  NEWLIST: make an empty file list, in memory
+*     Out:  R9 = its address. Uses R2 to R5. Returns through R11.
+*
+NEWLIST  L     2,ALIST
+         L     3,LISTSIZE
+         SR    5,5                 Clear the whole list
+         MVCL  2,4
+         L     9,ALIST
+         MVC   0(8,9),LISTMARK
+         MVC   8(8,9),OWNER
+         MVC   VOLUME,FIRSTVOL
+         MVC   16(6,9),VOLUME      Its volume serial, as in MVS
+         BR    11
+*
+*  USER name: whose files we use when a name does not say
+*
+CMDUSER  BAL   11,OPENLIST
+         BAL   11,GETNAME
+         LTR   8,8
+         BZ    USERSHOW
+         BM    USERBAD
+         CLC   PARTS,ONE           A single part, please
+         BNE   USERBAD
+         MVC   OWNER,NAMEWORK
+         MVC   8(8,9),OWNER        Keep it on the disk
+         BAL   11,WRITLIST
+USERSHOW MVC   FNAME,BLANKS80
+         MVC   FNAME(8),OWNER
+         LA    2,USERMSG
+         LA    3,L'USERMSG
+         B     SAYNAME
+USERBAD  LA    2,USERUSE
+         LA    3,L'USERUSE
+         B     SAYDONE
+*
 *  LIST: show every file, then the totals
 *
 CMDLIST  BAL   11,OPENLIST
+         MVC   VOLNAME,VOLUME
+         LA    2,VOLMSG
+         LA    3,VOLMSGL
+         BAL   10,PRINT
          USING FILE,9
          LA    4,NFILES            R4 = entries left to look at
          SR    5,5                 R5 = files found
@@ -687,11 +759,6 @@ LISTNEXT LA    9,FILELEN(,9)
          SH    7,FILEBLKS
          STM   4,7,LISTREGS
          MVC   LNAME,FILENAME
-         MVC   LTYPE,TTEXT
-         CLI   FILETYPE,0
-         BE    LISTTEXT
-         MVC   LTYPE,TPROG
-LISTTEXT DS    0H
          L     3,FILEBYTS
          CVD   3,WORK
          MVC   LSIZE,DIGITS
@@ -724,7 +791,8 @@ LISTSKIP L     4,LISTREGS
 *
 *  SHOW name: print a file
 *
-CMDSHOW  BAL   11,OPENLIST
+CMDSHOW  MVC   DEFTYPE,TTEXT
+         BAL   11,OPENLIST
          BAL   11,NEEDNAME
          BAL   11,FINDFILE
          LTR   9,9
@@ -758,7 +826,8 @@ SHOWPROG LA    2,ISPROG
 *
 *  DELETE name
 *
-CMDDEL   BAL   11,OPENLIST
+CMDDEL   MVC   DEFTYPE,TTEXT
+         BAL   11,OPENLIST
          BAL   11,NEEDNAME
          BAL   11,FINDFILE
          LTR   9,9
@@ -767,13 +836,16 @@ CMDDEL   BAL   11,OPENLIST
          BAL   11,WRITLIST
          LA    2,DELMSG
          LA    3,L'DELMSG
-         B     SAYDONE
+         B     SAYNAME
 *
 *  SAVE name: take lines from the operator until one is just a period
 *
 CMDSAVE  MVI   NEWTYPE,0
+         MVC   DEFTYPE,TTEXT
          BAL   11,OPENLIST
          BAL   11,NEEDNAME
+         CLI   NAMEPROG,0          PROG is only for programs
+         BNE   SAVEPROG
          BAL   11,FINDFILE
          ST    9,OLDENTRY          Zero if this is a new file
          LTR   9,9
@@ -819,11 +891,24 @@ SAVEBIG  LA    2,BIGMSG            Keep what we have so far
          BAL   10,PRINT
 SAVEEND  LTR   7,7
          BZ    SAVENONE
-SAVEFIT  DS    0H                  LOAD joins in here
+SAVEFIT  BAL   11,PUTFILE          LOAD joins in here
+         LA    2,SAVEDMSG
+         LA    3,L'SAVEDMSG
+         B     SAYNAME
+SAVEPROG LA    2,PROGMSG
+         LA    3,L'PROGMSG
+         B     SAYDONE
+*
+*  PUTFILE: write a file, and its entry in the list
+*     In:   FILEBUF, R7 = bytes, FNAME, NEWTYPE, and OLDENTRY = the
+*           entry it replaces, or zero
+*     Out:  it only returns if it worked. Returns through R11.
+*     Uses: R1 to R6, R8 to R10, R14
 *
 *  Find a run of free blocks: start at the first one, and move past
 *  each file that is in the way
 *
+PUTFILE  ST    11,PUTRET
          LA    8,511(,7)
          SRL   8,9                 R8 = blocks needed
          L     6,FIRSTBLK          R6 = where it might go
@@ -866,9 +951,8 @@ SAVEPUT  MVC   FILENAME,FNAME
          BAL   11,FILEIO
          BAL   11,WRITLIST
          DROP  9
-         LA    2,SAVEDMSG
-         LA    3,L'SAVEDMSG
-         B     SAYDONE
+         L     11,PUTRET
+         BR    11
 SAVENONE LA    2,NONEMSG
          LA    3,L'NONEMSG
          B     SAYDONE
@@ -880,15 +964,42 @@ LISTFULL LA    2,LFULLMSG
          B     SAYDONE
 NOFILE   LA    2,NOFILMSG
          LA    3,L'NOFILMSG
+*
+*  SAYNAME: print the message at R2 with FNAME after it
+*  SAYDONE: print the message at R2. Each then ends the command.
+*
+SAYNAME  BAL   11,ADDNAME
 SAYDONE  BAL   10,PRINT
          B     PROMPT
+*
+*  ADDNAME: put FNAME and a period after a message
+*     In:   R2 = the message, R3 = its length
+*     Out:  R2 and R3 = the new message. Uses R1. Returns through R11.
+*
+ADDNAME  MVC   MSGLINE,BLANKS80
+         BCTR  3,0
+         EX    3,MOVEMSG
+         LA    1,MSGLINE+2(3)      One blank, then the name
+         MVC   0(44,1),FNAME
+         LA    1,44(,1)
+ADDTRIM  BCTR  1,0                 Back up over the blanks after it
+         CLI   0(1),C' '
+         BE    ADDTRIM
+         MVI   1(1),C'.'
+         LA    3,2(,1)
+         LA    2,MSGLINE
+         SR    3,2
+         BR    11
+MOVEMSG  MVC   MSGLINE(0),0(2)
 *
 * ---------------------------------------------------------------------
 *  Programs
 * ---------------------------------------------------------------------
-*  LOAD name: read a program from the card reader and save it
+*  LOAD name: read a program from the card reader and save it. If the
+*  name does not end in PROG, the cards are lines of text instead.
 *
 CMDLOAD  MVI   NEWTYPE,1
+         MVC   DEFTYPE,TPROG
          BAL   11,OPENLIST
          BAL   11,NEEDNAME
          BAL   11,FINDFILE
@@ -898,11 +1009,12 @@ CMDLOAD  MVI   NEWTYPE,1
          BAL   11,FINDFREE
          LTR   9,9
          BZ    LISTFULL
-LOADRDR  LH    3,RDRDEV
-         BAL   10,FINDDEV
-         LTR   1,1
-         BZ    NORDR
-         ST    1,RDRSID
+LOADRDR  CLI   NAMEPROG,0
+         BNE   LOADPROG
+         MVI   NEWTYPE,0
+         BAL   11,TEXTDECK
+         B     SAVEFIT
+LOADPROG BAL   11,OPENRDR
          L     6,AFILEBUF          R6 = where the next card goes
          BAL   11,READCARD
          BNE   NOCARDS
@@ -938,6 +1050,59 @@ NOTPROG  LA    2,NOPRGMSG
          LA    3,L'NOPRGMSG
          B     SAYDONE
 *
+*  OPENRDR: find the card reader. Returns through R11.
+*
+OPENRDR  LH    3,RDRDEV
+         BAL   10,FINDDEV
+         LTR   1,1
+         BZ    NORDR
+         ST    1,RDRSID
+         BR    11
+*
+*  TEXTDECK: read text cards into FILEBUF, up to the end of the deck
+*     Out:  R7 = bytes. Does not return if there are no cards.
+*     Uses: R1 to R6, R8, R10, R14. Returns through R11.
+*
+TEXTDECK ST    11,DECKRET
+         BAL   11,OPENRDR
+         L     2,AFILEBUF
+         L     3,FILEMAX
+         SR    5,5                 Clear the buffer
+         MVCL  2,4
+         L     8,AFILEBUF          R8 = where the next line goes
+         SR    7,7                 R7 = bytes so far
+DECKCARD L     6,ADISKBUF          Read each card here first
+         BAL   11,READCARD
+         BNE   DECKEND
+         LA    4,80                R4 = columns left to look at
+         SR    3,3                 R3 = the last one that is not blank
+         SR    5,5                 R5 = this column
+DECKCOL  LA    5,1(,5)
+         CLI   0(6),C' '
+         BE    DECKNEXT
+         BH    DECKCHAR
+         MVI   0(6),C' '           A tab, or worse: make it a blank
+         B     DECKNEXT
+DECKCHAR LR    3,5
+DECKNEXT LA    6,1(,6)
+         BCT   4,DECKCOL
+         LA    7,1(3,7)
+         C     7,FILEMAX
+         BH    DECKBIG
+         STC   3,0(,8)
+         L     6,ADISKBUF
+         EX    3,DECKMOVE          Moves one too many, which is harmless
+         LA    8,1(3,8)
+         B     DECKCARD
+DECKMOVE MVC   1(0,8),0(6)
+DECKEND  L     11,DECKRET
+         LTR   7,7
+         BNZR  11
+         B     NOCARDS
+DECKBIG  LA    2,DBIGMSG
+         LA    3,L'DBIGMSG
+         B     SAYDONE
+*
 *  READCARD: read one card to the address in R6
 *     Out:  condition code "equal" if it worked. Returns through R11.
 *
@@ -951,7 +1116,8 @@ READCARD ST    6,CARDPGM
 *
 *  RUN name text: run a program, and give it the text
 *
-CMDRUN   BAL   11,OPENLIST
+CMDRUN   MVC   DEFTYPE,TPROG
+         BAL   11,OPENLIST
          BAL   11,NEEDNAME
          MVC   ARGTEXT,BLANKS80
          LA    4,1(,4)             Step over the blank after the name
@@ -966,9 +1132,20 @@ RUNARGS  LR    1,5
 RUNFIND  ST    5,ARGLEN
          BAL   11,FINDFILE
          LTR   9,9
-         BZ    NOFILE
+         BNZ   RUNGOT
+         CLC   PARTS,ONE           Did we fill in the owner?
+         BNE   NOFILE
+         MVC   HOLDOWN,OWNER       Then see if the system has one
+         MVC   OWNER,SYSOWNER
+         BAL   11,FULLNAME
+         MVC   OWNER,HOLDOWN
+         BAL   11,FINDFILE
+         LTR   9,9
+         BNZ   RUNGOT
+         BAL   11,FULLNAME         No: complain about the first name
+         B     NOFILE
          USING FILE,9
-         CLI   FILETYPE,1
+RUNGOT   CLI   FILETYPE,1
          BNE   NOTPROG2
          MVI   LOCFILE,X'06'
          MVI   FMOVE,X'42'
@@ -1010,6 +1187,7 @@ RUNFIND  ST    5,ARGLEN
 *  Let the operator's interrupt key stop it. If the key was pressed
 *  earlier, get that one out of the way first.
 *
+         MVI   STEPRES,2           How it ends, unless we hear better
          LCTL  0,0,CR0KEY
          SSM   KEYON
          SSM   DISABLED
@@ -1029,6 +1207,11 @@ NOTPROG2 LA    2,ISTEXT
 SVCEND   LCTL  0,0,CR0NONE
          L     3,USERREGS+60
          N     3,CODEMASK          Codes are 0 to 4095
+         ST    3,STEPCODE
+         MVI   STEPRES,1
+         CLI   JOBON,0             A job shows them all at its end
+         BNE   PROMPT
+         LTR   3,3
          BZ    PROMPT              Zero means all went well
          CVD   3,WORK
          MVC   RCNUM,DIGITS
@@ -1074,6 +1257,174 @@ SVCTIME  LA    7,TIMELEN
          MVC   0(TIMELEN,6),TIMELINE
          B     RESUME
 *
+*  SVC 4: get the next line from a DD statement
+*  SVC 5: put a line to one
+*     R1 = an area: 8 bytes with the DD name, then up to 130 of text.
+*     R0 = the length of the line, set by the program for SVC 5 and by
+*     us for SVC 4. We set R15 to 0 if it worked, 4 if there are no
+*     more lines, or 8 if it cannot be done, and then we have already
+*     told the operator why.
+*
+         USING DD,9
+SVCGET   LA    7,138
+         BAL   11,CHKUSER
+         ST    6,DDAREA
+         BAL   11,FINDDD
+         LTR   9,9
+         BZ    DDNONE
+         CLI   DDSTATE,1
+         BE    GETLINE
+         BH    DDWRONG             It is being written
+         CLI   DDKIND,3
+         BE    GETOPEN
+         CLI   DDKIND,2
+         BNE   DDWRONG
+*
+*  The first time, bring in the whole file
+*
+         ST    9,DDHERE
+         MVC   FNAME,DDDSN
+         BAL   11,OPENLIST
+         BAL   11,FINDFILE
+         LTR   9,9
+         BZ    DDNOFILE
+         USING FILE,9
+         MVI   LOCFILE,X'06'
+         MVI   FMOVE,X'42'
+         BAL   11,FILEIO
+         L     7,FILEBYTS
+         USING DD,9
+         L     9,DDHERE
+         LR    3,7
+         LR    5,7
+         L     2,DDBUF
+         L     4,AFILEBUF
+         ST    2,DDCUR
+         AR    7,2
+         ST    7,DDEND
+         MVCL  2,4
+GETOPEN  MVI   DDSTATE,1
+GETLINE  L     3,DDCUR
+         C     3,DDEND
+         BNL   GETEND
+         SR    5,5
+         IC    5,0(,3)             R5 = the length of the line
+         LA    1,1(5,3)
+         ST    1,DDCUR
+         L     6,DDAREA
+         MVC   8(130,6),BLANKS80
+         C     5,LINEMAX
+         BNH   GETFITS
+         L     5,LINEMAX
+GETFITS  ST    5,USERREGS
+         LTR   5,5
+         BZ    DDGOOD
+         BCTR  5,0
+         EX    5,GETMOVE
+DDGOOD   SR    1,1
+DDRETURN ST    1,USERREGS+60
+         B     RESUME
+GETEND   XC    USERREGS(4),USERREGS
+         LA    1,4
+         B     DDRETURN
+GETMOVE  MVC   8(0,6),1(3)
+*
+SVCPUT   LR    5,0
+         LTR   5,5
+         BNM   PUTLONG
+         SR    5,5
+PUTLONG  C     5,LINEMAX
+         BNH   PUTAREA
+         L     5,LINEMAX
+PUTAREA  LA    7,8(,5)
+         BAL   11,CHKUSER          R6 = the area
+         BAL   11,FINDDD
+         LTR   9,9
+         BZ    PUTNODD
+         CLI   DDSTATE,1
+         BE    DDWRONG             It is being read
+         CLI   DDKIND,1
+         BE    PUTCON
+         CLI   DDKIND,2
+         BNE   DDWRONG
+         CLI   DDSTATE,2
+         BE    PUTLINE
+         MVC   DDCUR,DDBUF         The first time, start at the front
+         MVI   DDSTATE,2
+PUTLINE  L     3,DDCUR
+         LA    1,1(5,3)
+         LR    2,1
+         S     2,DDBUF
+         C     2,FILEMAX
+         BH    PUTFULL
+         ST    1,DDCUR
+         STC   5,0(,3)
+         LTR   5,5
+         BZ    DDGOOD
+         BCTR  5,0
+         EX    5,PUTMOVE
+         B     DDGOOD
+PUTMOVE  MVC   1(0,3),8(6)
+PUTNODD  CLC   0(8,6),TSYSOUT      SYSOUT needs no DD statement
+         BNE   DDNONE
+PUTCON   LA    2,8(,6)
+         LTR   3,5
+         BP    PUTCON2
+         LA    2,BLANKS
+         LA    3,1
+PUTCON2  BAL   10,PRINT
+         B     DDGOOD
+*
+DDNONE   LA    2,NODDMSG
+         LA    3,L'NODDMSG
+         B     DDTELL
+DDWRONG  LA    2,DDUSEMSG
+         LA    3,L'DDUSEMSG
+         B     DDTELL
+PUTFULL  LA    2,DDBIGMSG
+         LA    3,L'DDBIGMSG
+DDTELL   MVC   FNAME,BLANKS80      Say which one
+         MVC   FNAME(8),0(6)
+         OC    FNAME,BLANKS80
+         CLI   FNAME,C' '
+         BNE   DDTELL2
+         MVI   FNAME,C'?'          It is all blank
+         B     DDTELL2
+DDNOFILE LA    2,NOFILMSG
+         LA    3,L'NOFILMSG
+DDTELL2  BAL   11,ADDNAME
+         BAL   10,PRINT
+         LA    1,8
+         B     DDRETURN
+*
+*  FINDDD: find the DD statement whose name is at R6
+*     Out:  R9 = its entry, or zero. Uses R4. Returns through R11.
+*
+FINDDD   L     9,ADDTAB
+         LA    4,MAXDD
+FINDDD1  CLI   DDKIND,0
+         BE    FINDDD2
+         CLC   DDNAME,0(6)
+         BER   11
+FINDDD2  LA    9,DDLEN(,9)
+         BCT   4,FINDDD1
+         SR    9,9
+         BR    11
+*
+*  CLEARDD: forget all the DD statements
+*     Uses: R1, R4, R9. Returns through R11.
+*
+CLEARDD  L     9,ADDTAB
+         LA    4,MAXDD
+         L     1,ADDBUFS           Each one has its own buffer
+CLEARDD1 XC    0(DDLEN,9),0(9)
+         ST    1,DDBUF
+         A     1,FILEMAX
+         LA    9,DDLEN(,9)
+         BCT   4,CLEARDD1
+         BR    11
+         DROP  9
+*
 *  CHKUSER: is an area the program gave us really its own?
 *     In:   R1 = address, R7 = length
 *     Out:  R6 = address. Does not return if the answer is no.
@@ -1092,17 +1443,566 @@ BADAREA  LA    7,SVCCODE
          B     REPORT
 *
 * ---------------------------------------------------------------------
+*  Jobs
+* ---------------------------------------------------------------------
+*  SUBMIT name: run the job in a file, or in the card reader if there
+*  is no name
+*
+CMDSUB   MVC   DEFTYPE,TJOB
+         BAL   11,OPENLIST
+         BAL   11,GETNAME
+         LTR   8,8
+         BZ    SUBCARDS
+         BM    SUBBAD
+         BAL   11,FINDFILE
+         LTR   9,9
+         BZ    NOFILE
+         USING FILE,9
+         CLI   FILETYPE,0
+         BNE   SHOWPROG
+         MVI   LOCFILE,X'06'
+         MVI   FMOVE,X'42'
+         BAL   11,FILEIO
+         L     7,FILEBYTS
+         DROP  9
+         B     SUBCOPY
+SUBBAD   LA    2,NAMEBAD
+         LA    3,L'NAMEBAD
+         B     SAYDONE
+SUBCARDS BAL   11,TEXTDECK
+SUBCOPY  L     2,AJOBBUF           Keep the job in a place of its own
+         L     4,AFILEBUF
+         LR    3,7
+         LR    5,7
+         AR    7,2
+         ST    7,JOBEND
+         MVCL  2,4
+         MVI   JOBPASS,1
+*
+*  Start a pass through the job
+*
+JOBSTART MVC   JOBCUR,AJOBBUF
+         XC    JOBLINE,JOBLINE
+         XC    STEPNUM,STEPNUM
+         MVI   SEENJOB,0
+         MVI   STEPSET,0
+*
+*  Take the next statement. The // in front of it may be left out.
+*
+JOBLOOP  MVC   HEREPTR,JOBCUR      In case we must come back to it
+         MVC   HERELINE,JOBLINE
+         BAL   11,JOBCARD
+         LTR   3,3
+         BM    JOBOVER
+         C     3,EIGHTY
+         BH    JLONG
+         CLC   JCAPS,BLANKS80      An empty line
+         BE    JOBLOOP
+         CLC   JCAPS(2),INSTREND   A stray end of data
+         BE    JOBLOOP
+         LA    4,JCAPS             R4 moves along the statement
+         CLC   JCAPS(2),SLASHES
+         BNE   JOBWORDS
+         CLC   JCAPS+2(78),BLANKS80
+         BE    JOBNULL             Just // ends the job
+         LA    4,2(,4)
+JOBWORDS CLI   0(4),C'*'           A comment
+         BE    JOBLOOP
+*
+*  A name if there is one, then JOB, EXEC or DD
+*
+         MVC   JNAME,BLANKS
+         SR    5,5                 R5 = the length of the name
+         CLI   0(4),C' '
+         BE    JOBUNNMD
+         BAL   11,GETWORD
+         MVC   JNAME,JWORD
+         LR    5,8
+         ST    4,JOBHOLD
+         BAL   11,WHICHOP
+         LR    6,7                 The first word may be the operation
+         BAL   11,GETWORD
+         BAL   11,WHICHOP
+         LTR   7,7
+         BNZ   JOBHAVE
+         LTR   7,6
+         BZ    JBADOP
+         L     4,JOBHOLD           It is, so there is no name
+         MVC   JNAME,BLANKS
+         SR    5,5
+         B     JOBHAVE
+JOBUNNMD BAL   11,GETWORD
+         BAL   11,WHICHOP
+         LTR   7,7
+         BZ    JBADOP
+JOBHAVE  C     5,EIGHT
+         BH    JBADNAME
+         LA    1,JCAPS+80          Move on to the operands
+JOBSKIP  CR    4,1
+         BNL   JOBOPS
+         CLI   0(4),C' '
+         BNE   JOBOPS
+         LA    4,1(,4)
+         B     JOBSKIP
+JOBOPS   C     7,TWO
+         BE    JOBEXEC
+         BH    JOBDD
+*
+*  JOB. Anything after it is ignored.
+*
+         CLI   SEENJOB,0
+         BNE   JTWOJOBS
+         CLI   JNAME,C' '
+         BE    JNONAME
+         MVI   SEENJOB,1
+         MVC   JOBNAME,JNAME
+         B     JOBLOOP
+*
+*  EXEC PGM=name,PARM='text'
+*
+JOBEXEC  CLI   SEENJOB,0
+         BE    JNOJOB
+         CLI   STEPSET,0           Is there a step waiting to run?
+         BE    JOBEXEC1
+         CLI   JOBPASS,1
+         BE    JOBEXEC1
+         MVC   JOBCUR,HEREPTR      Yes. Run it, then come back here.
+         MVC   JOBLINE,HERELINE
+         B     STEPRUN
+JOBEXEC1 L     1,STEPNUM
+         LA    1,1(,1)
+         ST    1,STEPNUM
+         C     1,STEPMAX
+         BH    JMANYST
+         LR    5,4                 CLEARDD uses R4
+         BAL   11,CLEARDD
+         LR    4,5
+         MVC   STEPPGM,BLANKS
+         MVC   PARMTEXT,BLANKS80
+         XC    PARMLEN,PARMLEN
+         LA    2,JCAPS+80          R2 = the end of the line
+EXECOPS  CLC   0(4,4),KPGM
+         BE    EXECPGM
+         CLC   0(5,4),KPARM
+         BNE   JBADOPER
+         LA    4,5(,4)
+         LA    1,PARMTEXT          R1 = where the next character goes
+         SR    8,8                 R8 = how many so far
+         CLI   0(4),C''''
+         BNE   PARMWORD
+PARMNEXT LA    4,1(,4)             Everything up to the next quote
+         CR    4,2
+         BNL   JNOQUOTE
+         CLI   0(4),C''''
+         BE    PARMQEND
+         MVC   0(1,1),JTEXT-JCAPS(4)    As typed, not in capitals
+         LA    1,1(,1)
+         LA    8,1(,8)
+         B     PARMNEXT
+PARMQEND LA    4,1(,4)
+         B     PARMDONE
+PARMWORD CLI   0(4),C' '           Without quotes, up to a comma or
+         BE    PARMDONE              blank
+         CLI   0(4),C','
+         BE    PARMDONE
+         MVC   0(1,1),JTEXT-JCAPS(4)
+         LA    1,1(,1)
+         LA    8,1(,8)
+         LA    4,1(,4)
+         B     PARMWORD
+PARMDONE ST    8,PARMLEN
+         B     EXECNEXT
+EXECPGM  LA    4,4(,4)
+         MVC   STEPPGM,BLANKS
+         LA    1,STEPPGM
+         SR    8,8
+PGMCHAR  CLI   0(4),C' '
+         BE    PGMOVER
+         CLI   0(4),C','
+         BE    PGMOVER
+         LA    8,1(,8)
+         C     8,EIGHT
+         BH    JBADPGM
+         LR    3,4
+         LR    5,1
+         BAL   14,GOODCHAR
+         BNE   JBADPGM
+         LR    1,5
+         MVC   0(1,1),0(4)
+         LA    1,1(,1)
+         LA    4,1(,4)
+         B     PGMCHAR
+PGMOVER  LTR   8,8
+         BZ    JBADPGM
+EXECNEXT CLI   0(4),C' '
+         BE    EXECDONE
+         CLI   0(4),C','
+         BNE   JBADOPER
+         LA    4,1(,4)
+         B     EXECOPS
+EXECDONE CLI   STEPPGM,C' '
+         BE    JBADPGM
+         MVI   STEPSET,1
+         BAL   11,FINDSTEP2
+         USING STEP,9
+         CLI   JOBPASS,1
+         BNE   JOBLOOP
+         XC    0(STEPLEN,9),0(9)   Until it runs, the log says Skipped
+         MVC   SPGM,STEPPGM
+         MVC   SNAME,JNAME
+         CLI   JNAME,C' '
+         BNE   JOBLOOP
+         MVC   SNAME(4),KSTEP      No name: call it STEP and a number
+         L     1,STEPNUM
+         CVD   1,WORK
+         UNPK  SNAME+4(2),WORK
+         OI    SNAME+5,C'0'
+         DROP  9
+         B     JOBLOOP
+*
+*  DD DSN=name, or DD SYSOUT=*, or DD * with lines of data after it
+*
+JOBDD    CLI   STEPSET,0
+         BE    JNOSTEP
+         CLI   JNAME,C' '
+         BE    JNONAME
+         LR    5,4
+         LA    6,JNAME
+         BAL   11,FINDDD
+         LTR   9,9
+         BNZ   JTWODDS
+         L     9,ADDTAB
+         LA    4,MAXDD
+         USING DD,9
+DDSLOT   CLI   DDKIND,0
+         BE    DDFREE
+         LA    9,DDLEN(,9)
+         BCT   4,DDSLOT
+         B     JMANYDDS
+DDFREE   LR    4,5
+         MVC   DDNAME,JNAME
+         CLC   0(2,4),KSTAR
+         BE    DDINSTR
+         CLC   0(4,4),KDSN
+         BE    DDFILE
+         CLC   0(7,4),KSYSOUT      SYSOUT= and anything
+         BE    DDSYSOUT
+         CLC   0(7,4),TSYSOUT      or just SYSOUT
+         BNE   JBADOPER
+DDSYSOUT MVI   DDKIND,1
+         B     JOBLOOP
+DDFILE   LA    4,4(,4)
+         LA    5,JCAPS+80
+         SR    5,4
+         MVC   DEFTYPE,TTEXT
+         BAL   11,GETNAME
+         LTR   8,8
+         BNP   JBADDSN
+         CLI   NAMEPROG,0
+         BNE   JPROGDSN
+         MVC   DDDSN,FNAME
+         MVI   DDKIND,2
+         B     JOBLOOP
+DDINSTR  MVI   DDKIND,3
+         MVC   DDCUR,JOBCUR
+DDDATA   MVC   DDEND,JOBCUR        Step over the data
+         MVC   HERELINE,JOBLINE
+         BAL   11,JOBCARD
+         LTR   3,3
+         BM    JOBLOOP
+         CLC   JCAPS(2),INSTREND   A /* ends it
+         BE    JOBLOOP
+         CLC   JCAPS(2),SLASHES    and so does the next statement
+         BNE   DDDATA
+         MVC   JOBCUR,DDEND
+         MVC   JOBLINE,HERELINE
+         B     JOBLOOP
+         DROP  9
+*
+*  The end of a pass
+*
+JOBNULL  MVC   JOBCUR,JOBEND
+JOBOVER  CLI   SEENJOB,0
+         BE    JNOJOB
+         CLI   STEPNUM+3,0
+         BE    JEMPTY
+         CLI   JOBPASS,1
+         BNE   JOBOVER2
+         MVC   STEPSALL,STEPNUM    For the log
+         MVI   JOBPASS,2           It is all correct, so run it
+         LA    2,TSTARTED
+         BAL   11,JOBTIME
+         B     JOBSTART
+JOBOVER2 CLI   STEPSET,0           Run the last step
+         BNE   STEPRUN
+         B     JOBEXIT
+*
+*  Run a step
+*
+STEPRUN  MVI   STEPSET,0
+         BAL   11,FINDSTEP2
+         USING STEP,9
+         MVC   STEPMSGN,SNAME
+         MVC   STEPMSGP,SPGM
+         DROP  9
+         LA    2,STEPMSG
+         LA    3,STEPMSGL
+         BAL   10,PRINT
+         MVI   JOBON,1             From here on, PROMPT leads to JOBHOOK
+         MVI   STEPRES,4           How it ends, unless we hear better
+         XC    STEPCODE,STEPCODE
+         BAL   11,OPENLIST
+         MVC   DEFTYPE,TPROG
+         LA    4,STEPPGM
+         LA    5,8
+         BAL   11,GETNAME
+         MVC   ARGTEXT,PARMTEXT
+         L     5,PARMLEN
+         B     RUNFIND             The rest is just like RUN
+*
+*  The step has ended, in one way or another. If the program finished
+*  by itself, save the files that it wrote.
+*
+JOBHOOK  LCTL  0,0,CR0NONE
+         CLI   JOBON,1
+         BNE   STEPBAD             We were already here: a save failed
+         MVI   JOBON,2
+         CLI   STEPRES,1
+         BNE   STEPNOTE
+         L     9,ADDTAB
+         LA    4,MAXDD
+         USING DD,9
+STEPSAVE STM   4,9,SAVEREGS
+         CLI   DDKIND,2
+         BNE   STEPNEXT
+         CLI   DDSTATE,2
+         BNE   STEPNEXT
+         MVC   FNAME,DDDSN
+         MVI   NEWTYPE,0
+         L     4,DDBUF
+         L     5,DDCUR
+         SR    5,4                 Bytes written. The pad byte is zero.
+         LR    7,5
+         L     2,AFILEBUF
+         L     3,FILEMAX
+         MVCL  2,4
+         BAL   11,OPENLIST
+         BAL   11,FINDFILE
+         ST    9,OLDENTRY
+         LTR   9,9
+         BNZ   STEPPUT
+         BAL   11,FINDFREE
+         LTR   9,9
+         BZ    LISTFULL
+STEPPUT  BAL   11,PUTFILE
+         LA    2,SAVEDMSG
+         LA    3,L'SAVEDMSG
+         BAL   11,ADDNAME
+         BAL   10,PRINT
+STEPNEXT LM    4,9,SAVEREGS
+         LA    9,DDLEN(,9)
+         BCT   4,STEPSAVE
+         DROP  9
+         B     STEPNOTE
+STEPBAD  MVI   STEPRES,5
+*
+*  Note the result. If it is a bad one, skip the steps that are left.
+*
+STEPNOTE MVI   JOBON,0
+         BAL   11,FINDSTEP2
+         USING STEP,9
+         MVC   SRESULT,STEPRES
+         MVC   SCODE,STEPCODE
+         DROP  9
+         CLI   STEPRES,1
+         BNE   JOBEXIT
+         CLC   STEPCODE,EIGHT
+         BL    JOBLOOP
+*
+*  The end of the job: print the log
+*
+JOBEXIT  BAL   11,CLEARDD
+         LA    2,TENDED
+         BAL   11,JOBTIME
+         L     9,ASTEPTAB
+         L     4,STEPSALL
+         USING STEP,9
+LOGNEXT  MVC   LOGNAME,SNAME
+         MVC   LOGPGM,SPGM
+         SR    1,1
+         IC    1,SRESULT
+         MH    1,RESSIZE
+         LA    1,RESULTS(1)
+         MVC   LOGTEXT,0(1)
+         LA    3,LOGLEN
+         CLI   SRESULT,1
+         BNE   LOGPRINT
+         L     1,SCODE
+         CVD   1,WORK
+         MVC   LOGTEXT+11(6),FOURDIGS
+         ED    LOGTEXT+11(6),WORK+5
+LOGPRINT LA    2,LOGLINE
+         BAL   10,PRINT
+         LA    9,STEPLEN(,9)
+         BCT   4,LOGNEXT
+         DROP  9
+         B     PROMPT
+*
+*  JOBTIME: say that the job started or ended. R2 = which word.
+*     Returns through R11
+*
+JOBTIME  MVC   JOBMSGW,0(2)
+         MVC   JOBMSGN,JOBNAME
+         ST    11,JOBRET
+         STCK  WORK
+         BAL   11,FMTTIME
+         MVC   JOBMSGT,TYEAR
+         LA    2,JOBMSG
+         LA    3,JOBMSGL
+         BAL   10,PRINT
+         L     11,JOBRET
+         BR    11
+*
+*  FINDSTEP2: R9 = the log entry of step number STEPNUM. Uses R1.
+*
+FINDSTEP2 DS   0H
+         L     1,STEPNUM
+         BCTR  1,0
+         MH    1,STEPSIZE
+         L     9,ASTEPTAB
+         AR    9,1
+         BR    11
+*
+*  JOBCARD: take the next line of the job
+*     Out:  JTEXT, and JCAPS in capitals; R3 = its length, or -1 at the
+*           end of the job. Uses R1, R6. Returns through R11.
+*
+JOBCARD  L     3,MINUSONE
+         L     6,JOBCUR
+         C     6,JOBEND
+         BNLR  11
+         SR    3,3
+         IC    3,0(,6)
+         LA    1,1(3,6)
+         ST    1,JOBCUR
+         L     1,JOBLINE
+         LA    1,1(,1)
+         ST    1,JOBLINE
+         MVC   JTEXT,BLANKS80
+         LTR   1,3
+         BZ    JOBCAPS
+         C     1,EIGHTY            More will not fit; JOBLOOP objects
+         BNH   JOBFITS
+         L     1,EIGHTY
+JOBFITS  BCTR  1,0
+         EX    1,JOBMOVE
+JOBCAPS  MVC   JCAPS,JTEXT
+         OC    JCAPS,BLANKS80      Blanks are 40, which makes capitals
+         BR    11
+JOBMOVE  MVC   JTEXT(0),1(6)
+*
+*  GETWORD: copy the next word at R4 to JWORD
+*     Out:  R8 = its length, which may be more than 8; R4 = just past
+*           it. Uses R1, R2. Returns through R11.
+*
+GETWORD  MVC   JWORD,BLANKS
+         LA    1,JWORD
+         LA    2,JCAPS+80
+         SR    8,8
+WORDSKIP CR    4,2
+         BNLR  11
+         CLI   0(4),C' '
+         BNE   WORDCHAR
+         LA    4,1(,4)
+         B     WORDSKIP
+WORDCHAR LA    8,1(,8)
+         C     8,EIGHT
+         BH    WORDLONG
+         MVC   0(1,1),0(4)
+         LA    1,1(,1)
+WORDLONG LA    4,1(,4)
+         CLI   0(4),C' '
+         BNE   WORDCHAR
+         BR    11
+*
+*  WHICHOP: is JWORD an operation?
+*     Out:  R7 = 1 for JOB, 2 for EXEC, 3 for DD, or zero
+*     Returns through R11
+*
+WHICHOP  LA    7,1
+         CLC   JWORD,TJOB
+         BER   11
+         LA    7,2
+         CLC   JWORD,TEXEC
+         BER   11
+         LA    7,3
+         CLC   JWORD,TDD
+         BER   11
+         SR    7,7
+         BR    11
+*
+*  What can be wrong with a job. Only pass 1 can find any of these.
+*
+JBADOP   LA    2,MBADOP-JERRS
+         B     JOBWRONG
+JBADNAME LA    2,MBADNAME-JERRS
+         B     JOBWRONG
+JNONAME  LA    2,MNONAME-JERRS
+         B     JOBWRONG
+JTWOJOBS LA    2,MTWOJOBS-JERRS
+         B     JOBWRONG
+JNOJOB   LA    2,MNOJOB-JERRS
+         B     JOBWRONG
+JNOSTEP  LA    2,MNOSTEP-JERRS
+         B     JOBWRONG
+JEMPTY   LA    2,MEMPTY-JERRS
+         B     JOBWRONG
+JMANYST  LA    2,MMANYST-JERRS
+         B     JOBWRONG
+JMANYDDS LA    2,MMANYDDS-JERRS
+         B     JOBWRONG
+JTWODDS  LA    2,MTWODDS-JERRS
+         B     JOBWRONG
+JBADOPER LA    2,MBADOPER-JERRS
+         B     JOBWRONG
+JBADPGM  LA    2,MBADPGM-JERRS
+         B     JOBWRONG
+JNOQUOTE LA    2,MNOQUOTE-JERRS
+         B     JOBWRONG
+JBADDSN  LA    2,MBADDSN-JERRS
+         B     JOBWRONG
+JPROGDSN LA    2,MPROGDSN-JERRS
+         B     JOBWRONG
+JLONG    LA    2,MLONG-JERRS
+JOBWRONG A     2,AJERRS
+         MVC   JERRTEXT,0(2)
+         BAL   11,CLEARDD
+         L     1,JOBLINE
+         CVD   1,WORK
+         MVC   JERRLINE,FOURDIGS
+         ED    JERRLINE,WORK+5
+         LA    2,JERRMSG
+         LA    3,JERRLEN
+         BAL   10,PRINT
+         LA    2,NOTRUN
+         LA    3,L'NOTRUN
+         B     SAYDONE
+*
+* ---------------------------------------------------------------------
 *  Subroutines for files. All return through R11.
 * ---------------------------------------------------------------------
 *  OPENLIST: read the file list, and make sure there is one
-*     Out:  R9 = its address
+*     Out:  R9 = its address, OWNER = whose files we use
 *
 OPENLIST ST    11,OPENRET
          BAL   11,NEEDDISK
          BAL   11,READLIST
          L     11,OPENRET
+         MVC   OWNER,8(9)
+         MVC   VOLUME,16(9)
          CLC   0(8,9),LISTMARK
          BER   11
+         MVC   OWNER,FIRSTOWN
          LA    2,NOLSTMSG
          LA    3,L'NOLSTMSG
          B     SAYDONE
@@ -1110,9 +2010,18 @@ OPENLIST ST    11,OPENRET
 *  READLIST and WRITLIST: read or write the file list
 *     Out:  R9 = its address. Uses R1, R2, R10, R14.
 *
-READLIST MVI   LOCLIST,X'06'
+READLIST ST    11,LISTRET
+         MVI   LOCLIST,X'06'
          MVI   LMOVE,X'42'
-         B     LISTIO
+         BAL   11,LISTIO
+         L     11,LISTRET
+         CLC   0(8,9),LISTMARK
+         BER   11
+         LA    1,2048(,9)          Up to milestone 8 the list began
+         LA    1,2048(,1)            4096 bytes further on
+         CLC   0(8,1),OLDMARK
+         BE    CONVERT
+         BR    11
 WRITLIST MVI   LOCLIST,X'01'
          MVI   LMOVE,X'41'
 LISTIO   LA    2,LISTPGM
@@ -1120,6 +2029,77 @@ LISTIO   LA    2,LISTPGM
          CLI   IODONE,1
          BNE   DISKERR
          L     9,ALIST
+         BR    11
+*
+*  CONVERT: READLIST comes here if the list is an old one, whose names
+*  have no parts. NOTES becomes DAVE.NOTES.TEXT, and a program called
+*  HELLO becomes DAVE.HELLO.PROG. The files themselves do not move.
+*
+CONVERT  STM   0,15,CONVREGS
+         LR    4,1                 Move the old list out of the way
+         LA    5,2048
+         AR    5,5
+         LR    3,5
+         L     2,ADDBUFS
+         MVCL  2,4
+         MVC   OWNER,FIRSTOWN
+         BAL   11,NEWLIST
+         L     7,ADDBUFS
+         USING OLDFILE,7
+         USING FILE,9
+         LA    8,NFILES
+CONVFILE LA    7,OLDLEN(,7)
+         LA    9,FILELEN(,9)
+         CLI   OLDNAME,0
+         BE    CONVNEXT
+         MVC   FILESTRT,OLDSTRT
+         MVC   FILETYPE,OLDTYPE
+         MVC   FILEBLKS,OLDBLKS
+         MVC   FILEBYTS,OLDBYTS
+         MVC   FILETIME,OLDTIME
+         MVC   FILENAME,BLANKS80
+         LA    1,FILENAME
+         LA    3,OWNER
+         BAL   14,ADDPART
+         LR    2,1                 R2 = where the next one goes
+         LA    3,OLDNAME           R3 = the next old character
+         LA    5,16
+         SR    6,6                 R6 = characters in this part
+CONVCHAR CLI   0(3),C' '
+         BE    CONVTYPE
+         CLI   0(3),C'.'
+         BE    CONVPART
+         C     6,EIGHT             Split a long name into parts
+         BL    CONVFITS
+         SR    6,6
+CONVFITS LTR   6,6
+         BNZ   CONVCOPY
+         MVI   0(2),C'.'           Each part starts with a period
+         LA    2,1(,2)
+CONVCOPY LA    6,1(,6)
+         MVC   0(1,2),0(3)
+         BAL   14,GOODCHAR
+         BE    CONVOK
+         MVI   0(2),C'-'           Names cannot have this character now
+CONVOK   LA    2,1(,2)
+         B     CONVSTEP
+CONVPART SR    6,6
+CONVSTEP LA    3,1(,3)
+         BCT   5,CONVCHAR
+CONVTYPE MVI   0(2),C'.'
+         LA    1,1(,2)
+         LA    3,TTEXT
+         CLI   FILETYPE,0
+         BE    CONVLAST
+         LA    3,TPROG
+CONVLAST BAL   14,ADDPART
+CONVNEXT BCT   8,CONVFILE
+         DROP  7,9
+         BAL   11,WRITLIST
+         LA    2,CONVMSG
+         LA    3,L'CONVMSG
+         BAL   10,PRINT
+         LM    0,15,CONVREGS
          BR    11
 *
 *  FILEIO: read or write the file whose entry is at R9. The caller
@@ -1160,44 +2140,132 @@ FINDF2   LA    9,FILELEN(,9)
          DROP  9
 *
 *  NEEDNAME: like GETNAME, but insist on a good name
-*  GETNAME:  copy the next word on the command line to FNAME
-*     In:   R4 = where to look, R5 = characters left
-*     Out:  FNAME in capitals; R8 = its length, or 17 if too long
-*     Uses: R1, R6
+*  GETNAME:  work out the full name of the file on the command line
+*
+*     One part      NOTES            we add the owner and the type
+*     Two parts     NOTES.JOB        we add the owner
+*     Three or more DAVE.NOTES.JOB   used just as it is
+*
+*     In:   R4 = where to look, R5 = characters left, DEFTYPE = the
+*           type to add
+*     Out:  FNAME = the full name; NAMEWORK = the name as typed, in
+*           capitals; PARTS = how many parts that had; NAMEPROG = 1 if
+*           the full name ends in PROG; R8 = the length typed, zero if
+*           there was no name, or -1 if it was not a valid one; R4 and
+*           R5 have moved past it
+*     Uses: R1, R2, R3, R6, R14. Returns through R11.
 *
 NEEDNAME ST    11,OPENRET
          BAL   11,GETNAME
          L     11,OPENRET
          LTR   8,8
-         BZ    BADNAME
-         C     8,SIXTEEN
-         BNHR  11
-BADNAME  LA    2,NAMEMSG
+         BPR   11
+         LA    2,NAMEBAD
+         LA    3,L'NAMEBAD
+         BM    SAYDONE
+         LA    2,NAMEMSG
          LA    3,L'NAMEMSG
          B     SAYDONE
-GETNAME  MVC   FNAME,BLANKS
-         LA    6,FNAME
-         SR    8,8
+GETNAME  MVC   NAMEWORK,BLANKS80
+         LA    6,NAMEWORK          R6 = where the next one goes
+         SR    8,8                 R8 = characters so far
 NAMESKIP LTR   5,5
          BNPR  11                  End of the line
          CLI   0(4),C' '
-         BNE   NAMECHAR
+         BNE   NAMEPART
          LA    4,1(,4)
          BCTR  5,0
          B     NAMESKIP
+NAMEPART MVC   PARTS,ONE
+         SR    2,2                 R2 = characters in this part
 NAMECHAR LA    8,1(,8)
-         C     8,SIXTEEN
-         BHR   11                  Too long
+         C     8,NAMEMAX
+         BH    NAMEWRNG
          MVC   0(1,6),0(4)
          OI    0(6),X'40'          Make it a capital
-         LA    6,1(,6)
+         CLI   0(6),C'.'
+         BE    NAMEDOT
+         LA    2,1(,2)
+         C     2,EIGHT
+         BH    NAMEWRNG
+         LR    3,6
+         BAL   14,GOODCHAR
+         BNE   NAMEWRNG
+         B     NAMESTEP
+NAMEDOT  LTR   2,2                 A part cannot be empty
+         BZ    NAMEWRNG
+         SR    2,2
+         L     1,PARTS
+         LA    1,1(,1)
+         ST    1,PARTS
+NAMESTEP LA    6,1(,6)
          LA    4,1(,4)
          BCTR  5,0
          LTR   5,5
-         BNPR  11
+         BNP   NAMEOVER
          CLI   0(4),C' '
          BNE   NAMECHAR
+NAMEOVER LTR   2,2
+         BNZ   FULLNAME
+NAMEWRNG L     8,MINUSONE
          BR    11
+*
+*  FULLNAME: make FNAME from OWNER, NAMEWORK, DEFTYPE and PARTS
+*     Uses: R1, R2, R3, R14. Returns through R11.
+*
+FULLNAME MVC   FNAME(52),BLANKS80
+         LA    1,FNAME             R1 = where the next part goes
+         L     2,PARTS
+         C     2,TWO
+         BH    FULLTYPD
+         LA    3,OWNER
+         BAL   14,ADDPART
+         MVI   0(1),C'.'
+         LA    1,1(,1)
+FULLTYPD MVC   0(26,1),NAMEWORK    With an owner, it cannot be longer
+         BNH   FULLEND
+         MVC   FNAME,NAMEWORK
+FULLEND  LA    1,FNAME+44
+FULLBACK BCTR  1,0                 Find the last character
+         CLI   0(1),C' '
+         BE    FULLBACK
+         LA    1,1(,1)
+         C     2,ONE
+         BNE   FULLLAST
+         MVI   0(1),C'.'
+         LA    1,1(,1)
+         LA    3,DEFTYPE
+         BAL   14,ADDPART
+FULLLAST BCTR  1,0                 Then the last period
+         CLI   0(1),C'.'
+         BNE   FULLLAST
+         MVI   NAMEPROG,0
+         CLC   1(8,1),TPROG
+         BNER  11
+         MVI   NAMEPROG,1
+         BR    11
+*
+*  ADDPART: copy a word of up to 8 letters from R3 to R1
+*     Out:  R1 = just past it. Uses R3. Returns through R14.
+*
+ADDPART  CLI   0(3),C' '
+         BER   14
+         MVC   0(1,1),0(3)
+         LA    1,1(,1)
+         LA    3,1(,3)
+         B     ADDPART
+*
+*  GOODCHAR: may the character at R3 be in a name?
+*     Out:  condition code "equal" if so. Uses R1. Returns through R14.
+*
+GOODCHAR LA    1,NAMECHRS
+GOODNEXT CLC   0(1,3),0(1)
+         BER   14
+         LA    1,1(,1)
+         CLI   0(1),0              The end of the choices?
+         BNE   GOODNEXT
+         LTR   1,1                 Yes: "not equal"
+         BR    14
 *
 *  GETNUM: read the next number on the command line
 *     In:   R4 = where to look, R5 = characters left, RADIX = 10 or 16
@@ -1337,6 +2405,7 @@ FINDNONE SR    1,1
 * ---------------------------------------------------------------------
 IOINT    STM   0,15,IOSAVE
          LM    12,13,NUCADDR
+         L     15,ANUC3
          L     1,IPLSID            The hardware names the device here
          TSCH  IRB                 Collect its status
          BNZ   IORET               Nothing to collect
@@ -1366,6 +2435,7 @@ IORET    NI    IOOLD+1,X'FD'       Turn off the wait bit in the old PSW
 * ---------------------------------------------------------------------
 PGMINT   STM   0,15,REGSAVE
          LM    12,13,NUCADDR
+         L     15,ANUC3
          CLC   RECOVER,ZERO        Was this one expected?
          BE    PGMBAD
          MVC   PGMOLD+4(4),RECOVER    Yes: carry on at the place given
@@ -1403,6 +2473,7 @@ PGMBAD   DS    0H
 *
 SVCINT   STM   0,15,REGSAVE
          LM    12,13,NUCADDR
+         L     15,ANUC3
          TM    SVCOLD+1,X'01'      Was it a program that asked?
          BZ    SVCBAD
          SR    5,5
@@ -1424,6 +2495,7 @@ SVCBAD   DS    0H
 *
 EXTINT   STM   0,15,REGSAVE
          LM    12,13,NUCADDR
+         L     15,ANUC3
          CLC   EXTCODE,KEYINT      Is it the operator's key?
          BE    EXTKEY
          CLC   EXTCODE,TIMERINT    Is it our alarm?
@@ -1439,6 +2511,7 @@ EXTKEY   TM    EXTOLD+1,X'01'      Is a program running?
          LM    0,15,REGSAVE
          LPSW  EXTOLD
 EXTSTOP  LCTL  0,0,CR0NONE
+         MVI   STEPRES,3
          LA    2,STOPMSG
          LA    3,L'STOPMSG
          B     SAYDONE
@@ -1560,7 +2633,7 @@ BLOCKPGM DC    X'63',AL3(DXDATA),X'40000010'
 MOVECCW  DC    X'42',AL3(DISKBUF),X'00000200'
 LISTPGM  DC    X'63',AL3(DXDATA),X'40000010'
          DC    X'43',AL3(LOCLIST),X'40000008'
-LMOVE    DC    X'42',AL3(FILELIST),X'00001000'
+LMOVE    DC    X'42',AL3(FILELIST),X'00002000'
 FILEPGM  DC    X'63',AL3(DXDATA),X'40000010'
          DC    X'43',AL3(LOCFILE),X'40000008'
 FMOVE    DC    X'42',AL3(FILEBUF),X'00000000'
@@ -1582,15 +2655,18 @@ USERHIGH DC    A(USERMEM+65536)
 AARGS    DC    A(USERARGS)
 ABACK    DC    A(USERBACK)
 AHELP    DC    A(HELPTEXT)
+AREADABL DC    A(READABLE)
 CODEMASK DC    X'00000FFF'
 LINEMAX  DC    F'130'
 EIGHTY   DC    F'80'
 TIMEAREA DC    F'0'
 RDRSID   DC    F'0'
+         DS    0D
 CARDPGM  DC    X'02000000',X'20000050'   Read a card
 LASTSVC  DC    A((SERVEND-SERVICES)/4-1)
-SERVICES DC    A(SVCEND,SVCPRINT,SVCREAD,SVCTIME)
+SERVICES DC    A(SVCEND,SVCPRINT,SVCREAD,SVCTIME,SVCGET,SVCPUT)
 SERVEND  DS    0F
+ANUC3    DC    A(NUC+8192)         For R15
 RECOVER  DC    F'0'                Where to go after a program check
 ANOMEM   DC    A(NOMEMORY+X'80000000')
 ZERO     DC    F'0'
@@ -1625,7 +2701,7 @@ DXLAST   DC    F'0'                  to here
 LOCDATA  DS    0F
 LOCOP    DC    X'06',X'00',H'1'    Operation, and one block
 LOCBLOCK DC    F'0'                Which block
-LOCLIST  DC    X'0600',H'8',F'64'  The 8 blocks of the file list
+LOCLIST  DC    X'0600',H'16',F'56'  The 16 blocks of the file list
 LOCFILE  DC    X'0600',H'0',F'0'   Filled in by FILEIO
 FIRSTBLK DC    F'72'               Where files may begin
 ALIST    DC    A(FILELIST)
@@ -1633,6 +2709,68 @@ AFILEBUF DC    A(FILEBUF)
 FILEMAX  DC    F'32768'
 ONE      DC    F'1'
 OPENRET  DC    F'0'
+TWO      DC    F'2'
+NAMEMAX  DC    F'44'
+PARTS    DC    F'0'                Parts in the name typed
+LISTSIZE DC    F'8192'
+LISTRET  DC    F'0'
+PUTRET   DC    F'0'
+DECKRET  DC    F'0'
+JOBRET   DC    F'0'
+CONVREGS DC    16F'0'
+SAVEREGS DC    6F'0'
+ADDTAB   DC    A(DDTAB)
+ADDBUFS  DC    A(DDBUFS)
+AJOBBUF  DC    A(JOBBUF)
+ASTEPTAB DC    A(STEPTAB)
+AJERRS   DC    A(JERRS)
+DDAREA   DC    F'0'                The area the program gave us
+DDHERE   DC    F'0'
+JOBCUR   DC    F'0'                The next line of the job
+JOBEND   DC    F'0'                Just past the last one
+JOBLINE  DC    F'0'                The number of this line
+HEREPTR  DC    F'0'                JOBCUR and JOBLINE before this one
+HERELINE DC    F'0'
+JOBHOLD  DC    F'0'
+STEPNUM  DC    F'0'                The number of this step
+STEPSALL DC    F'0'                How many the job has
+STEPMAX  DC    A(MAXSTEP)
+STEPCODE DC    F'0'                The return code of the last program
+PARMLEN  DC    F'0'
+STEPSIZE DC    AL2(STEPLEN)
+RESSIZE  DC    AL2(L'RESULTS)
+JOBON    DC    X'00'               1 a step is running, 2 it has ended
+JOBPASS  DC    X'00'               1 checking the job, 2 running it
+SEENJOB  DC    X'00'               1 after the JOB statement
+STEPSET  DC    X'00'               1 if a step is ready to run
+STEPRES  DC    X'00'               How the last program ended: a line
+*                                    number in RESULTS
+NAMEPROG DC    X'00'               1 if FNAME ends in PROG
+JOBNAME  DC    CL8' '
+STEPPGM  DC    CL8' '
+VOLUME   DC    CL6'PICO01'         The volume serial of our disk
+FIRSTVOL DC    CL6'PICO01'         What a new disk gets
+OWNER    DC    CL8'DAVE'           Whose files we use
+         DC    C' '                ADDPART stops here
+FIRSTOWN DC    CL8'DAVE'           Who that is on a new disk
+SYSOWNER DC    CL8'SYS'            Where RUN looks for programs next
+HOLDOWN  DC    CL8' '
+DEFTYPE  DC    CL8' '              The type to give a short name
+         DC    C' '
+NAMECHRS DC    C'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789$#@-',X'00'
+TJOB     DC    CL8'JOB'
+TEXEC    DC    CL8'EXEC'
+TDD      DC    CL8'DD'
+TSYSOUT  DC    CL8'SYSOUT'
+KSYSOUT  DC    C'SYSOUT='
+KDSN     DC    C'DSN='
+KSTAR    DC    C'* '
+KPGM     DC    C'PGM='
+KPARM    DC    C'PARM='
+KSTEP    DC    C'STEP'
+SLASHES  DC    C'//'
+INSTREND DC    C'/*'
+FOURDIGS DC    X'402020202120'
 LISTHERE DC    F'0'
 LISTREGS DC    4F'0'
 LOCBOOT  DC    X'0100',H'1',F'0'   Write 1 block at block 0
@@ -1659,9 +2797,9 @@ INUSER   DC    X'00'               1 if a program failed, not us
 NEWTYPE  DC    X'00'               Type of the file being saved
 HEXTAB   DC    C'0123456789ABCDEF'
 HELLO    DC    C'PICO/OS  Personal Interactive Control Operating System'
-HINT     DC    C'Type HELP for a list of commands.'
+HINT     DC    C'Start every line with a slash. Type /HELP for a list.'
 PROMPTCH DC    C'>'
-NOTKNOWN DC    C'I do not know that command. Type HELP for a list.'
+NOTKNOWN DC    C'I do not know that command. Type /HELP for a list.'
 GOODBYE  DC    C'Goodbye.'
 BLANKS   DC    CL16' '
 LOADMSG  DC    C'Loaded from device '
@@ -1681,20 +2819,21 @@ NODSKMSG DC    C'There is no usable disk at 0120.'
 NOBLKMSG DC    C'The disk has no such block. DISK shows its size.'
 SYSBLMSG DC    C'Blocks 0 to 71 hold the system and the file list.'
 FILBLMSG DC    C'That block belongs to a file.'
-LISTMARK DC    CL8'FILES 01'       Marks a disk that has a file list
-YES      DC    CL16'YES'
+OLDMARK  DC    CL8'FILES 01'       How it looked before milestone 9
+LISTMARK DC    CL8'FILES 02'       Marks a disk that has a file list
+YES      DC    CL4'YES'
 FORMMSG  DC    C'The disk is ready for files.'
 WARNMSG  DC    C'This erases every file on the disk, but not the system.'
 WARNMSG2 DC    C'To go ahead, type FORMAT YES'
 LISTLINE DS    0C
-LNAME    DC    CL16' '
-LTYPE    DC    CL7' '
 LSIZE    DC    CL8' '
          DC    C'  '
 LTIME    DC    CL20' '
+         DC    C'  '
+LNAME    DC    CL44' '
 LISTLINL EQU   *-LISTLINE
-TTEXT    DC    CL7'Text'
-TPROG    DC    CL7'Program'
+TTEXT    DC    CL8'TEXT'
+TPROG    DC    CL8'PROG'
 TOTALS   DC    C'Files:'
 LCOUNT   DC    CL8' '
          DC    C'   Free blocks:'
@@ -1711,19 +2850,63 @@ DEADMSG  DC    C'The program was stopped. PICO/OS is still running.'
 RCMSG    DC    C'Return code'
 RCNUM    DC    CL8' '
 RCMSGL   EQU   *-RCMSG
-BLANKS80 DC    CL80' '
-DELMSG   DC    C'Deleted.'
+BLANKS80 DC    CL130' '
+DELMSG   DC    C'Deleted'
 SAVEMSG  DC    C'Type your text. End with a line that is just a period.'
 REPLMSG  DC    C'This will replace the file of that name.'
 LINECH   DC    C':'
-SAVEDMSG DC    C'Saved.'
+SAVEDMSG DC    C'Saved'
 NONEMSG  DC    C'No text, so nothing was saved.'
 BIGMSG   DC    C'The file is full. Saving all but that last line.'
 FULLMSG  DC    C'There is not enough free space on the disk.'
 LFULLMSG DC    C'The file list is full. Delete a file first.'
-NOFILMSG DC    C'There is no file of that name. LIST shows them all.'
+NOFILMSG DC    C'There is no file'
 NOLSTMSG DC    C'This disk is not set up for files. Type FORMAT YES'
-NAMEMSG  DC    C'Give a file name of 1 to 16 characters.'
+NAMEBAD  DC    C'Names have parts of 1 to 8 letters or digits, like A.B.C'
+USERMSG  DC    C'Your files begin with'
+USERUSE  DC    C'Use USER with a name of 1 to 8 letters, such as USER DAVE'
+PROGMSG  DC    C'Only programs can have a name ending in PROG. Use LOAD.'
+CONVMSG  DC    C'Your files now have full names. LIST shows them.'
+DBIGMSG  DC    C'There are too many cards. A file can have 32768 bytes.'
+NODDMSG  DC    C'There is no DD statement called'
+DDUSEMSG DC    C'The program cannot use a DD statement that way:'
+DDBIGMSG DC    C'The file is full, at 32768 bytes, for DD statement'
+JOBMSG   DC    C'Job '
+JOBMSGN  DC    CL8' '
+         DC    C' '
+JOBMSGW  DC    CL9' '
+JOBMSGT  DC    CL20' '
+JOBMSGL  EQU   *-JOBMSG
+TSTARTED DC    CL9'started'
+TENDED   DC    CL9'ended'
+STEPMSG  DC    C'Step '
+STEPMSGN DC    CL8' '
+         DC    C' runs '
+STEPMSGP DC    CL8' '
+STEPMSGL EQU   *-STEPMSG
+LOGLINE  DC    C'  '
+LOGNAME  DC    CL8' '
+         DC    CL2' '
+LOGPGM   DC    CL8' '
+         DC    CL2' '
+LOGTEXT  DC    CL30' '
+LOGLEN   EQU   *-LOGLINE
+RESULTS  DC    CL30'Skipped'
+         DC    CL30'Return code'
+         DC    CL30'Stopped by an error'
+         DC    CL30'Stopped by the operator'
+         DC    CL30'Could not start'
+         DC    CL30'Its output was not saved'
+JERRMSG  DC    C'Line'
+JERRLINE DC    CL6' '
+         DC    C': '
+JERRTEXT DC    CL52' '
+JERRLEN  EQU   *-JERRMSG
+NOTRUN   DC    C'Nothing was run.'
+VOLMSG   DC    C'Volume '
+VOLNAME  DC    CL6' '
+VOLMSGL  EQU   *-VOLMSG
+NAMEMSG  DC    C'Please give a file name, such as NOTES or DAVE.NOTES.TEXT'
 DSKERMSG DC    C'The disk reported an error.'
          DS    0F
 COMMANDS DC    CL8'HELP',A(CMDHELP)
@@ -1737,6 +2920,8 @@ COMMANDS DC    CL8'HELP',A(CMDHELP)
          DC    CL8'DELETE',A(CMDDEL)
          DC    CL8'LOAD',A(CMDLOAD)
          DC    CL8'RUN',A(CMDRUN)
+         DC    CL8'SUBMIT',A(CMDSUB)
+         DC    CL8'USER',A(CMDUSER)
          DC    CL8'FORMAT',A(CMDFORM)
          DC    CL8'DISK',A(CMDDISK)
          DC    CL8'READ',A(CMDREAD)
@@ -1845,8 +3030,10 @@ HELPTEXT DC    CL44'HELP     Show this list'
          DC    CL44'SHOW     Print a file: SHOW name'
          DC    CL44'SAVE     Type in a file: SAVE name'
          DC    CL44'DELETE   Delete a file: DELETE name'
-         DC    CL44'LOAD     Read a program from cards: LOAD name'
+         DC    CL44'LOAD     Read a file from cards: LOAD name'
          DC    CL44'RUN      Run a program: RUN name text'
+         DC    CL44'SUBMIT   Run a job: SUBMIT name'
+         DC    CL44'USER     Set the owner of your files'
          DC    CL44'FORMAT   Prepare the disk for files'
          DC    CL44'DISK     Describe the disk'
          DC    CL44'READ     Show a disk block: READ block'
@@ -1855,6 +3042,27 @@ HELPTEXT DC    CL44'HELP     Show this list'
          DC    CL44'CRASH    Hit a bug, to show the report'
          DC    CL44'HALT     Stop the system'
 NHELP    EQU   (*-HELPTEXT)/L'HELPTEXT
+*
+*  What can be wrong with a job. Also out of reach, so JOBWRONG finds
+*  these through AJERRS.
+*
+JERRS    DS    0C
+MBADOP   DC    CL52'I expected a JOB, EXEC or DD statement.'
+MBADNAME DC    CL52'The name can have at most 8 characters.'
+MNONAME  DC    CL52'This statement needs a name.'
+MTWOJOBS DC    CL52'There can be only one JOB statement.'
+MNOJOB   DC    CL52'A job must begin with a JOB statement.'
+MNOSTEP  DC    CL52'A DD statement must come after an EXEC statement.'
+MEMPTY   DC    CL52'This job has no EXEC statement.'
+MMANYST  DC    CL52'A job can have at most 50 steps.'
+MMANYDDS DC    CL52'A step can have at most 8 DD statements.'
+MTWODDS  DC    CL52'This step already has a DD statement of that name.'
+MBADOPER DC    CL52'I do not know what comes after EXEC or DD here.'
+MBADPGM  DC    CL52'EXEC needs PGM= and a program name.'
+MNOQUOTE DC    CL52'The quote after PARM= has no partner.'
+MBADDSN  DC    CL52'That is not a valid file name.'
+MPROGDSN DC    CL52'A DD statement cannot use a PROG file.'
+MLONG    DC    CL52'A statement can have at most 80 characters.'
 *
 * ---------------------------------------------------------------------
 *  The boot block. INSTALL writes this to block 0 of the disk. An IPL
@@ -1865,7 +3073,7 @@ NHELP    EQU   (*-HELPTEXT)/L'HELPTEXT
 BOOTBLK  DC    X'00080000',X'80000818'   IPL PSW: start just below
          DC    X'02000800',X'20000200'   Read all of block 0 into 800
          DC    XL8'00'                   Not used
-         DROP  12,13
+         DROP  12,13,15
          USING BOOTBLK,15
          LA    15,X'800'
          MVC   PGMNEW(8),BTBADPSW
@@ -1906,15 +3114,55 @@ NCARDS   EQU   (NUCEND-NUC+79)/80
 *  One entry in the file list. A free entry is all zeros.
 *
 FILE     DSECT
-FILENAME DS    CL16
+FILENAME DS    CL44
 FILESTRT DS    F                   Its first block
 FILETYPE DS    X                   0 for text, 1 for a program
          DS    X
 FILEBLKS DS    H                   How many blocks it has
 FILEBYTS DS    F                   How many bytes are used
 FILETIME DS    XL4                 When it was saved
+         DS    XL4
 FILELEN  EQU   *-FILE
-NFILES   EQU   4096/FILELEN-1
+NFILES   EQU   8192/FILELEN-1
+*
+*  The same up to milestone 8
+*
+OLDFILE  DSECT
+OLDNAME  DS    CL16
+OLDSTRT  DS    F
+OLDTYPE  DS    X
+         DS    X
+OLDBLKS  DS    H
+OLDBYTS  DS    F
+OLDTIME  DS    XL4
+OLDLEN   EQU   *-OLDFILE
+*
+*  One step of a job, for the log
+*
+STEP     DSECT
+SNAME    DS    CL8
+SPGM     DS    CL8
+SCODE    DS    F                   Its return code
+SRESULT  DS    X                   Which line of RESULTS describes it
+         DS    XL3
+STEPLEN  EQU   *-STEP
+MAXSTEP  EQU   50
+*
+*  One DD statement
+*
+DD       DSECT
+DDNAME   DS    CL8
+DDCUR    DS    F                   The next line
+DDEND    DS    F                   Just past the last one, for reading
+DDBUF    DS    F                   Its 32768 bytes
+DDKIND   DS    X                   0 free, 1 SYSOUT, 2 a file,
+*                                    3 lines in the job itself
+DDSTATE  DS    X                   0 not used yet, 1 being read,
+*                                    2 being written
+         DS    XL2
+DDDSN    DS    CL44                The full name of the file
+DDLEN    EQU   *-DD
+MAXDD    EQU   8
 *
 *  The first 16 bytes of every program
 *

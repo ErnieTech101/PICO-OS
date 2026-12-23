@@ -1,0 +1,18 @@
+//DEMO     JOB  DAVE
+//*
+//*  Step 1 sorts a list of names into a file.
+//*  Step 2 shows the file on the console.
+//*
+//SORTIT   EXEC PGM=SORT
+//SYSIN    DD   *
+Grace Hopper
+Ada Lovelace
+Gene Amdahl
+Margaret Hamilton
+Fred Brooks
+/*
+//SYSOUT   DD   DSN=DAVE.PEOPLE.TEXT
+//*
+//SHOWIT   EXEC PGM=COPY
+//SYSIN    DD   DSN=DAVE.PEOPLE.TEXT
+//SYSOUT   DD   SYSOUT=*

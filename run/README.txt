@@ -1,49 +1,94 @@
-PICO/OS MILESTONE 8: running programs
+PICO/OS MILESTONE 9: file names and jobs
 
 Quick start (Hercules 3.x or 4.x, from this folder)
-  1. hercules -f milestone8.cnf
+  1. hercules -f milestone9.cnf
   2. At the Hercules prompt, type:  ipl 120
   3. At the > prompt, type:         /list
-     Two programs, HELLO and GUESS, are already on this disk.
+  4. Then run the sample job:       /submit demo
 
-To keep your files from milestone 7 instead
-  1. Copy system.disk from your milestone 7 folder into this one, in place
-     of the one here.
+To keep your files from milestone 8 (or 7) instead
+  1. Copy system.disk from that folder into this one, in place of the
+     one here. Keep the original: the older PICO/OS cannot read the disk
+     once it has been converted.
   2. Start Hercules, then type:  ipl 00c
+                                 /list
                                  /install
                                  /halt
                                  ipl 120
-     Your files are still there. Load HELLO and GUESS as shown below.
+     Your files get full names: NOTES becomes DAVE.NOTES.TEXT, and the
+     program HELLO becomes DAVE.HELLO.PROG.
+  3. Bring in the new programs and the sample job:
+        devinit 000c copy.deck ebcdic
+        /load sys.copy.prog
+        devinit 000c sort.deck ebcdic
+        /load sys.sort.prog
+        devinit 000c guess.deck ebcdic
+        /load guess
+        devinit 000c demo.job ascii
+        /load demo.job
 
-New commands
-  /run hello              Run a program
-  /run hello any text     Run it, and give it some text
-  /load name              Read a program from the card reader and save it
+File names
+  A name has parts of 1 to 8 letters or digits, with periods between,
+  and up to 44 characters in all. The first part is the owner. The last
+  says what the file is: TEXT, JOB or PROG. You can leave parts out:
+     /show notes             DAVE.NOTES.TEXT   owner and type added
+     /show demo.job          DAVE.DEMO.JOB     owner added
+     /show dave.demo.job     DAVE.DEMO.JOB     used as typed
+  RUN adds PROG, SUBMIT adds JOB, and the others add TEXT, except that
+  LOAD adds PROG.
+  RUN also looks for a program under the owner SYS, so /run copy finds
+  SYS.COPY.PROG.
+  /user shows the owner. /user name changes it, and the disk remembers.
 
-Loading a program from cards
-  devinit 000c oops.deck ebcdic       (to Hercules: put the deck in)
-  /load oops                          (to PICO/OS: read it and save it)
-  /run oops
+The disk now has a volume serial, PICO01. LIST and DISK show it.
 
-The sample programs
-  HELLO   Greets you, tells the time, and repeats any text you gave it.
-  GUESS   A number game. Remember the / before each answer.
-  OOPS    Tries to overwrite PICO/OS. The hardware stops it, and PICO/OS
-          reports it and carries on.
-          /run oops loop never ends. To stop it, type  ext  with no slash.
-          That is the operator's interrupt key, and it stops any program.
+Jobs
+  //DEMO     JOB
+  //*        A comment
+  //SORTIT   EXEC PGM=SORT,PARM='DOWN'
+  //SYSIN    DD   *
+  Lines of data, up to the /* line
+  /*
+  //SYSOUT   DD   DSN=DAVE.PEOPLE.TEXT
+  //SHOWIT   EXEC PGM=COPY
+  //SYSIN    DD   DSN=DAVE.PEOPLE.TEXT
+  //SYSOUT   DD   SYSOUT=*
 
-What a program may do
-  It runs at address 20000, in 64K of its own. It can change nothing
-  outside that. It asks PICO/OS for services with the SVC instruction:
-     SVC 0   finish. R15 = return code, 0 to 4095
-     SVC 1   print a line. R1 = its address, R0 = its length (up to 130)
-     SVC 2   read a line. R1 = an 80-byte area. R0 = length typed
-     SVC 3   get the day, date and time. R1 = a 30-byte area
-  hello.asm shows them all in use. A program can be up to 32768 bytes.
+  JOB   names the job, and comes first.
+  EXEC  runs one program. Each one is a step. PARM= is optional.
+  DD    connects a name that the program uses to a file (DSN=), to the
+        console (SYSOUT=*), or to lines in the job itself (*).
 
-From before: HELP, ECHO, TIME, WAIT, MEM, LIST, SHOW, SAVE, DELETE,
-FORMAT, DISK, READ, WRITE, INSTALL, CRASH, HALT
+  PICO/OS checks the whole job before it runs any of it. If a step
+  returns 8 or more, or breaks, the steps after it are skipped. A step
+  that writes a file replaces any old file of that name, and does so only
+  if the step ends normally. To cancel a running job, type  ext  with no
+  slash.
+
+Submitting a job
+  From Notepad:   save it in this folder as, say, myjob.txt. Then
+        devinit 000c myjob.txt ascii
+        /submit
+  From the disk:  /submit demo
+  To keep a job from Notepad on the disk, use  /load myjob.job  in place
+  of  /submit.  Text files work the same way:  /load notes.text
+  You can also type a job in with SAVE. There you may leave out the //
+  at the start of each statement.
+
+The programs
+  COPY    Copies SYSIN to SYSOUT.
+  SORT    Sorts SYSIN to SYSOUT, up to 400 lines. PARM=DOWN reverses it.
+          In EBCDIC, small letters come before capitals, and digits last.
+  HELLO, GUESS and OOPS are from milestone 8. GUESS now reminds you about
+  the slash.
+
+New services for programs
+  SVC 4   get the next line from a DD statement
+  SVC 5   put a line to one
+     R1 = an area: 8 bytes with the DD name, then 130 for the text.
+     R0 = the length of the line. R15 comes back as 0 for good, 4 for no
+     more lines, or 8 if it cannot be done.
+  copy.asm shows both in use.
 
 Halt codes
   600D  the operator typed HALT
@@ -55,18 +100,20 @@ Halt codes
   C0E2  the console reported an error
 
 Files
-  ipl8.asm, ipl8.lst          PICO/OS: the source and the listing
-  ipl8.deck                   PICO/OS as a 117-card IPL deck
+  ipl9.asm, ipl9.lst          PICO/OS: the source and the listing
+  ipl9.deck                   PICO/OS as a 190-card IPL deck
   system.disk                 a ready-to-run disk
-  milestone8.cnf              the Hercules configuration
-  hello, guess, oops          .asm source, .lst listing, .deck cards
+  milestone9.cnf              the Hercules configuration
+  demo.job                    the sample job, as a text file
+  copy, sort, hello,
+  guess, oops                 .asm source, .lst listing, .deck cards
   mkdeck.py                   makes the IPL deck
   mkprog.py                   makes a program deck
 
 To rebuild PICO/OS (needs Python 3 and SATK,
 https://github.com/s390guy/SATK):
-  python <SATK>/tools/asma.py -t s390 -d -i ipl8.img -l ipl8.lst ipl8.asm
-  python mkdeck.py ipl8.img ipl8.deck
+  python <SATK>/tools/asma.py -t s390 -d -i ipl9.img -l ipl9.lst ipl9.asm
+  python mkdeck.py ipl9.img ipl9.deck
 To rebuild a program:
-  python <SATK>/tools/asma.py -t s390 -d -i hello.img -l hello.lst hello.asm
-  python mkprog.py hello.img hello.deck
+  python <SATK>/tools/asma.py -t s390 -d -i copy.img -l copy.lst copy.asm
+  python mkprog.py copy.img copy.deck
