@@ -1,4 +1,4 @@
-         TITLE 'PICO/OS SYSCORE - MILESTONE 10'
+         TITLE 'PICO/OS SYSCORE - MILESTONE 11'
 * ---------------------------------------------------------------------
 *  Original work. ESA/390, 31-bit. Runs on the bare machine.
 *
@@ -25,7 +25,7 @@
 *     MEMADM    Memory Administration, PMM
 *     DSETADM   Data Set Administration, PDS: the disk and its files
 *     PJL       the Pico Job Language, PJL
-*     TERMADM   Terminal Administration, PTM: not written yet
+*     TERMADM   Terminal Administration, PTM: the 3270 screens
 *     SYSTOOL   the system tools, PTL: programs such as COPY and SORT,
 *               each with a source file of its own
 *
@@ -34,6 +34,11 @@
 *     The first part is the owner, the last says what the file is:
 *     DAVE.NOTES.TEXT, DAVE.DEMO.JOB, PICO1.SORT.PROG. GETNAME fills in
 *     what the operator leaves out.
+*
+*  Who we are talking to
+*     CURTERM is zero while we work for the operator's console, or the
+*     address of a TERM entry while we work for a 3270. PRINT and READ
+*     look at it, so the commands and programs need not care.
 *
 *  Jobs
 *     SUBMIT goes through the job twice. Pass 1 only checks it. Pass 2
@@ -74,6 +79,9 @@ USERMEM  EQU   X'20000'            Where programs run, 65536 bytes
 USERARGS EQU   X'2FF80'            What was typed after the program name
 USERBACK EQU   X'2FF70'            Holds an SVC 0, for BR 14 to reach
 JOBBUF   EQU   X'30000'            The job being run, 32768 bytes
+TERMTAB  EQU   X'90000'            One TERM entry for each 3270
+TERMOUT  EQU   X'98000'            What we send to a 3270
+TERMIN   EQU   X'99000'            What a 3270 sends to us
 LOGBUF   EQU   X'80000'            The system log, 32768 bytes
 DDBUFS   EQU   X'40000'            Lines for the DD statements: 8 areas
 *                                    of 32768 bytes
@@ -197,6 +205,7 @@ LOGWORK  DS    XL8
 LOGREGS  DS    16F
 PARMTEXT DS    CL80                The PARM text for this step
 MSGLINE  DS    CL130               Where some messages are put together
+TERMREGS DS    16F                 Registers while TERMADM works
 WORKEND  DS    0X                  Must not pass 800
 *
 * ---------------------------------------------------------------------
@@ -252,6 +261,8 @@ KEYUSER  SSKE  2,3
          MVI   LOGDIRTY,0
          MVI   LOGHAVE,0
          MVI   HALTING,0
+         MVI   CONATTN,0
+         XC    CURTERM,CURTERM
          MVC   LASTID,BLANKS
 *
 *  Find the disk, and ask how big it is. We can manage without it.
@@ -306,6 +317,8 @@ NODISK   DS    0H
 NOVOLUME LA    2,HINT-MSGS
          LA    3,L'HINT
          BAL   10,TELL
+         LA    1,TERMINIT-TERMADM  Find the 3270s and greet them
+         BAL   14,TERMGO
 *
 * ---------------------------------------------------------------------
 *  The command loop: prompt, read, look up, run, repeat
@@ -321,11 +334,44 @@ PROMPT   CLI   JOBON,0             Is a job running?
          BNE   LOGWRITE
          CLI   HALTING,0
          BNE   HALTNOW
-         LA    2,PROMPTCH
+         CLC   CURTERM,ZERO
+         BE    PROMPTC
+         LA    1,TERMASK-TERMADM   Ask the 3270 for a command
+         BAL   14,TERMGO
+         B     IDLE
+PROMPTC  LA    2,PROMPTCH
          LA    3,L'PROMPTCH
          BAL   10,PRINT
+*
+*  Nothing to do. Sleep until someone types, on whichever device, and
+*  from then on work for that one.
+*
+IDLE     CLI   CONATTN,0
+         BNE   IDLECON
+         L     9,ATERMTAB
+         LA    4,MAXTERM
+         USING TERM,9
+IDLENEXT CLI   TREADY,0            Has someone just connected?
+         BNE   IDLEHI
+         CLI   TATTN,0             Has someone pressed a key?
+         BNE   IDLETERM
+         LA    9,TERMLEN(,9)
+         BCT   4,IDLENEXT
+         DROP  9
+         LPSW  IDLEPSW
+IDLEWAKE SSM   DISABLED
+         B     IDLE
+IDLEHI   ST    9,CURTERM
+         LA    1,TERMHI-TERMADM
+         BAL   14,TERMGO
+         B     PROMPT
+IDLETERM ST    9,CURTERM
+         LA    1,TERMCMD-TERMADM
+         BAL   14,TERMGO
+         B     GOTLINE
+IDLECON  XC    CURTERM,CURTERM
          BAL   10,READ             R3 = number of characters typed
-         LA    4,INBUF             R4 moves along the line
+GOTLINE  LA    4,INBUF             R4 moves along the line
          LA    5,INBUF(3)          R5 = just past the end of it
 SKIP1    CR    4,5                 Step over any leading blanks
          BNL   PROMPT              Nothing there: just prompt again
@@ -942,10 +988,12 @@ SAVEASK  LA    2,SAVEMSG-MSGS
          MVCL  2,4
          L     6,AFILEBUF          R6 = where the next line goes
          SR    7,7                 R7 = bytes so far
-SAVELINE LA    2,LINECH
+SAVELINE CLC   CURTERM,ZERO        A 3270 shows its own prompt
+         BNE   SAVEREAD
+         LA    2,LINECH
          LA    3,L'LINECH
          BAL   10,PRINT
-         BAL   10,READ
+SAVEREAD BAL   10,READ
          C     3,ONE
          BNE   SAVETEXT
          CLI   INBUF,C'.'
@@ -1280,7 +1328,12 @@ RUNGOT   CLI   FILETYPE,1
          LCTL  0,0,CR0KEY
          SSM   KEYON
          SSM   DISABLED
-RESUME   LM    0,15,USERREGS       Hand over to the program
+RESUME   L     9,CURTERM           Did its terminal ask us to stop it
+         LTR   9,9                   while we were busy?
+         BZ    RESUME2
+         CLI   TATTN-TERM(9),0
+         BNE   EXTATTN
+RESUME2  LM    0,15,USERREGS       Hand over to the program
          LPSW  USERPSW
 MOVEARGS MVC   ARGTEXT(0),0(4)
 NOTPROG2 LA    2,ISTEXT-MSGS
@@ -2453,11 +2506,11 @@ GNBAD    L     8,MINUSONE
 *
 *  HALT: say goodbye and stop
 *
-CMDHALT  LA    2,GOODBYE-MSGS
+CMDHALT  MVI   HALTING,1           PROMPT writes the log, then sends us
+         LA    2,GOODBYE-MSGS        to HALTNOW
          LA    3,L'GOODBYE
          BAL   10,TELL
-         MVI   HALTING,1           PROMPT writes the log, then
-         B     PROMPT                sends us to HALTNOW
+         B     PROMPT
 HALTNOW  LPSW  GOODPSW
 *
 NOCON    LPSW  NOCONPSW
@@ -2736,7 +2789,12 @@ EXPLUSE  LA    2,EXPLUSEM-MSGS
 *     In:   R2 = address of the text, R3 = its length
 *     Uses: R1, R2. Returns through R10.
 * ---------------------------------------------------------------------
-PRINT    ST    2,CONCCW            Text address goes in the CCW
+PRINT    CLC   CURTERM,ZERO
+         BE    PRINTCON
+         LA    1,TERMPUT-TERMADM
+         BAL   14,TERMGO
+         BR    10
+PRINTCON ST    2,CONCCW            Text address goes in the CCW
          MVI   CONCCW,X'09'        Command: write, then new line
          STH   3,CONCCW+6          Length
          LA    2,CONCCW
@@ -2752,8 +2810,14 @@ PRINT    ST    2,CONCCW            Text address goes in the CCW
 * ---------------------------------------------------------------------
 READ     MVI   INBUF,C' '
          MVC   INBUF+1(87),INBUF   Fill the buffer with blanks
-         LA    2,READCCW
+         CLC   CURTERM,ZERO
+         BE    READCON
+         LA    1,TERMGET-TERMADM
+         BAL   14,TERMGO
+         BR    10
+READCON  LA    2,READCCW
          BAL   14,CONIO
+         MVI   CONATTN,0           Whatever was typed, we have it now
          SR    3,3                 Assume an empty line
          CLI   IODONE,1
          BE    READOK
@@ -2776,18 +2840,33 @@ DISKIO   LR    14,10
          B     STARTIO
 CONIO    L     1,CONSID
 STARTIO  ST    2,ORBCCW
-         ST    1,IOSID             Tell the I/O handler what to expect
          MVI   IODONE,0            Nothing has finished yet
 CONSTART SSCH  ORB                 Start the device
-         BZ    CONWAIT
-         BC    1,CONFAIL           CC 3: the device has gone
-         TSCH  IRB                 It has something to tell us first,
-         B     CONSTART              so collect that and try again
+         BZ    CONSTRTD
+         BC    1,CONGONE           CC 3: the device has gone
+         SSM   IOALLOW             It has something to tell us first,
+         SSM   DISABLED              so let the handler note that, and
+         B     CONSTART              try again
+CONGONE  MVI   IODONE,2
+         BR    14
+CONSTRTD ST    1,IOSID             Tell the I/O handler what to expect
 CONWAIT  CLI   IODONE,0            Has the I/O handler been called?
          BNER  14
          LPSW  WAITPSW             No: sleep until an I/O interrupt
 AWAKE    SSM   DISABLED            Awake: shut interrupts off again
          B     CONWAIT
+*
+* ---------------------------------------------------------------------
+*  TERMGO: call a routine of TERMADM
+*     In:   R1 = the routine, as an offset in TERMADM
+*     Out:  R3, if the routine has something to say there. No other
+*           register changes. Returns through R14.
+* ---------------------------------------------------------------------
+TERMGO   STM   0,15,TERMREGS
+         L     5,ATERMADM
+         BAL   14,0(1,5)
+         LM    0,15,TERMREGS
+         BR    14
 *
 * ---------------------------------------------------------------------
 *  FINDDEV: find a device by its number and switch it on
@@ -2821,21 +2900,59 @@ IOINT    STM   0,15,IOSAVE
          L     1,IPLSID            The hardware names the device here
          TSCH  IRB                 Collect its status
          BNZ   IORET               Nothing to collect
-         C     1,IOSID
-         BNE   IORET               Not the device we are waiting for
-         CLI   IRB+8,X'80'         Only "attention"? Someone typed
-         BE    IORET                 something; READ will collect it
+         C     1,IOSID             The one we are waiting for?
+         BNE   IONEWS
+         TM    IRB+8,X'80'         Did someone press a key as well?
+         BO    IONEWS
+IOEXPECT DS    0H
          MVC   IOSTAT,IRB+8        Keep the details for READ
          MVC   IORESID,IRB+10
-         TM    IRB+8,X'F3'         Any unusual unit status?
+         TM    IRB+8,X'73'         Any unusual unit status?
          BNZ   IOBAD
          CLI   IRB+9,0             Any channel error?
          BNE   IOBAD
          TM    IRB+8,X'04'         Is the device finished?
          BZ    IORET               Not yet: another interrupt follows
          MVI   IODONE,1
+         XC    IOSID,IOSID
          B     IORET
 IOBAD    MVI   IODONE,2
+         XC    IOSID,IOSID
+         B     IORET
+*
+*  Something we did not ask for: a key pressed at the console or at a
+*  3270, or a 3270 that has just been connected. Make a note for IDLE.
+*
+IONEWS   C     1,CONSID
+         BNE   IOTERM
+         TM    IRB+8,X'80'
+         BZ    IOMORE
+         MVI   CONATTN,1
+         B     IOMORE
+IOTERM   L     9,ATERMTAB
+         LA    4,MAXTERM
+         USING TERM,9
+IOTERM1  C     1,TSID
+         BE    IOTERM2
+         LA    9,TERMLEN(,9)
+         BCT   4,IOTERM1
+         B     IORET               None of ours
+IOTERM2  TM    IRB+8,X'80'
+         BO    IOTERM3
+         TM    IRB+8,X'04'         "Device end" on its own: connected
+         BZ    IORET
+         MVI   TREADY,1
+         B     IORET
+IOTERM3  MVI   TATTN,1
+         TM    IOOLD+1,X'01'       Is a program running?
+         BZ    IOMORE
+         C     9,CURTERM           From this terminal? Then stop it.
+         BE    EXTATTN
+         DROP  9
+IOMORE   C     1,IOSID             Was there an answer for us, too?
+         BNE   IORET
+         TM    IRB+8,X'7F'
+         BNZ   IOEXPECT
 IORET    NI    IOOLD+1,X'FD'       Turn off the wait bit in the old PSW
          LM    0,15,IOSAVE
          LPSW  IOOLD               Carry on from where we were
@@ -2872,7 +2989,8 @@ PGMBAD   DS    0H
 *
 *  Give the common codes a name. Codes 1 to B are in the table.
 *
-         MVC   TNAME,NAMES         Start with the "other" entry
+         L     4,ANAMES
+         MVC   TNAME,0(4)          Start with the "other" entry
          CLI   PGMCODE,0
          BNE   REPORT
          SR    5,5
@@ -2880,7 +2998,7 @@ PGMBAD   DS    0H
          CLI   PGMCODE+1,X'0B'
          BH    REPORT
          MH    5,NAMESIZE
-         LA    5,NAMES(5)
+         AR    5,4
          MVC   TNAME,0(5)
          B     REPORT
 *
@@ -2920,11 +3038,12 @@ EXTINT   STM   0,15,REGSAVE
          NI    EXTOLD+1,X'FD'        and no longer waiting
          LM    0,15,REGSAVE
          LPSW  EXTOLD
-EXTKEY   TM    EXTOLD+1,X'01'      Is a program running?
-         BO    EXTSTOP
+EXTKEY   TM    EXTOLD+1,X'03'      Is a program running, or are we
+         BNZ   EXTSTOP               waiting for a key at a 3270?
          NI    EXTOLD,X'FE'        No: ignore it
          LM    0,15,REGSAVE
          LPSW  EXTOLD
+EXTATTN  MVI   TATTN-TERM(9),0
 EXTSTOP  LCTL  0,0,CR0NONE
          MVI   STEPRES,3
          LA    2,STOPMSG-MSGS
@@ -3033,6 +3152,7 @@ NEWPSWS  DC    X'00080000',A(EXTINT+X'80000000')   External
          DC    X'00080000',A(PGMINT+X'80000000')   Program check
          DC    X'000A0000',X'0000DEAD'             Machine check
          DC    X'00080000',A(IOINT+X'80000000')    Input/output
+IDLEPSW  DC    X'020A0000',A(IDLEWAKE+X'80000000')  The same, for IDLE
 WAITPSW  DC    X'020A0000',A(AWAKE+X'80000000')  Sleep, I/O allowed
 TIMERPSW DC    X'010A0000',A(TWOKEN+X'80000000')   Sleep, timer allowed
 GOODPSW  DC    X'000A0000',X'0000600D'
@@ -3064,13 +3184,14 @@ READCCW  DC    X'0A',AL3(INBUF),X'20000050'   Read up to 80 characters
 CR0TIMER DC    X'00000800'         Only the alarm may interrupt
 CR0NONE  DC    F'0'
 CR0KEY   DC    X'00000040'         Only the interrupt key may interrupt
-PROGPSW  DC    X'01890000'         Key 8, problem state, key allowed
+PROGPSW  DC    X'03890000'         Key 8, problem state, interrupts on
 USERLOW  DC    A(USERMEM)
 USERHIGH DC    A(USERMEM+65536)
 AARGS    DC    A(USERARGS)
 ABACK    DC    A(USERBACK)
 AHELP    DC    A(HELPTEXT)
 AMSGS    DC    A(MSGS)
+ANAMES   DC    A(NAMES)
 AREADABL DC    A(READABLE)
 CODEMASK DC    X'00000FFF'
 LINEMAX  DC    F'130'
@@ -3107,6 +3228,9 @@ FIRSTSID DC    X'00010000'         The first subchannel is number zero
 CONSID   DC    F'0'
 BOOTSID  DC    F'0'                The device we were IPLed from
 DSKSID   DC    F'0'                Zero if there is no disk
+CURTERM  DC    F'0'                Who we work for: zero, the console
+ATERMTAB DC    A(TERMTAB)
+ATERMADM DC    A(TERMADM)
 IOSID    DC    F'0'                The device we are waiting for
 DSKSIZE  DC    F'0'
 SYSLAST  DC    F'71'               The last block kept for the system
@@ -3226,6 +3350,8 @@ TIMERINT DC    X'1004'             External interrupt code of the alarm
 ALARM    DC    X'00'               1 once the alarm has gone off
 IODONE   DC    X'00'               0 waiting, 1 worked, 2 failed
 DISABLED DC    X'00'
+IOALLOW  DC    X'02'               I/O interrupts allowed
+CONATTN  DC    X'00'               1 if a console line is waiting
 KEYON    DC    X'01'               External interrupts allowed
 INUSER   DC    X'00'               1 if a program failed, not us
 NEWTYPE  DC    X'00'               Type of the file being saved
@@ -3379,18 +3505,6 @@ REGNUM   DC    C' '
          DC    CL5' '
 REGHEX   DC    CL35' '
 REGLEN   EQU   *-REGTEXT
-NAMES    DC    CL22'(other)'
-         DC    CL22'Not an instruction'
-         DC    CL22'Privileged operation'
-         DC    CL22'Bad EXECUTE'
-         DC    CL22'Protected storage'
-         DC    CL22'No such address'
-         DC    CL22'Bad operand or address'
-         DC    CL22'Bad decimal data'
-         DC    CL22'Number too large'
-         DC    CL22'Divide error'
-         DC    CL22'Decimal too large'
-         DC    CL22'Decimal divide error'
 *
 *  Which characters can be shown: anything else becomes a dot (4B)
 *
@@ -3411,6 +3525,21 @@ READABLE DS    0C
          DC    X'4BD1D2D3D4D5D6D7D8D94B4B4B4B4B4B'
          DC    X'4B4BE2E3E4E5E6E7E8E94B4B4B4B4B4B'
          DC    X'F0F1F2F3F4F5F6F7F8F94B4B4B4B4B4B'
+*
+*  The names of the program checks. PGMINT uses ANAMES.
+*
+NAMES    DC    CL22'(other)'
+         DC    CL22'Not an instruction'
+         DC    CL22'Privileged operation'
+         DC    CL22'Bad EXECUTE'
+         DC    CL22'Protected storage'
+         DC    CL22'No such address'
+         DC    CL22'Bad operand or address'
+         DC    CL22'Bad decimal data'
+         DC    CL22'Number too large'
+         DC    CL22'Divide error'
+         DC    CL22'Decimal too large'
+         DC    CL22'Decimal divide error'
 *
 *  The help text. It is out of reach of R12 and R13, so HELP finds it
 *  through AHELP.
@@ -3499,6 +3628,9 @@ SYSBLMSG DC    C'PDS033E BLOCKS 0 TO 71 ARE KEPT FOR THE SYSTEM'
 FILBLMSG DC    C'PDS034E THAT BLOCK BELONGS TO A FILE'
 DISKMSG2 DC    C'PDS036I BLOCKS 0 TO 71 ARE KEPT FOR THE SYSTEM'
 CONV2MSG DC    C'PDS037I SYSTEM FILES ARE NOW PICO1, VOLUME PICRES'
+TERMMSG  DC    C'PTM001I THIS IS TERMINAL'
+TERMHINT DC    C'PTM002I TYPE HELP AND PRESS ENTER FOR HELP'
+LOSTMSG  DC    C'PTM003W TERMINAL LEFT, SO ITS WORK WAS STOPPED'
 NOTRUN   DC    C'PJL004E NOTHING WAS RUN'
 NODDMSG  DC    C'PJL005E THERE IS NO DD STATEMENT CALLED'
 DDUSEMSG DC    C'PJL006E THE PROGRAM CANNOT USE THIS DD THAT WAY:'
@@ -3524,6 +3656,619 @@ MNOQUOTE DC    CL55'033THE QUOTE AFTER PARM= HAS NO PARTNER'
 MBADDSN  DC    CL55'034THAT IS NOT A VALID FILE NAME'
 MPROGDSN DC    CL55'035A DD STATEMENT CANNOT USE A PROG FILE'
 MLONG    DC    CL55'036A STATEMENT CAN HAVE AT MOST 80 CHARACTERS'
+*
+* ---------------------------------------------------------------------
+*  TERMADM: Terminal Administration, the 3270 screens
+*
+*  A module of its own, with R5 as its base. The core calls it through
+*  TERMGO, which saves all the registers. It may use the core's own
+*  routines and constants, through R12, R13 and R15.
+*
+*  The screen has 24 lines of 80:
+*     1       a title
+*     2       a rule
+*     3-22    the text, from TROWS
+*     23      where the operator types
+*     24      what the keys do, or what we are doing
+*
+*  What we send to a 3270 is text mixed with orders:
+*     1D x    start a field: x says if one can type in it, and how
+*             bright it is
+*     11 xx   go to a place on the screen
+*     13      put the cursor here
+*
+*  Subroutines in here return through R10. If they call others, they
+*  first store R10 in a place of their own.
+* ---------------------------------------------------------------------
+         DS    0D
+TERMADM  DS    0H
+         USING TERMADM,5
+         USING TERM,9
+*
+*  TERMINIT: find every 3270 and greet it
+*
+TERMINIT ST    14,TERMRET
+         L     9,ATERMTAB
+         LA    7,TERMDEVS
+         LA    8,MAXTERM
+INITNEXT XC    0(256,9),0(9)
+         MVC   TLAST,BLANKS80
+         LH    3,0(,7)
+         BAL   10,FINDDEV
+         ST    1,TSID
+         LTR   1,1
+         BZ    INITSKIP
+         UNPK  HEXWORK(5),0(3,7)
+         TR    HEXWORK(4),HEXTAB-240
+         MVC   TNUMBER,HEXWORK
+         ST    9,CURTERM
+         STM   7,8,INITREGS
+         BAL   10,WELCOME
+         BAL   10,SHOWASK          This finds out if anyone is there
+         BAL   10,LOGTERM
+         L     9,CURTERM
+         LM    7,8,INITREGS
+INITSKIP LA    9,TERMLEN(,9)
+         LA    7,2(,7)
+         BCT   8,INITNEXT
+         XC    CURTERM,CURTERM     The console gets the first prompt
+         L     14,TERMRET
+         BR    14
+*
+*  TERMHI: someone has just connected. Show the welcome screen; PROMPT
+*  adds the rest.
+*
+TERMHI   ST    14,TERMRET
+         L     9,CURTERM
+         MVI   TREADY,0
+         MVI   TATTN,0
+         MVI   TCONN,1
+         BAL   10,WELCOME
+         BAL   10,LOGTERM
+         L     14,TERMRET
+         BR    14
+*
+*  TERMASK: ask for a command
+*
+TERMASK  ST    14,TERMRET
+         L     9,CURTERM
+         BAL   10,SHOWASK
+         L     14,TERMRET
+         BR    14
+*
+*  TERMCMD: a key was pressed, so collect the command
+*     Out:  INBUF, and R3 = its length
+*
+TERMCMD  ST    14,TERMRET
+         MVI   INBUF,C' '
+         MVC   INBUF+1(87),INBUF
+         LCTL  0,0,CR0KEY          Forget any earlier press of the
+         SSM   KEYON                 operator's interrupt key
+         SSM   DISABLED
+         BAL   10,GETKEY
+         SR    3,3
+         CLI   KEY,KEYCLEAR
+         BNE   CMDPF1
+         BAL   10,WIPE
+         B     CMDGOT
+CMDPF1   CLI   KEY,KEYPF1
+         BNE   CMDPF12
+         MVC   INBUF(4),HELPWORD
+         LA    3,4
+         B     CMDGOT
+CMDPF12  CLI   KEY,KEYPF12
+         BNE   CMDENTER
+         MVI   TFILL,1             TERMASK will put it on the screen
+         B     CMDGOT
+CMDENTER CLI   KEY,KEYENTER
+         BNE   CMDGOT              Any other key does nothing
+         BAL   10,GETTEXT
+         LTR   3,3
+         BZ    CMDGOT
+         CLI   INBUF,C'/'          The console needs a slash. If one is
+         BNE   CMDKEEP               typed here too, never mind.
+         MVC   INBUF(80),INBUF+1
+         BCTR  3,0
+CMDKEEP  MVC   TLAST,INBUF
+CMDGOT   ST    3,TERMREGS+12
+         LTR   3,3
+         BZ    CMDEXIT
+         MVC   ECHO,BLANKS80
+         MVI   ECHO,C'>'
+         MVC   ECHO+2(77),INBUF
+         BAL   10,PUTECHO
+         BAL   10,SHOWRUN
+CMDEXIT  L     14,TERMRET
+         BR    14
+*
+*  TERMGET: a command or a program wants a line of text
+*     Out:  INBUF, already blank, and R3 = the length
+*
+TERMGET  ST    14,TERMRET
+GETAGAIN L     9,CURTERM
+         XC    TLINES,TLINES
+         MVI   TSKIP,0
+         LA    1,LEGTEXT
+         BAL   10,SHOWWAIT
+         BAL   10,GETKEY
+         CLI   KEY,KEYPF3          PF3 is the same as a period
+         BNE   GETCLEAR
+         MVI   INBUF,C'.'
+         LA    3,1
+         B     GETGOT
+GETCLEAR CLI   KEY,KEYCLEAR
+         BNE   GETENTER
+         BAL   10,WIPE
+         B     GETAGAIN
+GETENTER CLI   KEY,KEYENTER
+         BNE   GETAGAIN
+         BAL   10,GETTEXT
+         C     3,TWO               Forgive /. and /50 too, but not //,
+         BL    GETGOT                which begins a job statement
+         CLI   INBUF,C'/'
+         BNE   GETGOT
+         CLI   INBUF+1,C'.'
+         BE    GETSLASH
+         CLI   INBUF+1,C'0'
+         BL    GETGOT
+GETSLASH MVC   INBUF(80),INBUF+1
+         BCTR  3,0
+GETGOT   ST    3,TERMREGS+12
+         MVC   ECHO,BLANKS80
+         MVI   ECHO,C':'
+         MVC   ECHO+2(77),INBUF
+         BAL   10,PUTECHO
+         BAL   10,SHOWRUN
+         L     14,TERMRET
+         BR    14
+*
+*  TERMPUT: show a line of text. R2 = the text, R3 = its length.
+*
+TERMPUT  ST    14,TERMRET
+         L     9,CURTERM
+         CLI   TSKIP,0             Has the operator seen enough?
+         BNE   PUTEXIT
+         MVI   ATTR,PLAIN          Warnings and errors are bright
+         C     3,EIGHT
+         BL    PUTSTART
+         CLI   0(2),C'P'
+         BNE   PUTSTART
+         CLI   3(2),C'0'
+         BL    PUTSTART
+         CLI   6(2),C'W'
+         BE    PUTLIT
+         CLI   6(2),C'E'
+         BE    PUTLIT
+         CLI   6(2),C'S'
+         BNE   PUTSTART
+PUTLIT   MVI   ATTR,BRIGHT
+PUTSTART LR    7,2                 R7 = the text that is left
+         LR    8,3                 R8 = how much
+PUTPART  LH    1,TLINES
+         CH    1,HNROWS            A screenful since someone typed?
+         BL    PUTROOM
+         STM   7,8,PUTREGS
+         BAL   10,MORE
+         LM    7,8,PUTREGS
+         CLI   TSKIP,0
+         BNE   PUTEXIT
+PUTROOM  LR    3,8
+         C     3,ROWTEXT
+         BNH   PUTFITS
+         L     3,ROWTEXT           A long line takes two or more
+PUTFITS  STM   7,8,PUTREGS
+         BAL   10,ADDROW
+         BAL   10,SENDROW
+         LM    7,8,PUTREGS
+         A     7,ROWTEXT
+         S     8,ROWTEXT
+         BP    PUTPART
+PUTEXIT  L     14,TERMRET
+         BR    14
+*
+*  MORE: the screen is full. Wait until the operator has read it.
+*
+MORE     ST    10,MORERET
+         CLI   TCONN,0             Nobody there, so do not wait
+         BE    MOREGO
+         LA    1,LEGMORE
+         BAL   10,SHOWWAIT
+         BAL   10,GETKEY
+         CLI   KEY,KEYPF3
+         BNE   MOREGO
+         MVI   TSKIP,1
+MOREGO   BAL   10,WIPE
+         BAL   10,SHOWRUN
+         L     10,MORERET
+         BR    10
+*
+*  PUTECHO: add ECHO to the text, bright, without sending it yet
+*
+PUTECHO  MVI   ATTR,BRIGHT
+         LA    7,ECHO
+         L     3,ROWTEXT
+*                                  and carry on into ADDROW
+*  ADDROW: add a line to TROWS. If they are all in use, move them up.
+*     In:   R7 = text, R3 = length, 1 to 79, ATTR
+*     Out:  R4 = the line; MOVED = 1 if the others moved up
+*     Uses: R0 to R3, R8
+*
+ADDROW   MVI   MOVED,0
+         LH    1,TROW
+         CH    1,HNROWS
+         BL    ADDPLACE
+         MVI   MOVED,1
+         LR    8,3                 MVCL uses R0 to R3
+         LA    0,TROWS
+         LA    1,(NROWS-1)*80
+         LA    2,TROWS+80
+         LR    3,1
+         MVCL  0,2
+         LR    3,8
+         LA    1,NROWS-1
+ADDPLACE LR    4,1
+         LA    1,1(,1)
+         STH   1,TROW
+         MH    4,H80
+         LA    4,TROWS(4)
+         MVC   0(1,4),ATTR
+         MVC   1(79,4),BLANKS80
+         BCTR  3,0
+         EX    3,ADDMOVE
+         LA    1,1(,4)             Anything below a blank would be an
+         LA    2,79                  order to the 3270, so hide it
+ADDCHECK CLI   0(1),C' '
+         BNL   ADDFINE
+         MVI   0(1),C'.'
+ADDFINE  LA    1,1(,1)
+         BCT   2,ADDCHECK
+         LH    1,TLINES
+         LA    1,1(,1)
+         STH   1,TLINES
+         BR    10
+ADDMOVE  MVC   1(0,4),0(7)
+*
+*  SENDROW: show the line that ADDROW added
+*     In:   R4 = the line, MOVED
+*
+SENDROW  ST    10,SENDRET
+         CLI   TCONN,0
+         BE    SENDEXIT
+         CLI   HALTING,0           The last words need a new last line
+         BNE   SENDALL
+         CLI   MOVED,1
+         BNE   SENDONE
+SENDALL  BAL   10,SHOWRUN          They have all moved
+         B     SENDEXIT
+SENDONE  L     6,ATERMOUT
+         MVI   0(6),KEEPLOCK
+         LH    1,TROW
+         LA    1,1(,1)             TROW is one more than ours, and two
+         MH    1,H80                 lines come before the text
+         LA    6,1(,6)
+         BAL   10,GOTO
+         MVI   0(6),X'1D'
+         MVC   1(80,6),0(4)
+         LA    6,81(,6)
+         MVI   OUTCCW,X'01'        Write, and leave the rest alone
+         BAL   10,SEND
+SENDEXIT L     10,SENDRET
+         BR    10
+*
+*  SHOWASK, SHOWWAIT, SHOWRUN: draw the whole screen
+*     SHOWASK   ready for a command
+*     SHOWWAIT  ready for something else. R1 = the last line.
+*     SHOWRUN   busy, with the keyboard locked
+*
+SHOWASK  XC    TLINES,TLINES
+         MVI   TSKIP,0
+         LA    1,LEGASK
+SHOWWAIT ST    1,TLEGEND
+         MVI   TATTN,0             Forget keys pressed before this
+         MVI   OPEN,UNLOCK
+         B     SHOW
+SHOWRUN  LA    1,LEGRUN
+         CLI   HALTING,0
+         BE    SHOWRUN2
+         LA    1,LEGHALT
+SHOWRUN2 DS    0H
+         ST    1,TLEGEND
+         MVI   OPEN,KEEPLOCK
+SHOW     ST    10,SHOWRET
+         MVC   HOLDWORK,WORK
+         STCK  WORK
+         BAL   11,FMTTIME
+         MVC   WORK,HOLDWORK
+         L     9,CURTERM
+         MVC   HEADTERM,TNUMBER
+         MVC   HEADVOL,VOLUME
+         MVC   HEADTIME,TYEAR      Date and time, without the seconds
+         L     6,ATERMOUT
+         MVC   0(1,6),OPEN
+         MVI   1(6),X'1D'          Line 1
+         MVI   2(6),BRIGHT
+         MVC   3(79,6),HEAD
+         MVI   82(6),X'1D'         Line 2
+         MVI   83(6),PLAIN
+         MVI   84(6),C'-'
+         MVC   85(78,6),84(6)
+         LA    6,163(,6)
+         LA    4,TROWS
+         LA    1,NROWS
+SHOWROW  MVI   0(6),X'1D'          Lines 3 to 22
+         MVC   1(80,6),0(4)
+         LA    6,81(,6)
+         LA    4,80(,4)
+         BCT   1,SHOWROW
+         MVC   0(5,6),INFIELD      Line 23
+         LA    6,5(,6)
+         CLI   TFILL,1
+         BNE   SHOWLEG
+         MVI   TFILL,0
+         MVC   0(77,6),TLAST
+         LA    6,77(,6)
+SHOWTRIM BCTR  6,0                 Without the blanks after it
+         CLI   0(6),C' '
+         BE    SHOWTRIM
+         LA    6,1(,6)
+SHOWLEG  LA    1,23*80             Line 24
+         BAL   10,GOTO
+         MVI   0(6),X'1D'
+         MVI   1(6),PLAIN
+         L     1,TLEGEND
+         MVC   2(79,6),0(1)
+         LA    6,81(,6)
+         LA    1,22*80+3
+         BAL   10,GOTO
+         MVI   0(6),X'13'          The cursor
+         LA    6,1(,6)
+         MVI   OUTCCW,X'05'        Erase, then write
+         BAL   10,SEND
+         L     10,SHOWRET
+         BR    10
+*
+*  GOTO: add the order to go to a place. R1 = the place, counted from
+*  zero at the top left. The 3270 wants it as two characters, 6 bits
+*  in each.
+*     Uses: R0, R1. R6 moves along.
+*
+GOTO     MVI   0(6),X'11'
+         LR    0,1
+         SRL   0,6
+         STC   0,1(,6)
+         N     1,LOWSIX
+         STC   1,2(,6)
+         TR    1(2,6),SIXBITS
+         LA    6,3(,6)
+         BR    10
+*
+*  SEND: send what is in TERMOUT, up to R6
+*     Out:  TCONN = 1 if there was someone to see it
+*     Uses: R1, R2, R6, R14
+*
+SEND     S     6,ATERMOUT
+         STH   6,OUTCCW+6
+         LA    2,OUTCCW
+         L     1,TSID
+         BAL   14,STARTIO
+         MVI   TCONN,1
+         CLI   IODONE,1
+         BER   10
+         MVI   TCONN,0
+         BR    10
+*
+*  GETKEY: wait for a key, and collect what was typed
+*     Out:  KEY, and the text in TERMIN with its length in INLEN
+*     Uses: R1 to R3, R6 to R9, R14
+*
+GETKEY   ST    10,KEYRET
+         L     9,CURTERM
+KEYWAIT  CLI   TATTN,0
+         BNE   KEYREAD
+         CLI   TREADY,0            Did they leave and come back?
+         BE    KEYSLEEP
+         MVI   TREADY,0
+         L     1,TLEGEND           Show them the screen again
+         BAL   10,SHOWWAIT
+         B     KEYWAIT
+KEYSLEEP LCTL  0,0,CR0KEY         Sleep. The operator's interrupt key may
+         LPSW  KEYPSW                stop the work: see EXTKEY
+KEYAWAKE SSM   DISABLED
+         CLI   CONATTN,0           Is the console waiting for us?
+         BE    KEYWAIT
+         L     6,ATERMOUT          Then make sure that this terminal is
+         MVI   0(6),UNLOCK           still there: send it nothing
+         MVI   OUTCCW,X'01'
+         LA    6,1(,6)
+         BAL   10,SEND
+         CLI   TCONN,1
+         BE    KEYWAIT
+*
+*  They left in the middle of something. Give that up, and let the
+*  console have its turn.
+*
+         XC    CURTERM,CURTERM
+         MVI   STEPRES,3
+         LCTL  0,0,CR0NONE
+         LA    2,LOSTMSG-MSGS
+         LA    3,L'LOSTMSG
+         B     SAYDONE
+KEYREAD  MVI   TATTN,0
+         L     1,ATERMIN
+         XC    0(256,1),0(1)
+         LA    2,INCCW
+         L     1,TSID
+         BAL   14,STARTIO
+         LA    1,256
+         SH    1,IORESID
+         ST    1,INLEN
+         L     1,ATERMIN
+         MVC   KEY,0(1)
+         CLI   IODONE,1
+         BE    KEYEXIT
+         MVI   TCONN,0             They left
+         MVI   KEY,X'60'
+KEYEXIT  L     10,KEYRET
+         BR    10
+*
+*  GETTEXT: take the text out of what GETKEY collected
+*     The 3270 sends the key, two characters for the place of the
+*     cursor, an order and place (11 xx), and then the text itself.
+*     Out:  INBUF, padded with blanks, and R3 = its length
+*     Uses: R1, R2
+*
+GETTEXT  MVI   INBUF,C' '
+         MVC   INBUF+1(87),INBUF
+         L     3,INLEN
+         S     3,SIX
+         BNP   TEXTNONE
+         L     1,ATERMIN
+         BCTR  3,0
+         EX    3,TEXTMOVE
+         LA    1,INBUF
+         LA    2,80
+TEXTNEXT CLI   0(1),C' '
+         BNL   TEXTGOOD
+         MVI   0(1),C' '
+TEXTGOOD LA    1,1(,1)
+         BCT   2,TEXTNEXT
+         LA    3,80                Leave off the blanks at the end
+TEXTTRIM BCTR  1,0
+         CLI   0(1),C' '
+         BNER  10
+         BCT   3,TEXTTRIM
+         BR    10
+TEXTNONE SR    3,3
+         BR    10
+TEXTMOVE MVC   INBUF(0),6(1)
+*
+*  WIPE: clear the text
+*     Uses: R1, R2
+*
+WIPE     XC    TROW,TROW
+         XC    TLINES,TLINES
+         LA    1,TROWS
+         LA    2,NROWS
+WIPEROW  MVI   0(1),PLAIN
+         MVC   1(79,1),BLANKS80
+         LA    1,80(,1)
+         BCT   2,WIPEROW
+         BR    10
+*
+*  WELCOME: the first screen
+*
+WELCOME  ST    10,WELRET
+         BAL   10,WIPE
+         MVI   ATTR,PLAIN
+         LA    7,LOGO
+         LA    8,NLOGO
+WELNEXT  STM   7,8,PUTREGS
+         LA    3,L'LOGO
+         BAL   10,ADDROW
+         LM    7,8,PUTREGS
+         LA    7,L'LOGO(,7)
+         BCT   8,WELNEXT
+         BAL   11,TERMNAME
+         LR    7,2
+         BAL   10,ADDROW
+         L     7,AMSGS
+         LA    7,TERMHINT-MSGS(,7)
+         LA    3,L'TERMHINT
+         BAL   10,ADDROW
+         L     10,WELRET
+         BR    10
+*
+*  TERMNAME: R2 and R3 = the message with the terminal's number in it
+*
+TERMNAME ST    11,NAMERET
+         MVC   FNAME,BLANKS80
+         MVC   FNAME(4),TNUMBER
+         LA    2,TERMMSG-MSGS
+         LA    3,L'TERMMSG
+         BAL   11,ADDNAME
+         L     11,NAMERET
+         BR    11
+*
+*  LOGTERM: note in the log that a terminal is here, if it is
+*
+LOGTERM  L     9,CURTERM
+         CLI   TCONN,1
+         BNER  10
+         BAL   11,TERMNAME
+         BAL   14,LOGADD
+         BR    10
+         DROP  9
+*
+KEYENTER EQU   X'7D'               What the keys send
+KEYCLEAR EQU   X'6D'
+KEYPF1   EQU   X'F1'
+KEYPF3   EQU   X'F3'
+KEYPF12  EQU   X'7C'
+PLAIN    EQU   X'F0'               Attributes: no typing here,
+BRIGHT   EQU   X'F8'                 and the same but bright
+KEEPLOCK EQU   X'C1'               Keep the keyboard locked,
+UNLOCK   EQU   X'C2'                 or unlock it
+         DS    0D
+KEYPSW   DC    X'030A0000',A(KEYAWAKE+X'80000000')  Sleep, all allowed
+OUTCCW   DC    X'05',AL3(TERMOUT),X'20000000'
+INCCW    DC    X'06',AL3(TERMIN),X'20000100'   Read what was typed
+INITREGS DC    2F'0'
+PUTREGS  DC    2F'0'
+TERMRET  DC    F'0'
+MORERET  DC    F'0'
+SENDRET  DC    F'0'
+SHOWRET  DC    F'0'
+KEYRET   DC    F'0'
+NAMERET  DC    F'0'
+WELRET   DC    F'0'
+ATERMOUT DC    A(TERMOUT)
+ATERMIN  DC    A(TERMIN)
+INLEN    DC    F'0'
+ROWTEXT  DC    F'79'
+SIX      DC    F'6'
+LOWSIX   DC    X'0000003F'
+HOLDWORK DC    XL8'00'
+HNROWS   DC    AL2(NROWS)
+H80      DC    H'80'
+TERMDEVS DC    X'0200020102020203'  The device numbers of the 3270s
+KEY      DC    X'00'
+ATTR     DC    X'00'
+OPEN     DC    X'00'
+MOVED    DC    X'00'
+INFIELD  DC    X'1DF86E1DC1'       A bright >, then a place to type
+HELPWORD DC    C'HELP'
+ECHO     DC    CL80' '
+SIXBITS  DC    X'40C1C2C3C4C5C6C7C8C94A4B4C4D4E4F'
+         DC    X'50D1D2D3D4D5D6D7D8D95A5B5C5D5E5F'
+         DC    X'6061E2E3E4E5E6E7E8E96A6B6C6D6E6F'
+         DC    X'F0F1F2F3F4F5F6F7F8F97A7B7C7D7E7F'
+HEAD     DC    CL80' '
+         ORG   HEAD
+         DC    C' PICO/OS     Terminal '
+HEADTERM DC    CL4' '
+         DC    C'     Volume '
+HEADVOL  DC    CL6' '
+         ORG   HEAD+61
+HEADTIME DC    CL17' '
+         ORG   HEAD+80
+LEGASK   DC    CL40' Enter Run it    PF1 Help'
+         DC    CL39'PF12 Last command    Clear Wipe screen'
+LEGTEXT  DC    CL79' Enter Send this line    PF3 End'
+LEGMORE  DC    CL79' MORE...    Enter Go on    PF3 Skip the rest'
+LEGHALT  DC    CL79' PICO/OS has stopped. IPL it again to go on.'
+LEGRUN   DC    CL79' Running.   To stop a program: Reset, then PA1'
+LOGO     DS    0CL50
+         DC    CL50' '
+         DC    CL50' PPPP   III   CCC   OOO      /   OOO    SSSS'
+         DC    CL50' P   P   I   C   C O   O    /   O   O  S'
+         DC    CL50' PPPP    I   C     O   O   /    O   O   SSS'
+         DC    CL50' P       I   C   C O   O  /     O   O      S'
+         DC    CL50' P      III   CCC   OOO  /       OOO   SSSS'
+         DC    CL50' '
+         DC    CL50' Personal Interactive Control Operating System'
+         DC    CL50' '
+NLOGO    EQU   (*-LOGO)/L'LOGO
+         DROP  5
 *
 * ---------------------------------------------------------------------
 *  The boot block. INSTALL writes this to block 0 of the disk. An IPL
@@ -3597,6 +4342,28 @@ OLDBLKS  DS    H
 OLDBYTS  DS    F
 OLDTIME  DS    XL4
 OLDLEN   EQU   *-OLDFILE
+*
+*  One 3270. TROWS is a copy of the 20 lines in the middle of its
+*  screen. Each has an attribute, then 79 characters.
+*
+TERM     DSECT
+TSID     DS    F                   Its subchannel, zero if none
+TNUMBER  DS    CL4                 Its device number, to show
+TLEGEND  DS    F                   The last line of the screen
+TROW     DS    H                   Lines in use
+TLINES   DS    H                   Lines since someone last typed
+TCONN    DS    X                   1 if someone is connected
+TATTN    DS    X                   1 if a key was pressed
+TREADY   DS    X                   1 if someone just connected
+TSKIP    DS    X                   1 to drop the rest of the output
+TFILL    DS    X                   1 to fill in the last command
+TLAST    DS    CL80                The last command
+         DS    0D
+TROWS    DS    20CL80
+         ORG   TERM+2048
+TERMLEN  EQU   *-TERM
+MAXTERM  EQU   4
+NROWS    EQU   20
 *
 *  One step of a job, for the log
 *

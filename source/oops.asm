@@ -34,6 +34,6 @@ FOREVER  B     FOREVER
 ZEROS    DC    XL8'00'
 TRYING   DC    C'I am about to overwrite PICO/OS.'
 OHNO     DC    C'It let me!'
-LOOPING  DC    C'I will now run for ever. Type EXT to stop me.'
+LOOPING  DC    C'I will now run for ever. Stop me (EXT, or PA1 on a 3270).'
 FINISH   DS    0D
          END   OOPS

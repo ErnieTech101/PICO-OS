@@ -34,7 +34,8 @@ The program finished and gave this number. Its meaning is up to the
 program. By custom, 0 is good, 4 a warning, 8 an error and 12 severe.
 
 PCR009W  THE OPERATOR STOPPED THE PROGRAM
-You typed  ext , the interrupt key. The program did not get to finish.
+The operator typed  ext , the interrupt key, or someone pressed Reset
+and then PA1 at the 3270 that ran it. The program did not get to finish.
 If it was part of a job, the rest of the job is skipped.
 
 PCR010E  PROGRAM STOPPED. PICO/OS IS STILL RUNNING
@@ -70,7 +71,20 @@ last address is FFFFFF.
 
 PCN001I  START EVERY LINE WITH /
 Hercules shares this window with PICO/OS. A line that starts with a
-slash goes to PICO/OS. Any other line goes to Hercules.
+slash goes to PICO/OS. Any other line goes to Hercules. At a 3270 you
+do not need the slash.
+
+PTM001I  THIS IS TERMINAL
+A 3270 has connected to PICO/OS. The number is its device number in the
+Hercules configuration.
+
+PTM002I  TYPE HELP AND PRESS ENTER FOR HELP
+At a 3270 you need no slash. The last line of the screen shows which
+keys you can use.
+
+PTM003W  TERMINAL LEFT, SO ITS WORK WAS STOPPED
+Someone closed a 3270 while a command or program was waiting for them.
+PICO/OS stopped it, so that the console could be used again.
 
 PDS001I  THE DISK IS READY
 PICO/OS found the disk and its file list. The volume is the name of the
@@ -142,8 +156,9 @@ PDS019E  THE FILE LIST IS FULL
 The list has room for 127 files. Delete one first.
 
 PDS020I  TYPE YOUR TEXT
-Each line needs a slash in front. The slash itself is not saved. When
-you are done, type a slash and a period.
+At a 3270, type your lines, and press PF3 when you are done. At the
+console, each line needs a slash in front, which is not saved, and a
+slash and a period end the text.
 
 PDS021W  THIS WILL REPLACE THE FILE OF THAT NAME
 The old file stays until you finish. To keep it, type /. right away.
@@ -235,7 +250,8 @@ PJL012E  STOPPED BY AN ERROR
 The program failed. The report is further up, or in /show pico1.log
 
 PJL013W  STOPPED BY THE OPERATOR
-You typed  ext  while this step was running, which cancels the job.
+The operator typed  ext , or someone pressed Reset and then PA1 at the
+3270, while this step was running. That cancels the job.
 
 PJL014E  COULD NOT START
 There is no such program. PICO/OS looks for your own program first, and

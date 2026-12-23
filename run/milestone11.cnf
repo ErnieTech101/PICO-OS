@@ -1,4 +1,4 @@
-# PICO/OS milestone 10: names and messages
+# PICO/OS milestone 11: 3270 screens
 ARCHMODE  ESA/390
 MAINSIZE  16
 NUMCPU    1
@@ -6,7 +6,13 @@ NUMCPU    1
 # Your time zone. Use -0400 while daylight saving time is on.
 TZOFFSET  -0500
 
+# Where a 3270 emulator connects: localhost, port 3270.
+CNSLPORT  3270
+
 # The operator console. It appears in the Hercules window itself.
 0009      3215-C  noprompt /
 000C      3505    syscore.deck ebcdic
 0120      3370    system.disk
+# Two 3270 terminals. PICO/OS can use up to four, 0200 to 0203.
+0200      3270
+0201      3270
