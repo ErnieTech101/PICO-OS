@@ -1,30 +1,71 @@
-PICO/OS MILESTONE 13: the 1403 printer
+PICO/OS MILESTONE 14: logging on, and commands for the console only
 
 Quick start (Hercules 3.x or 4.x, from this folder)
-  1. hercules -f milestone13.cnf
+  1. hercules -f milestone14.cnf
   2. At the Hercules prompt, type:  ipl 120
-  3. Connect your 3270 emulator to host  localhost , port 3270 .
-  4. At the > on the 3270, try:     print demo.job
-                                    submit paper
-  5. Open printer.txt, in this folder, to see the paper.
+  3. Still there, add yourself:     /adduser dave
+  4. Connect your 3270 emulator to host  localhost , port 3270 .
+  5. Type  dave  and press Enter. Choose a password, and type it twice.
+     It does not show.
 
-To keep the files from your milestone 12 instead
+To keep the files from your milestone 13 instead
   1. Copy system.disk from that folder into this one, in place of the
      one here. Keep the original as a backup. Older disks work as well.
   2. Start Hercules, then type:  ipl 00c
                                  /install
                                  /halt
                                  ipl 120
-  3. Bring in the new explanations and the new sample job:
+  3. Bring in the new explanations:
         devinit 000c messages.txt ascii
         /load pico1.messages.text
-        devinit 000c paper.job ascii
-        /load paper.job
-     From milestone 11 or older, the help for the editor too:
-        devinit 000c edithelp.txt ascii
-        /load pico1.edit.text
-     From milestone 7 to 10, see the README of milestone 12 for the
-     programs to load again.
+  4. Then go on with step 3 above. Add the user DAVE to get at the files
+     whose names begin with DAVE.
+     To let everyone run HELLO and GUESS, make them system programs:
+        devinit 000c hello.deck ebcdic
+        /load pico1.hello.prog
+        devinit 000c guess.deck ebcdic
+        /load pico1.guess.prog
+     From milestone 12 or older, see the READMEs in between for the
+     other files to load again.
+  5. Do not go back to an older PICO/OS with this disk: it knows nothing
+     of users, and would let anyone do anything.
+
+Users
+  Only the console decides who the users are. There can be four.
+     /adduser anna     Anna chooses a password at the first logon. That
+                       should be soon: until then, anyone who types the
+                       name can choose it.
+     /deluser anna     Anna is out at once. The files stay.
+     /users            Who may log on, who has a password, who is on
+  Somebody forgot the password? DELUSER, then ADDUSER again.
+
+  At a 3270
+     PASSWORD          choose another password
+     USER              show who you are
+     LOGOFF            the next person has to log on again. The same
+                       happens if you just close the emulator.
+
+What users can do
+  Your own files      Read, change and delete. Their names begin with your
+                      user name, such as ANNA.NOTES.TEXT.
+  PICO1 files         Read and run, not change. The log and the list of
+                      users cannot be read either.
+  Files of others     Nothing. LIST does not even show them.
+  The same rules hold for SHOW, EDIT, PRINT, RUN, and inside jobs.
+
+What only the console can do
+  HALT FORMAT INSTALL WRITE READ MEM LOG CRASH ADDUSER DELUSER USERS
+  The console is the Hercules window. It needs no password, and it can use
+  every file. There, USER still sets whose files you mean when a name does
+  not say. The log now shows who typed each command.
+
+How safe is it?
+  PICO/OS never keeps a password, only a number worked out from it with
+  SHA-256, a published method, used a thousand times over. But whoever can
+  open system.disk or the Hercules window on the PC can get at
+  everything, and what goes between the 3270 and Hercules is not
+  encrypted. Do not use a password that you also use elsewhere, and do not
+  open port 3270 to the internet.
 
 The printer
   PRINT NOTES prints DAVE.NOTES.TEXT. Every page has a heading with the
@@ -80,21 +121,17 @@ The editor
 
   If something goes wrong
     After CANCEL, or if the terminal is cut off, type EDIT with no name:
-    your text is still there. It is lost if you HALT or IPL, or edit
-    another file. If text is unsaved after a cut, EDIT warns you first.
+    your text is still there, after you log on again. It is lost if
+    PICO/OS is halted or IPLed, or if you edit another file. If text is unsaved after a cut, EDIT warns you first.
 
   Limits: 80 characters in a line, 10000 lines, and 32768 bytes in a
   file. PROG files and the log cannot be edited. The editor needs a 3270
-  and a machine with 4 MB of memory (milestone13.cnf gives 16).
+  and a machine with 4 MB of memory (milestone14.cnf gives 16).
   While someone is editing, the other terminals and the console wait.
 
-LOGOFF
-  Puts the welcome screen back, and you can close the emulator. Just
-  closing it is fine as well. There are no passwords, so LOGOFF does not
-  protect anything yet.
-
 The screen
-  Line 1        the terminal, the volume, the date and the time
+  Line 1        the terminal, the volume, who is logged on, the date and
+                the time
   Lines 3 on    what you typed and what PICO/OS answered. Warnings and
                 errors are bright.
   Next to last  where you type
@@ -113,21 +150,21 @@ The keys (PF1 is F1 on most emulators, and so on)
 
 More than one terminal
   The configuration has two 3270s, 0200 and 0201. PICO/OS can use four:
-  add 0202 and 0203 to milestone13.cnf in the same way.
+  add 0202 and 0203 to milestone14.cnf in the same way.
   PICO/OS does one thing at a time. While one terminal is running a
   command, playing GUESS or editing, the others wait their turn with the
   keyboard locked, and so does the console. To free them, type  ext  at the
-  Hercules prompt. All terminals work with the same files and owner.
+  Hercules prompt.
 
 The console
   The console in the Hercules window works as before, with a slash in
-  front of each line. If you do not use a 3270, nothing has changed.
+  front of each line.
   A serious failure of PICO/OS itself is reported on the console only.
 
 Messages, names and system files work as in milestone 10, jobs and
 programs as in milestone 9. Their READMEs describe them.
-  New here: PRTADM, Printer Administration, with messages PPR001 to
-  PPR003, and PJL037. The core uses disk blocks 0 to 103.
+  New here: USERADM, User Administration, with messages PUS001 to PUS018,
+  and PJL038. The core uses disk blocks 0 to 103.
 
 Halt codes
   600D  the operator typed HALT
@@ -141,7 +178,7 @@ Halt codes
 Files
   syscore.asm, .lst, .deck    the core: source, listing and IPL deck
   system.disk                 a ready-to-run disk
-  milestone13.cnf             the Hercules configuration
+  milestone14.cnf             the Hercules configuration
   messages.txt                the explanations
   edithelp.txt                the help for the editor
   demo.job, paper.job         the sample jobs

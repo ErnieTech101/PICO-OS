@@ -78,9 +78,10 @@ PTM001I  THIS IS TERMINAL
 A 3270 has connected to PICO/OS. The number is its device number in the
 Hercules configuration.
 
-PTM002I  TYPE HELP AND PRESS ENTER FOR HELP
-At a 3270 you need no slash. The last line of the screen shows which
-keys you can use.
+PTM002I  TO LOG ON, TYPE YOUR NAME AND PRESS ENTER
+A 3270 asks who you are before it does anything else. The operator adds
+your name on the console, with /adduser. The next line asks for your
+password, or lets you choose one if you are new.
 
 PTM003W  TERMINAL LEFT, SO ITS WORK WAS STOPPED
 Someone closed a 3270 while a command or program was waiting for them.
@@ -421,6 +422,10 @@ PJL037E  SYSOUT=A NEEDS A PRINTER AT 000E
 SYSOUT=A prints. SYSOUT=* shows the output on your screen instead. See
 PPR002E for how to add a printer.
 
+PJL038E  THAT FILE BELONGS TO SOMEONE ELSE
+A DD statement names a file that is not yours. A job can use your own
+files, and it can read those of the system, which begin with PICO1.
+
 PTL001I  COPY: LINES COPIED
 COPY has finished. This is the number of lines.
 
@@ -435,3 +440,69 @@ The SYSIN file or data has no lines. SORT returns 4.
 
 PTL005E  SORT: MORE THAN 400 LINES
 SORT keeps every line in its own 64K, which holds 400. SORT returns 8.
+
+PUS001I  YOU ARE LOGGED ON
+You can work now. When you have finished, type LOGOFF.
+
+PUS002E  WRONG NAME OR PASSWORD
+Type your name to try again. Capitals count in a password, but not in a
+name. If you forgot the password, the operator can type /deluser and then
+/adduser with your name. Your files stay, and you choose a new password.
+
+PUS003E  NO USERS YET
+Nobody can log on until the operator has added a user. On the console,
+type  /adduser  and a name, for example  /adduser dave
+
+PUS004I  CHOOSE A PASSWORD
+You have no password yet, or you asked for another one. Type it twice.
+It does not show. It can have blanks inside, and capitals count.
+
+PUS005E  A PASSWORD HAS 4 TO 40 CHARACTERS
+Choose a longer or a shorter one.
+
+PUS006E  THOSE TWO ARE NOT THE SAME
+The second time, you typed something else. Start again with the first.
+
+PUS007I  YOUR NEW PASSWORD IS SET
+Use it from now on. PICO/OS does not keep the password itself, only a
+number worked out from it, so nobody can look it up for you.
+
+PUS008E  THE CONSOLE NEEDS NO PASSWORD
+PASSWORD is for people at a 3270. The console belongs to the operator.
+
+PUS009E  THERE ALREADY IS A USER
+That name has been added before. USERS shows them all.
+
+PUS010I  ADDED USER
+They can log on at a 3270 now, and choose a password the first time.
+Let them do that soon: until then, anyone who types the name can.
+
+PUS011I  REMOVED USER
+They cannot log on any more. Their files are still there. If you add the
+same name again, that user gets them back.
+
+PUS012E  THERE IS NO USER
+Nobody has that name. USERS shows them all.
+
+PUS013E  GIVE A NAME OF 1 TO 8 LETTERS OR DIGITS
+Use for example  /adduser dave  The name PICO1 is taken by the system.
+
+PUS014E  THERE ARE 4 USERS ALREADY
+PICO/OS has room for four. DELUSER removes one.
+
+PUS015E  THAT FILE BELONGS TO SOMEONE ELSE
+You can use the files that begin with your own name, and read most of
+those that begin with PICO1. Only the console can use all of them.
+
+PUS016E  ONLY THE CONSOLE CAN CHANGE PICO1 FILES
+They belong to the system. You can read them, but if you want to change
+one, save it under a name of your own.
+
+PUS017W  SOMEONE ELSE HAS UNSAVED TEXT HERE
+There is one editor for everybody. Someone was cut off while they were
+using it, and their text is still in it. If you type the same EDIT again,
+that text is gone, so ask them first.
+
+PUS018E  THAT COMMAND WORKS ONLY ON THE CONSOLE
+It could stop PICO/OS, harm the disk, or show what belongs to others. The
+console is the Hercules window, where each line starts with a slash.

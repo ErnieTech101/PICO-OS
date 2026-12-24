@@ -379,7 +379,9 @@ IDLETERM ST    9,CURTERM
          B     GOTLINE
 IDLECON  XC    CURTERM,CURTERM
          BAL   10,READ             R3 = number of characters typed
-GOTLINE  LA    4,INBUF             R4 moves along the line
+GOTLINE  L     1,AUSRLINE         Log on, or note it in the log
+         BALR  14,1
+         LA    4,INBUF             R4 moves along the line
          LA    5,INBUF(3)          R5 = just past the end of it
 SKIP1    CR    4,5                 Step over any leading blanks
          BNL   PROMPT              Nothing there: just prompt again
@@ -390,14 +392,7 @@ SKIP1    CR    4,5                 Step over any leading blanks
 *
 *  Copy the command name to VERB, in capitals
 *
-GETVERB  MVC   MSGLINE(2),LOGCMD   Note the command in the log
-         MVC   MSGLINE+2(80),INBUF
-         LA    2,INBUF-2
-         LR    3,5
-         SR    3,2
-         LA    2,MSGLINE
-         BAL   14,LOGADD
-         MVC   VERB,BLANKS
+GETVERB  MVC   VERB,BLANKS
          LA    6,VERB
          LA    7,8                 Names have at most 8 letters
 NEXTCHAR CR    4,5
@@ -429,8 +424,8 @@ UNKNOWN  LA    2,NOTKNOWN-MSGS
          LA    3,L'NOTKNOWN
          BAL   10,TELL
          B     PROMPT
-RUNCMD   L     6,8(,6)
-         BR    6
+RUNCMD   L     1,AUSRCMD           Are they allowed to?
+         BR    1
 *
 * ---------------------------------------------------------------------
 *  SYSCORE: the commands
@@ -439,6 +434,9 @@ RUNCMD   L     6,8(,6)
 *
 CMDHELP  L     4,AHELP
          LA    5,NHELP
+         CLC   CURTERM,ZERO        The last few are for the console
+         BE    HELPNEXT
+         LA    5,NHELPT
 HELPNEXT LR    2,4
          LA    3,L'HELPTEXT
          BAL   10,PRINT
@@ -867,86 +865,11 @@ NEWLIST  L     2,ALIST
          MVCL  2,4
          L     9,ALIST
          MVC   0(8,9),LISTMARK
-         MVC   8(8,9),OWNER
+         MVC   8(8,9),COWNER
          MVC   VOLUME,FIRSTVOL
          MVC   16(6,9),VOLUME      Its volume serial, as in MVS
          MVI   24(9),1             The names follow milestone 10
          BR    11
-*
-*  USER name: whose files we use when a name does not say
-*
-CMDUSER  BAL   11,OPENLIST
-         BAL   11,GETNAME
-         LTR   8,8
-         BZ    USERSHOW
-         BM    USERBAD
-         CLC   PARTS,ONE           A single part, please
-         BNE   USERBAD
-         MVC   OWNER,NAMEWORK
-         MVC   8(8,9),OWNER        Keep it on the disk
-         BAL   11,WRITLIST
-USERSHOW MVC   FNAME,BLANKS80
-         MVC   FNAME(8),OWNER
-         LA    2,USERMSG-MSGS
-         LA    3,L'USERMSG
-         B     SAYNAME
-USERBAD  LA    2,USERUSE-MSGS
-         LA    3,L'USERUSE
-         B     SAYDONE
-*
-*  LIST: show every file, then the totals
-*
-CMDLIST  BAL   11,OPENLIST
-         MVC   VOLNAME,VOLUME
-         LA    2,VOLMSG
-         LA    3,VOLMSGL
-         BAL   10,PRINT
-         USING FILE,9
-         LA    4,NFILES            R4 = entries left to look at
-         SR    5,5                 R5 = files found
-         L     7,DSKSIZE
-         S     7,FIRSTBLK          R7 = blocks free
-         STM   4,7,LISTREGS
-LISTNEXT LA    9,FILELEN(,9)
-         CLI   FILENAME,0          Is this entry in use?
-         BE    LISTSKIP
-         LM    4,7,LISTREGS
-         LA    5,1(,5)
-         CLI   FILETYPE,2          The core is in the system blocks,  
-         BE    LISTCORE              which are not counted as free
-         SH    7,FILEBLKS
-LISTCORE STM   4,7,LISTREGS
-         MVC   LNAME,FILENAME
-         L     3,FILEBYTS
-         CVD   3,WORK
-         MVC   LSIZE,DIGITS
-         ED    LSIZE,WORK+4
-         MVC   WORK(4),FILETIME
-         XC    WORK+4(4),WORK+4
-         ST    9,LISTHERE          FMTTIME uses R9
-         BAL   11,FMTTIME
-         MVC   LTIME,TYEAR
-         LA    2,LISTLINE
-         LA    3,LISTLINL
-         BAL   10,PRINT
-         L     9,LISTHERE
-LISTSKIP L     4,LISTREGS
-         BCTR  4,0
-         ST    4,LISTREGS
-         LTR   4,4
-         BNZ   LISTNEXT
-         DROP  9
-         LM    4,7,LISTREGS
-         CVD   5,WORK
-         MVC   LCOUNT,DIGITS
-         ED    LCOUNT,WORK+4
-         CVD   7,WORK
-         MVC   LFREE,DIGITS
-         ED    LFREE,WORK+4
-         LA    2,TOTALS
-         LA    3,TOTALSL
-         BAL   10,PRINT
-         B     PROMPT
 *
 *  SHOW name: print a file
 *
@@ -988,11 +911,13 @@ SHOWPROG LA    2,ISPROG-MSGS
 CMDDEL   MVC   DEFTYPE,TTEXT
          BAL   11,OPENLIST
          BAL   11,NEEDNAME
+         L     9,AUSRWRIT
+         BALR  9,9
          BAL   11,FINDFILE
          LTR   9,9
          BZ    NOFILE
          CLI   FILETYPE-FILE(9),2
-         BE    SYSFILE
+         BNL   SYSFILE
          XC    0(FILELEN,9),0(9)   Its blocks are now free too
          BAL   11,WRITLIST
          LA    2,DELMSG-MSGS
@@ -1007,6 +932,8 @@ CMDSAVE  MVI   NEWTYPE,0
          BAL   11,NEEDNAME
          CLI   NAMEPROG,0          PROG is only for programs
          BNE   SAVEPROG
+         L     9,AUSRWRIT
+         BALR  9,9
          BAL   11,FINDFILE
          ST    9,OLDENTRY          Zero if this is a new file
          LTR   9,9
@@ -1072,11 +999,13 @@ SAVEPROG LA    2,PROGMSG-MSGS
 *  each file that is in the way
 *
 PUTFILE  ST    11,PUTRET
+         L     9,AUSRWRIT
+         BALR  9,9
          L     9,OLDENTRY
          LTR   9,9
          BZ    PUTBLKS
          CLI   FILETYPE-FILE(9),2
-         BE    SYSFILE
+         BNL   SYSFILE
 PUTBLKS  DS    0H
          LA    8,511(,7)
          SRL   8,9                 R8 = blocks needed
@@ -1178,6 +1107,8 @@ CMDLOAD  MVI   NEWTYPE,1
          MVC   DEFTYPE,TPROG
          BAL   11,OPENLIST
          BAL   11,NEEDNAME
+         L     9,AUSRWRIT
+         BALR  9,9
          BAL   11,FINDFILE
          ST    9,OLDENTRY
          LTR   9,9
@@ -1900,6 +1831,10 @@ DDFILE   LA    4,4(,4)
          BNP   JBADDSN
          CLI   NAMEPROG,0
          BNE   JPROGDSN
+         L     1,AUSRDD            Is it theirs, or the system's?
+         BALR  14,1
+         LTR   3,3
+         BZ    JNOTYOUR
          MVC   DDDSN,FNAME
          MVI   DDKIND,2
          B     JOBLOOP
@@ -2178,6 +2113,8 @@ JMANYDDS LA    2,MMANYDDS-JERRS
          B     JOBWRONG
 JTWODDS  LA    2,MTWODDS-JERRS
          B     JOBWRONG
+JNOTYOUR LA    2,MNOTYOUR-JERRS
+         B     JOBWRONG
 JNOPRT   LA    2,MNOPRT-JERRS
          B     JOBWRONG
 JBADOPER LA    2,MBADOPER-JERRS
@@ -2216,7 +2153,8 @@ OPENLIST ST    11,OPENRET
          BAL   11,NEEDDISK
          BAL   11,READLIST
          L     11,OPENRET
-         MVC   OWNER,8(9)
+         L     1,AUSROWN           Set OWNER
+         BALR  14,1
          MVC   VOLUME,16(9)
          CLC   0(8,9),LISTMARK
          BER   11
@@ -2366,7 +2304,9 @@ FILEIO   MVC   LOCFILE+4(4),FILESTRT
 *  FINDFREE: look for an entry that is not in use
 *     Out:  R9 = the entry, or zero. Uses R4.
 *
-FINDFILE L     9,ALIST
+FINDFILE L     9,AUSRREAD          It only comes back if they may
+         BALR  9,9
+FINDFIL0 L     9,ALIST
          LA    4,NFILES
 FINDF1   LA    9,FILELEN(,9)
          CLC   FILENAME,FNAME
@@ -3327,6 +3267,13 @@ CONVREGS DC    16F'0'
 SAVEREGS DC    6F'0'
 ADDTAB   DC    A(DDTAB)
 APRTADM  DC    A(PRTADM)
+AUSERADM DC    A(USERADM)
+AUSRLINE DC    A(USRLINE)
+AUSRCMD  DC    A(USRCMD)
+AUSROWN  DC    A(USROWN)
+AUSRREAD DC    A(USRREAD)
+AUSRWRIT DC    A(USRWRITE)
+AUSRDD   DC    A(USRDD)
 APRTFLSH DC    A(PRTFLUSH)
 APRTSTEP DC    A(PRTSTEP)
 ADDBUFS  DC    A(DDBUFS)
@@ -3376,6 +3323,8 @@ OWNER    DC    CL8'DAVE'           Whose files we use
 FIRSTOWN DC    CL8'DAVE'           Who that is on a new disk
 SYSOWNER DC    CL8'PICO1'           Where RUN looks for programs next
 HOLDOWN  DC    CL8' '
+COWNER   DC    CL8'DAVE'           The owner that the console uses
+EDUSER   DC    CL8' '              Whose text the editor has
 DEFTYPE  DC    CL8' '              The type to give a short name
          DC    C' '
 NAMECHRS DC    C'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789$#@-',X'00'
@@ -3589,11 +3538,13 @@ NAMES    DC    CL22'(other)'
 *  The commands. LOOKUP finds this table through ACOMMAND.
 *
          DS    0F
+*  A command with the mark X'80' works only on the console.
+*
 COMMANDS DC    CL8'HELP',A(CMDHELP)
          DC    CL8'ECHO',A(CMDECHO)
          DC    CL8'TIME',A(CMDTIME)
          DC    CL8'WAIT',A(CMDWAIT)
-         DC    CL8'MEM',A(CMDMEM)
+         DC    CL8'MEM',X'80',AL3(CMDMEM)
          DC    CL8'LIST',A(CMDLIST)
          DC    CL8'SHOW',A(CMDSHOW)
          DC    CL8'SAVE',A(CMDSAVE)
@@ -3605,15 +3556,19 @@ COMMANDS DC    CL8'HELP',A(CMDHELP)
          DC    CL8'SUBMIT',A(CMDSUB)
          DC    CL8'USER',A(CMDUSER)
          DC    CL8'EXPLAIN',A(CMDEXPL)
-         DC    CL8'LOG',A(CMDLOG)
-         DC    CL8'FORMAT',A(CMDFORM)
+         DC    CL8'LOG',X'80',AL3(CMDLOG)
+         DC    CL8'FORMAT',X'80',AL3(CMDFORM)
          DC    CL8'DISK',A(CMDDISK)
-         DC    CL8'READ',A(CMDREAD)
-         DC    CL8'WRITE',A(CMDWRITE)
-         DC    CL8'INSTALL',A(CMDINST)
-         DC    CL8'CRASH',A(CMDCRASH)
+         DC    CL8'READ',X'80',AL3(CMDREAD)
+         DC    CL8'WRITE',X'80',AL3(CMDWRITE)
+         DC    CL8'INSTALL',X'80',AL3(CMDINST)
+         DC    CL8'CRASH',X'80',AL3(CMDCRASH)
+         DC    CL8'PASSWORD',A(CMDPASS)
          DC    CL8'LOGOFF',A(CMDLOFF)
-         DC    CL8'HALT',A(CMDHALT)
+         DC    CL8'HALT',X'80',AL3(CMDHALT)
+         DC    CL8'ADDUSER',X'80',AL3(CMDADDU)
+         DC    CL8'DELUSER',X'80',AL3(CMDDELU)
+         DC    CL8'USERS',X'80',AL3(CMDUSERS)
 NCOMMAND EQU   (*-COMMANDS)/12
 *
 *  The help text. It is out of reach of R12 and R13, so HELP finds it
@@ -3623,8 +3578,7 @@ HELPTEXT DC    CL44'HELP     Show this list'
          DC    CL44'ECHO     Repeat whatever you type after it'
          DC    CL44'TIME     Show the day, date and time'
          DC    CL44'WAIT     Sleep: WAIT seconds (1 to 60)'
-         DC    CL44'MEM      Show memory: MEM address length'
-         DC    CL44'LIST     List your files'
+         DC    CL44'LIST     List the files'
          DC    CL44'SHOW     Print a file: SHOW name'
          DC    CL44'SAVE     Type in a file: SAVE name'
          DC    CL44'EDIT     Edit a file on a 3270: EDIT name'
@@ -3633,17 +3587,24 @@ HELPTEXT DC    CL44'HELP     Show this list'
          DC    CL44'LOAD     Read a file from cards: LOAD name'
          DC    CL44'RUN      Run a program: RUN name text'
          DC    CL44'SUBMIT   Run a job: SUBMIT name'
-         DC    CL44'USER     Set the owner of your files'
+         DC    CL44'USER     Show or set the owner of your files'
          DC    CL44'EXPLAIN  Explain a message: EXPLAIN PCR002'
-         DC    CL44'LOG      Show the end of the log: LOG lines'
-         DC    CL44'FORMAT   Prepare the disk for files'
          DC    CL44'DISK     Describe the disk'
+         DC    CL44'PASSWORD Choose another password, on a 3270'
+         DC    CL44'LOGOFF   Leave a 3270: back to the start'
+HELPCON  DC    CL44'These work only on the console:'
+         DC    CL44'ADDUSER  Add a user: ADDUSER name'
+         DC    CL44'DELUSER  Remove a user: DELUSER name'
+         DC    CL44'USERS    Show who may log on, and who is on'
+         DC    CL44'LOG      Show the end of the log: LOG lines'
+         DC    CL44'MEM      Show memory: MEM address length'
          DC    CL44'READ     Show a disk block: READ block'
          DC    CL44'WRITE    Fill a block: WRITE block text'
+         DC    CL44'FORMAT   Prepare the disk for files'
          DC    CL44'INSTALL  Copy the system to disk'
          DC    CL44'CRASH    Hit a bug, to show the report'
-         DC    CL44'LOGOFF   Leave a 3270: back to the start'
          DC    CL44'HALT     Stop the system'
+NHELPT   EQU   (HELPCON-HELPTEXT)/L'HELPTEXT
 NHELP    EQU   (*-HELPTEXT)/L'HELPTEXT
 *
 *  The messages. These too are out of reach, so a message is known by
@@ -3651,7 +3612,7 @@ NHELP    EQU   (*-HELPTEXT)/L'HELPTEXT
 *
 *     Prefix  PCR SYSCORE   PMM MEMADM   PCN CONSADM   PDS DSETADM
 *             PJL job language           PTL SYSTOOL   PTM TERMADM
-*             PED EDITADM
+*             PED EDITADM          PUS USERADM
 *     Letter  I information  W warning  E error  S severe
 *
 *  EXPLAIN looks the number up in PICO1.MESSAGES.TEXT.
@@ -3708,10 +3669,11 @@ FILBLMSG DC    C'PDS034E THAT BLOCK BELONGS TO A FILE'
 DISKMSG2 DC    C'PDS036I BLOCKS 0 TO 103 ARE KEPT FOR THE SYSTEM'
 CONV2MSG DC    C'PDS037I SYSTEM FILES ARE NOW PICO1, VOLUME PICRES'
 TERMMSG  DC    C'PTM001I THIS IS TERMINAL'
-TERMHINT DC    C'PTM002I TYPE HELP AND PRESS ENTER FOR HELP'
+TERMHINT DC    C'PTM002I TO LOG ON, TYPE YOUR NAME AND PRESS ENTER'
 LOSTMSG  DC    C'PTM003W TERMINAL LEFT, SO ITS WORK WAS STOPPED'
 MUSE     DC    C'PED001E USE EDIT LIKE THIS: EDIT NOTES'
 M3270    DC    C'PED002E EDIT NEEDS A 3270 SCREEN'
+MSOMEONE DC    C'PUS017W SOMEONE ELSE HAS UNSAVED TEXT HERE. EDIT AGAIN DROPS IT'
 MWAITING DC    C'PED003W TEXT NOT SAVED YET. EDIT GOES BACK TO'
 MLONGLN  DC    C'PED004E IT HAS A LINE OF MORE THAN 80 CHARACTERS'
 MMANY    DC    C'PED023E A TEXT CAN HAVE AT MOST 10000 LINES'
@@ -3744,6 +3706,7 @@ MBADDSN  DC    CL55'034THAT IS NOT A VALID FILE NAME'
 MPROGDSN DC    CL55'035A DD STATEMENT CANNOT USE A PROG FILE'
 MLONG    DC    CL55'036A STATEMENT CAN HAVE AT MOST 80 CHARACTERS'
 MNOPRT   DC    CL55'037SYSOUT=A NEEDS A PRINTER AT 000E'
+MNOTYOUR DC    CL55'038THAT FILE BELONGS TO SOMEONE ELSE'
 *
 * ---------------------------------------------------------------------
 *  TERMADM: Terminal Administration, the 3270 screens
@@ -3784,6 +3747,7 @@ TERMINIT ST    14,TERMRET
          LA    8,MAXTERM
 INITNEXT XC    0(256,9),0(9)
          MVC   TLAST,BLANKS80
+         MVC   TUSER(9),BLANKS
          MVC   TNROWS,HNROWS
          LH    3,0(,7)
          BAL   10,FINDDEV
@@ -3819,6 +3783,7 @@ TERMHI   ST    14,TERMRET
          MVI   TREADY,0
          MVI   TATTN,0
          MVI   TCONN,1
+         BAL   10,OUT
          BAL   10,SIZE
          BAL   10,WELCOME
          BAL   10,LOGTERM
@@ -3836,7 +3801,6 @@ CMDLOFF  CLC   CURTERM,ZERO
          LA    3,L'OFFMSG
          BAL   14,LOGADD
          L     9,CURTERM
-         MVC   TLAST,BLANKS80
          LA    1,TERMOFF-TERMADM
          BAL   14,TERMGO
          B     PROMPT
@@ -3844,7 +3808,13 @@ LOFFCON  LA    2,OFFUSE-MSGS
          LA    3,L'OFFUSE
          B     SAYDONE
          DROP  6
+OUT      MVI   TON,0               Nobody is logged on here now
+         MVI   TLOG,0
+         MVC   TUSER,BLANKS
+         MVC   TLAST,BLANKS80
+         BR    10
 TERMOFF  ST    14,TERMRET
+         BAL   10,OUT
          BAL   10,WELCOME
          L     7,AMSGS
          LA    7,OFFMSG-MSGS(,7)
@@ -3862,6 +3832,8 @@ TERMASK  ST    14,TERMRET
          BH    TASKSAVE
          MVI   EDSTATE,0           Yes. Its text is still there.
          MVI   EDLEFT,2
+         CLC   EDUSER,TUSER        Tell them, if it is theirs
+         BNE   TASKSHOW
          L     7,AEDLOST
          LA    3,L'EDLOST
          MVI   ATTR,BRIGHT
@@ -3885,7 +3857,26 @@ TERMCMD  ST    14,TERMRET
          SSM   DISABLED
          BAL   10,GETKEY
          SR    3,3
-         CLI   KEY,KEYCLEAR
+         CLI   TLOG,0              A password is not repeated on the
+         BNE   CMDLOG1               screen, nor kept for PF12
+         CLI   TON,1
+         BE    CMDCLEAR
+         CLI   KEY,KEYENTER        A name
+         BNE   CMDGOT
+         BAL   10,GETTEXT
+         B     CMDGOT
+CMDLOG1  CLI   KEY,KEYPF3
+         BNE   CMDLOG2
+         MVI   TLOG,0
+         B     CMDLOG3
+CMDLOG2  CLI   KEY,KEYENTER
+         BNE   CMDLOG3
+         BAL   10,GETTEXT
+         L     1,ATERMIN           Forget it here, too
+         XC    0(256,1),0(1)
+CMDLOG3  ST    3,TERMREGS+12
+         B     CMDEXIT
+CMDCLEAR CLI   KEY,KEYCLEAR
          BNE   CMDPF1
          BAL   10,WIPE
          B     CMDGOT
@@ -4116,6 +4107,17 @@ SENDEXIT L     10,SENDRET
 SHOWASK  XC    TLINES,TLINES
          MVI   TSKIP,0
          LA    1,LEGASK
+         CLI   TLOG,0
+         BNE   SHOWPASS
+         CLI   TON,1
+         BE    SHOWWAIT
+         LA    1,LEGNAME
+         B     SHOWWAIT
+SHOWPASS SR    1,1                 TLOG is 1 to 4
+         IC    1,TLOG
+         BCTR  1,0
+         MH    1,H79
+         LA    1,LEGPASS(1)
 SHOWWAIT ST    1,TLEGEND
          MVI   TATTN,0             Forget keys pressed before this
          MVI   OPEN,UNLOCK
@@ -4135,6 +4137,11 @@ SHOW     ST    10,SHOWRET
          MVC   WORK,HOLDWORK
          L     9,CURTERM
          MVC   HEADTERM,TNUMBER
+         MVC   HEADUSER,BLANKS
+         CLI   TON,1
+         BNE   SHOWHEAD
+         MVC   HEADUSER,TUSER
+SHOWHEAD DS    0H
          MVC   HEADVOL,VOLUME
          MVC   HEADTIME,TYEAR      Date and time, without the seconds
          L     6,ATERMOUT
@@ -4155,6 +4162,10 @@ SHOWROW  MVI   0(6),X'1D'          Lines 3 to 22
          LA    4,80(,4)
          BCT   1,SHOWROW
          MVC   0(5,6),INFIELD      Line 23
+         CLI   TLOG,0
+         BE    SHOWFLD
+         MVI   4(6),HIDDEN         A password does not show
+SHOWFLD  DS    0H
          LA    6,5(,6)
          CLI   TFILL,1
          BNE   SHOWLEG
@@ -4212,7 +4223,9 @@ GOTO     MVI   0(6),X'11'
 *     Out:  TCONN = 1 if there was someone to see it
 *     Uses: R1, R2, R6, R14
 *
-SEND     S     6,ATERMOUT
+SEND     CLI   TREADY,0            Someone else may be there now
+         BNE   SENDNONE
+         S     6,ATERMOUT
          STH   6,OUTCCW+6
          LA    2,OUTCCW
          L     1,TSID
@@ -4220,7 +4233,7 @@ SEND     S     6,ATERMOUT
          MVI   TCONN,1
          CLI   IODONE,1
          BER   10
-         MVI   TCONN,0
+SENDNONE MVI   TCONN,0
          BR    10
 *
 *  GETKEY: wait for a key, and collect what was typed
@@ -4233,13 +4246,7 @@ KEYWAIT  CLI   TATTN,0
          BNE   KEYREAD
          CLI   TREADY,0            Did they leave and come back?
          BE    KEYSLEEP
-         MVI   TREADY,0
-         BAL   10,SIZE
-         CLI   FULL,0
-         BNE   KEYNONE             The editor redraws its own screen
-         L     1,TLEGEND           Show them the screen again
-         BAL   10,SHOWWAIT
-         B     KEYWAIT
+         B     KEYLOST             It may be someone else now
 KEYSLEEP LCTL  0,0,CR0KEY         Sleep. The operator's interrupt key may
          LPSW  KEYPSW                stop the work: see EXTKEY
 KEYAWAKE SSM   DISABLED
@@ -4256,7 +4263,7 @@ KEYAWAKE SSM   DISABLED
 *  They left in the middle of something. Give that up, and let the
 *  console have its turn.
 *
-         XC    CURTERM,CURTERM
+KEYLOST  XC    CURTERM,CURTERM
          MVI   STEPRES,3
          LCTL  0,0,CR0NONE
          LA    2,LOSTMSG-MSGS
@@ -4469,6 +4476,7 @@ KEYPF3   EQU   X'F3'
 KEYPF12  EQU   X'7C'
 PLAIN    EQU   X'F0'               Attributes: no typing here,
 BRIGHT   EQU   X'F8'                 and the same but bright
+HIDDEN   EQU   X'4D'               Typing allowed, but not to be seen
 KEEPLOCK EQU   X'C1'               Keep the keyboard locked,
 UNLOCK   EQU   X'C2'                 or unlock it
          DS    0D
@@ -4506,6 +4514,7 @@ LOWSIX   DC    X'0000003F'
 HOLDWORK DC    XL8'00'
 HNROWS   DC    AL2(NROWS)
 H80      DC    H'80'
+H79      DC    H'79'
 TERMDEVS DC    X'0200020102020203'  The device numbers of the 3270s
 KEY      DC    X'00'
 ATTR     DC    X'00'
@@ -4524,11 +4533,18 @@ HEAD     DC    CL80' '
 HEADTERM DC    CL4' '
          DC    C'     Volume '
 HEADVOL  DC    CL6' '
+         DC    C'    '
+HEADUSER DC    CL8' '
          ORG   HEAD+61
 HEADTIME DC    CL17' '
          ORG   HEAD+80
 LEGASK   DC    CL40' Enter Run it    PF1 Help'
          DC    CL39'PF12 Last command    Clear Wipe screen'
+LEGNAME  DC    CL79' Type your user name, then press Enter'
+LEGPASS  DC    CL79' Type your password. It does not show.    PF3 Cancel'
+         DC    CL79' Type a new password. It does not show.    PF3 Cancel'
+         DC    CL79' Type the same password once more.    PF3 Cancel'
+         DC    CL79' Type your old password. It does not show.    PF3 Cancel'
 LEGTEXT  DC    CL79' Enter Send this line    PF3 End'
 LEGMORE  DC    CL79' MORE...    Enter Go on    PF3 Skip the rest'
 LEGHALT  DC    CL79' PICO/OS has stopped. IPL it again to go on.'
@@ -4582,9 +4598,11 @@ EDSKIP   LTR   5,5                 Is there a name?
          LA    4,1(,4)
          BCTR  5,0
          B     EDSKIP
-EDNONAME CLI   EDLEFT,0            No. Go on with the last text?
+EDNONAME CLC   EDUSER,OWNER        Someone else's text is not for them
+         BNE   EDNOTXT
+         CLI   EDLEFT,0            No. Go on with the last text?
          BNE   EDRESUME
-         LA    2,MUSE-MSGS
+EDNOTXT  LA    2,MUSE-MSGS
          LA    3,L'MUSE
          B     SAYDONE
 ED3270   LA    2,M3270-MSGS
@@ -4600,11 +4618,16 @@ EDRESUME LM    4,5,EDBASES
 EDNAMED  CLI   EDLEFT,2            Is there a text that was not saved?
          BNE   EDOPEN
          MVI   EDLEFT,1            Warn just once
+         CLC   EDUSER,OWNER
+         BNE   EDOTHER
          LM    4,5,EDBASES
          MVC   FNAME,EDNAME
          LA    2,MWAITING-MSGS
          LA    3,L'MWAITING
          B     SAYNAME
+EDOTHER  LA    2,MSOMEONE-MSGS
+         LA    3,L'MSOMEONE
+         B     SAYDONE
 EDOPEN   MVC   DEFTYPE,TTEXT
          BAL   11,OPENLIST
          BAL   11,NEEDNAME
@@ -4616,8 +4639,9 @@ EDOPEN   MVC   DEFTYPE,TTEXT
          L     1,EDMEMEND            machine sends us to EDNOROOM
          IC    0,0(,1)
          XC    RECOVER,RECOVER
-         MVI   EDLEFT,0
          BAL   11,FINDFILE
+         MVI   EDLEFT,0
+         MVC   EDUSER,OWNER
          LM    4,5,EDBASES
          MVC   EDNAME,FNAME
          LTR   9,9
@@ -6946,6 +6970,775 @@ PRTCHARS DS    0C
          DC    X'F0F1F2F3F4F5F6F7F8F9FAFBFCFDFEFF'
          DROP  5
 * ---------------------------------------------------------------------
+*  USERADM: User Administration
+*
+*  Whoever sits at a 3270 must log on first. The console need not: it
+*  belongs to the operator, who also decides who the users are.
+*
+*  The users are in the file PICO1.USERS. We never keep a password. We
+*  keep a number that is worked out from it, and that cannot be turned
+*  back into the password. The recipe is a published one, called
+*  SHA-256. To slow down anyone who tries to guess, we use it a
+*  thousand times over. To give two people with the same password
+*  different numbers, we mix in some salt: the time at which the
+*  password was set.
+*
+*  The base is R7, which always comes from AUSERADM.
+* ---------------------------------------------------------------------
+         DS    0D
+USERADM  DS    0H
+         USING USERADM,7
+         USING TERM,9
+*
+*  USRLINE: someone typed a line. If it is part of logging on, deal
+*  with it here. If not, note it in the log and go back.
+*     In:   R3 = its length. Changes no register but R1.
+*
+USRLINE  STM   0,15,USRREGS-USRLINE(1)
+         L     7,AUSERADM
+         MVC   OWNER,COWNER
+         LA    4,MSGLINE           R4 = where the next letter goes
+         L     9,CURTERM
+         LTR   9,9
+         BZ    USRNOTE             The console
+         MVC   OWNER,TUSER
+         CLI   TLOG,0
+         BNE   USRSTATE
+         CLI   TON,1
+         BNE   USRSTATE
+         LA    1,TUSER
+USRNOTE1 CLI   0(1),C' '           The log says who typed it
+         BE    USRNOTE
+         MVC   0(1,4),0(1)
+         LA    4,1(,4)
+         LA    1,1(,1)
+         B     USRNOTE1
+USRNOTE  CLC   INBUF(80),BLANKS80
+         BE    USRBACK
+         MVC   0(2,4),LOGCMD
+         MVC   2(80,4),INBUF
+         LA    2,MSGLINE
+         LA    3,2(3,4)
+         SR    3,2
+         BAL   14,LOGADD
+USRBACK  LM    0,15,USRREGS
+         BR    14
+*
+*  TLOG says which answer we are waiting for: 0 a name, 1 a password,
+*  2 a new password, 3 the same once more, 4 the old password
+*
+USRSTATE LTR   3,3
+         BZ    PROMPT              Nothing was typed: ask again
+         CLI   TLOG,0
+         BE    USRNAME
+         CLI   TLOG,2
+         BE    USRNEW
+         CLI   TLOG,3
+         BE    USRAGAIN
+*
+*  1 or 4: is it the right password? If there is no such user, work
+*  just as long, so as not to give that away.
+*
+         BAL   10,USRFIND
+         LTR   8,8
+         BNZ   USROLD1
+         LA    8,USRNOONE
+USROLD1  DS    0H
+         USING USR,8
+         LA    1,USALT
+         BAL   10,USRHASH
+         CLC   SHAH(32),UHASH
+         BNE   USRWRONG
+         CLI   UHAS,1
+         BNE   USRWRONG
+         CLI   TLOG,4
+         BNE   USRIN
+USRASK2  MVI   TLOG,2
+         LA    2,USRMNEW
+         LA    3,L'USRMNEW
+         B     SAYLINE
+USRWRONG MVI   TLOG,0
+         LA    2,USRMBAD
+         LA    3,L'USRMBAD
+USRTELLN MVC   FNAME,BLANKS80
+         MVC   FNAME(8),TUSER
+USRTELL2 S     2,AMSGS             SAYNAME adds this again
+         B     SAYNAME
+*
+*  They are in
+*
+USRIN    MVI   TLOG,0
+         MVI   TON,1
+         MVC   OWNER,TUSER
+         CLI   EDLEFT,2            Were they editing when they left?
+         BNE   USRIN2
+         CLC   EDUSER,TUSER
+         BNE   USRIN2
+         LA    2,USRMEDIT
+         LA    3,L'USRMEDIT
+         BAL   10,TELLABS
+USRIN2   LA    2,USRMHI
+         LA    3,L'USRMHI
+         B     USRTELLN
+*
+*  0: the name. The word LOGON in front of it does no harm.
+*
+USRNAME  OC    INBUF(80),BLANKS80  Capitals
+         LA    1,INBUF
+         CLC   INBUF(6),USRLOGON
+         BNE   USRNAME1
+         LA    1,6(,1)
+USRNAME1 MVC   TUSER,BLANKS
+         LA    2,TUSER
+         LA    4,9                 At most 8 letters
+USRNAME2 CLI   0(1),C' '
+         BE    USRNAME4
+         BCT   4,USRNAME3
+         MVI   TUSER,C'?'          Too long to be a name
+         B     USRNAME4
+USRNAME3 MVC   0(1,2),0(1)
+         LA    1,1(,1)
+         LA    2,1(,2)
+         B     USRNAME2
+USRNAME4 BAL   10,USRFIND
+         CLC   USRENT,ZERO
+         BE    USRNOBOD
+         LTR   8,8
+         BZ    USRASK1
+         CLI   UHAS,1              A new user has no password yet
+         BNE   USRASK2
+USRASK1  MVI   TLOG,1
+         B     PROMPT
+USRNOBOD LA    2,USRMNONE
+         LA    3,L'USRMNONE
+         B     SAYLINE
+*
+*  2 and 3: a new password, twice
+*
+USRNEW   C     3,FOUR
+         BL    USRSHORT
+         C     3,USRMOST
+         BH    USRSHORT
+         STCK  TNEW                The salt
+         LA    1,TNEW
+         BAL   10,USRHASH
+         MVC   TNEW+8(32),SHAH
+         MVI   TLOG,3
+         B     PROMPT
+USRSHORT MVC   INBUF(80),BLANKS80
+         LA    2,USRMSHOR
+         LA    3,L'USRMSHOR
+         B     SAYLINE
+USRAGAIN LA    1,TNEW
+         BAL   10,USRHASH
+         CLC   SHAH(32),TNEW+8
+         BE    USRAGAI2
+         MVI   TLOG,2
+         LA    2,USRMDIFF
+         LA    3,L'USRMDIFF
+         B     SAYLINE
+USRAGAI2 BAL   10,USRFIND
+         LTR   8,8                 Removed in the meantime?
+         BZ    USRWRONG
+         MVC   USALT(40),TNEW
+         MVI   UHAS,1
+         XC    TNEW,TNEW
+         BAL   10,USRKEEP
+         LA    2,USRMSET
+         LA    3,L'USRMSET
+         BAL   10,TELLABS
+         CLI   TON,1               They only wanted another password
+         BNE   USRIN
+         MVI   TLOG,0
+         B     PROMPT
+         DROP  8
+*
+*  PASSWORD: choose another password
+*
+CMDPASS  L     7,AUSERADM
+         L     9,CURTERM
+         LTR   9,9
+         BZ    CMDPASS1
+         MVI   TLOG,4
+         B     PROMPT
+CMDPASS1 LA    2,USRMCON
+         LA    3,L'USRMCON
+         B     SAYLINE
+*
+*  ADDUSER name, DELUSER name, and USERS. Only the console gets here.
+*
+CMDADDU  L     7,AUSERADM
+         BAL   10,USRGET
+         CLC   NAMEWORK(8),SYSOWNER
+         BE    USRBADNM
+         BAL   10,USRFIND2
+         CLC   USRENT,ZERO
+         BNE   CMDADDU1
+         L     2,AFILEBUF          The first one. Make the file.
+         L     3,FILEMAX
+         SR    5,5
+         MVCL  2,4
+         MVC   FNAME,USRFILE
+         XC    OLDENTRY,OLDENTRY
+         MVI   NEWTYPE,3
+         BAL   11,FINDFREE
+         LTR   9,9
+         BZ    LISTFULL
+         L     7,USRBYTES
+         BAL   11,PUTFILE
+         L     7,AUSERADM
+         BAL   10,USRFIND2
+CMDADDU1 LTR   8,8
+         BZ    CMDADDU2
+         LA    2,USRMHAVE
+         LA    3,L'USRMHAVE
+         B     USRSAYN
+CMDADDU2 L     8,AFILEBUF          Find a free place
+         LA    4,MAXUSR
+         USING USR,8
+CMDADDU3 CLI   UNAME,0
+         BE    CMDADDU4
+         LA    8,USRLEN(,8)
+         BCT   4,CMDADDU3
+         LA    2,USRMFULL
+         LA    3,L'USRMFULL
+         B     SAYLINE
+CMDADDU4 XC    0(USRLEN,8),0(8)
+         MVC   UNAME,NAMEWORK
+         BAL   10,USRKEEP
+         LA    2,USRMADD
+         LA    3,L'USRMADD
+USRSAYN  MVC   FNAME,BLANKS80
+         MVC   FNAME(8),NAMEWORK
+         B     USRTELL2
+*
+CMDDELU  L     7,AUSERADM
+         BAL   10,USRGET
+         BAL   10,USRFIND2
+         LTR   8,8
+         BZ    CMDDELU3
+         XC    0(USRLEN,8),0(8)
+         BAL   10,USRKEEP
+         L     9,ATERMTAB          If they are here now, they are out:
+         LA    4,MAXTERM             IDLE will greet that terminal as
+CMDDELU1 CLC   TUSER(8),NAMEWORK     if it were new
+         BNE   CMDDELU2
+         MVI   TREADY,1
+CMDDELU2 LA    9,TERMLEN(,9)
+         BCT   4,CMDDELU1
+         LA    2,USRMDEL
+         LA    3,L'USRMDEL
+         B     USRSAYN
+CMDDELU3 LA    2,USRMNOT
+         LA    3,L'USRMNOT
+         B     USRSAYN
+*
+CMDUSERS L     7,AUSERADM
+         MVC   NAMEWORK(8),BLANKS
+         BAL   10,USRFIND2
+         CLC   USRENT,ZERO
+         BE    USRNOBOD
+         L     8,AFILEBUF
+         LA    4,MAXUSR
+         SR    5,5                 R5 = how many
+CMDUSRS1 CLI   UNAME,0
+         BE    CMDUSRS6
+         LA    5,1(,5)
+         MVC   USRLINEN,UNAME
+         MVC   USRLINEP,USRHASNT
+         CLI   UHAS,1
+         BNE   CMDUSRS2
+         MVC   USRLINEP,USRHAS
+CMDUSRS2 MVC   USRLINET,BLANKS80
+         L     9,ATERMTAB
+         LA    6,MAXTERM
+CMDUSRS3 CLI   TON,1
+         BNE   CMDUSRS4
+         CLC   TUSER(8),UNAME
+         BNE   CMDUSRS4
+         MVC   USRLINET(3),USRON
+         MVC   USRLINET+3(4),TNUMBER
+CMDUSRS4 LA    9,TERMLEN(,9)
+         BCT   6,CMDUSRS3
+         LA    2,USRLINEN
+         LA    3,USRLINEL
+         BAL   10,PRINT
+CMDUSRS6 LA    8,USRLEN(,8)
+         BCT   4,CMDUSRS1
+         LTR   5,5
+         BZ    USRNOBOD
+         B     PROMPT
+         DROP  8
+*
+*  USRGET: get the name from the command line into NAMEWORK
+*
+USRGET   ST    10,USRRET
+         MVC   DEFTYPE,TTEXT
+         BAL   11,OPENLIST
+         BAL   11,GETNAME
+         LTR   8,8
+         BNP   USRBADNM
+         CLC   PARTS,ONE
+         BNE   USRBADNM
+         L     10,USRRET
+         BR    10
+USRBADNM LA    2,USRMNAME
+         LA    3,L'USRMNAME
+         B     SAYLINE
+*
+*  USRFIND: read the users, and look for the one of terminal R9
+*  USRFIND2: the same for NAMEWORK
+*     Out:  USRENT = the entry of the file, zero if there is no file
+*           R8 = the user, or zero
+*     Uses: R1, R2, R4, R11, R14. Returns through R10.
+*
+USRFIND  MVC   NAMEWORK(8),TUSER
+USRFIND2 ST    10,USRRET2
+         ST    9,USRTERM
+         BAL   11,OPENLIST
+         MVC   FNAME,USRFILE
+         BAL   11,FINDFIL0
+         SR    8,8
+         ST    9,USRENT
+         LTR   9,9
+         BZ    USRFIND5
+         MVI   LOCFILE,X'06'
+         MVI   FMOVE,X'42'
+         BAL   11,FILEIO
+         L     8,AFILEBUF
+         LA    4,MAXUSR
+         USING USR,8
+USRFIND3 CLC   UNAME,NAMEWORK
+         BE    USRFIND5
+         LA    8,USRLEN(,8)
+         BCT   4,USRFIND3
+         SR    8,8
+USRFIND5 L     9,USRTERM
+         L     10,USRRET2
+         BR    10
+*
+*  USRKEEP: write the users back to the disk, after USRFIND. Uses R1,
+*  R2, R11, R14. Returns through R10.
+*
+USRKEEP  ST    10,USRRET2
+         ST    9,USRTERM
+         L     9,USRENT
+         MVI   LOCFILE,X'01'
+         MVI   FMOVE,X'41'
+         BAL   11,FILEIO
+         L     9,USRTERM
+         L     10,USRRET2
+         BR    10
+         DROP  8,9
+*
+*  USRHASH: work out the number for the password in INBUF
+*     In:   R1 = the salt, R3 = the length of the password
+*     Out:  SHAH = the number, 32 bytes. The password itself is wiped.
+*     No register changes. Returns through R10.
+*
+USRHASH  STM   0,15,SHAREGS
+         MVC   SHASALT,0(1)
+         XC    SHAM,SHAM           First round: salt and password,
+         MVC   SHAM(8),SHASALT
+         C     3,USRMOST
+         BNH   *+8
+         L     3,USRMOST
+         LTR   1,3
+         BZ    USRHASH1
+         BCTR  1,0
+         EX    1,USRHASHM
+USRHASH1 LA    1,SHAM+8(3)
+         MVI   0(1),X'80'            then a mark,
+         LA    1,8(,3)
+         SLL   1,3
+         ST    1,SHAM+60             and how many bits there were
+         MVC   INBUF(80),BLANKS80
+         BAL   10,SHABLOCK
+         LA    5,999
+USRHASH2 MVC   SHAM(32),SHAH       Then the result and the salt, over
+         MVC   SHAM+32(8),SHASALT    and over
+         XC    SHAM+40(24),SHAM+40
+         MVI   SHAM+40,X'80'
+         MVC   SHAM+62(2),SHA320
+         BAL   10,SHABLOCK
+         BCT   5,USRHASH2
+         LM    0,15,SHAREGS
+         BR    10
+USRHASHM MVC   SHAM+8(0),INBUF
+*
+*  SHABLOCK: turn the 64 bytes at SHAM into the 32 at SHAH. This is one
+*  block of SHA-256, just as it is published (FIPS 180-4). SRDL with
+*  the same word in R0 and R1 turns that word around.
+*     Uses: R0 to R4, R6, R8, R9. Returns through R10.
+*
+SHABLOCK LA    6,SHAM              Make 64 words out of 16
+         LA    9,48
+SHAWORD  L     0,4(,6)
+         LR    1,0
+         SRDL  0,7
+         LR    2,1
+         L     0,4(,6)
+         LR    1,0
+         SRDL  0,18
+         XR    2,1
+         L     0,4(,6)
+         SRL   0,3
+         XR    2,0
+         L     0,56(,6)
+         LR    1,0
+         SRDL  0,17
+         LR    3,1
+         L     0,56(,6)
+         LR    1,0
+         SRDL  0,19
+         XR    3,1
+         L     0,56(,6)
+         SRL   0,10
+         XR    3,0
+         ALR   2,3
+         AL    2,0(,6)
+         AL    2,36(,6)
+         ST    2,64(,6)
+         LA    6,4(,6)
+         BCT   9,SHAWORD
+         MVC   SHAV,SHAFIRST       Then stir them in, one at a time
+         LA    6,SHAM
+         LA    8,SHAK
+         LA    9,64
+SHAROUND L     4,SHAV+16
+         LR    0,4
+         LR    1,4
+         SRDL  0,6
+         LR    2,1
+         LR    0,4
+         LR    1,4
+         SRDL  0,11
+         XR    2,1
+         LR    0,4
+         LR    1,4
+         SRDL  0,25
+         XR    2,1
+         L     3,SHAV+20
+         X     3,SHAV+24
+         NR    3,4
+         X     3,SHAV+24
+         ALR   2,3
+         AL    2,SHAV+28
+         AL    2,0(,8)
+         AL    2,0(,6)             R2 = the first sum
+         L     4,SHAV
+         LR    0,4
+         LR    1,4
+         SRDL  0,2
+         LR    3,1
+         LR    0,4
+         LR    1,4
+         SRDL  0,13
+         XR    3,1
+         LR    0,4
+         LR    1,4
+         SRDL  0,22
+         XR    3,1
+         L     1,SHAV+4
+         LR    0,1
+         NR    1,4
+         OR    0,4
+         N     0,SHAV+8
+         OR    1,0
+         ALR   3,1                 R3 = the second one
+         MVC   SHAT(28),SHAV
+         MVC   SHAV+4(28),SHAT
+         L     1,SHAV+16
+         ALR   1,2
+         ST    1,SHAV+16
+         ALR   2,3
+         ST    2,SHAV
+         LA    6,4(,6)
+         LA    8,4(,8)
+         BCT   9,SHAROUND
+         LA    6,SHAV              Add what we started with
+         LA    9,8
+SHAADD   L     1,0(,6)
+         AL    1,SHAFIRST-SHAV(,6)
+         ST    1,SHAH-SHAV(,6)
+         LA    6,4(,6)
+         BCT   9,SHAADD
+         BR    10
+*
+         DS    0F
+SHAREGS  DC    16F'0'
+SHAM     DS    XL64
+         DS    48F
+SHAT     DS    7F
+SHAV     DS    XL32
+SHAH     DS    XL32
+SHAFIRST DC    X'6A09E667BB67AE853C6EF372A54FF53A'
+         DC    X'510E527F9B05688C1F83D9AB5BE0CD19'
+SHAK     DC    X'428A2F9871374491B5C0FBCFE9B5DBA5'
+         DC    X'3956C25B59F111F1923F82A4AB1C5ED5'
+         DC    X'D807AA9812835B01243185BE550C7DC3'
+         DC    X'72BE5D7480DEB1FE9BDC06A7C19BF174'
+         DC    X'E49B69C1EFBE47860FC19DC6240CA1CC'
+         DC    X'2DE92C6F4A7484AA5CB0A9DC76F988DA'
+         DC    X'983E5152A831C66DB00327C8BF597FC7'
+         DC    X'C6E00BF3D5A7914706CA635114292967'
+         DC    X'27B70A852E1B21384D2C6DFC53380D13'
+         DC    X'650A7354766A0ABB81C2C92E92722C85'
+         DC    X'A2BFE8A1A81A664BC24B8B70C76C51A3'
+         DC    X'D192E819D6990624F40E3585106AA070'
+         DC    X'19A4C1161E376C082748774C34B0BCB5'
+         DC    X'391C0CB34ED8AA4A5B9CCA4F682E6FF3'
+         DC    X'748F82EE78A5636F84C878148CC70208'
+         DC    X'90BEFFFAA4506CEBBEF9A3F7C67178F2'
+SHASALT  DC    XL8'00'
+SHA320   DC    AL2(320)
+         DS    0F
+USRREGS  DC    16F'0'
+USRRET   DC    F'0'
+USRRET2  DC    F'0'
+USRENT   DC    F'0'
+USRTERM  DC    F'0'
+USRMOST  DC    F'40'               The longest password
+USRBYTES DC    F'4096'             The size of PICO1.USERS
+USRNOONE DC    XL64'00'
+USRLOGON DC    C'LOGON '
+USRFILE  DC    CL44'PICO1.USERS'
+USRMHI   DC    C'PUS001I YOU ARE LOGGED ON,'
+USRMBAD  DC    C'PUS002E WRONG NAME OR PASSWORD FOR'
+USRMNONE DC    C'PUS003E NO USERS YET. ON THE CONSOLE: /ADDUSER NAME'
+USRMNEW  DC    C'PUS004I CHOOSE A PASSWORD OF 4 TO 40 CHARACTERS'
+USRMSHOR DC    C'PUS005E A PASSWORD HAS 4 TO 40 CHARACTERS'
+USRMDIFF DC    C'PUS006E THOSE TWO ARE NOT THE SAME. CHOOSE AGAIN'
+USRMSET  DC    C'PUS007I YOUR NEW PASSWORD IS SET'
+USRMCON  DC    C'PUS008E THE CONSOLE NEEDS NO PASSWORD'
+USRMHAVE DC    C'PUS009E THERE ALREADY IS A USER'
+USRMADD  DC    C'PUS010I ADDED USER'
+USRMDEL  DC    C'PUS011I REMOVED USER'
+USRMNOT  DC    C'PUS012E THERE IS NO USER'
+USRMNAME DC    C'PUS013E GIVE A NAME OF 1 TO 8 LETTERS OR DIGITS'
+USRMFULL DC    C'PUS014E THERE ARE 4 USERS ALREADY'
+USRMEDIT DC    C'PED005W EDITING WAS INTERRUPTED. TYPE EDIT TO GO ON'
+USRHAS   DC    CL17'has a password'
+USRHASNT DC    CL17'no password yet'
+USRON    DC    C'on '
+USRLINEN DC    CL8' '
+         DC    C'  '
+USRLINEP DC    CL17' '
+USRLINET DC    CL7' '
+USRLINEL EQU   *-USRLINEN
+         DROP  7
+*
+* ---------------------------------------------------------------------
+*  USERADM: who may do what. These are small, and find their own way.
+* ---------------------------------------------------------------------
+*  USRCMD: run the command whose table entry is at R6. Its address has
+*  a mark if it is for the console only.
+*
+         USING USRCMD,1
+USRCMD   TM    8(6),X'80'
+         BZ    USRCMD2
+         CLC   CURTERM,ZERO
+         BE    USRCMD2
+         LA    2,USRMONLY
+         LA    3,L'USRMONLY
+         B     SAYLINE
+USRCMD2  L     6,8(,6)
+         LA    6,0(,6)             Without the mark
+         BR    6
+         DROP  1
+*
+*  USROWN: set OWNER. At a 3270 it is whoever has logged on; at the
+*  console, what USER said last. That is in the file list, at R9.
+*     Uses: R1, R2. Returns through R14.
+*
+         USING USROWN,1
+USROWN   L     2,CURTERM
+         LTR   2,2
+         BZ    USROWN2
+         MVC   OWNER,TUSER-TERM(2)
+         BR    14
+USROWN2  MVC   OWNER,8(9)
+         MVC   COWNER,8(9)
+         BR    14
+         DROP  1
+*
+*  USRREAD: may they read the file FNAME? Come back only if so.
+*  USRWRITE: may they change it?
+*     Changes no registers. Called with BALR 9,9.
+*
+USRREAD  STM   0,15,CONVREGS
+         BALR  5,0
+         USING *,5
+         BAL   10,USRMAY
+         LTR   1,1
+         BNZ   USROKAY
+         LA    2,USRMPRIV
+         LA    3,L'USRMPRIV
+         B     SAYLINE
+         DROP  5
+USRWRITE STM   0,15,CONVREGS
+         BALR  5,0
+         USING *,5
+         BAL   10,USRMAY
+         C     1,TWO
+         BE    USROKAY
+         LA    2,USRMPRIV
+         LA    3,L'USRMPRIV
+         LTR   1,1
+         BZ    SAYLINE
+         LA    2,USRMSYS
+         LA    3,L'USRMSYS
+         B     SAYLINE
+         DROP  5
+USROKAY  LM    0,15,CONVREGS
+         BR    9
+*
+*  USRDD: the same question for a DD statement
+*     Out:  R3 = zero if the answer is no. Returns through R14.
+*
+USRDD    STM   0,15,CONVREGS
+         BALR  5,0
+         USING *,5
+         BAL   10,USRMAY
+         ST    1,CONVREGS+12
+         LM    0,15,CONVREGS
+         BR    14
+         DROP  5
+*
+*  USRMAY: what may they do with the file FNAME?
+*     Out:  R1 = 0 nothing, 1 read it, 2 anything
+*     Uses: R2, R3. Returns through R10.
+*
+USRMAY   BALR  1,0
+         USING *,1
+         L     2,CURTERM           The console may do anything
+         LTR   2,2
+         BZ    USRMAY5
+         CLI   LOGON,2             So may the log itself
+         BE    USRMAY5
+         LA    2,TUSER-TERM(,2)    Does it begin with their name and a
+         LA    3,FNAME               period?
+USRMAY1  CLI   0(2),C' '
+         BE    USRMAY2
+         CLC   0(1,2),0(3)
+         BNE   USRMAY3
+         LA    2,1(,2)
+         LA    3,1(,3)
+         B     USRMAY1
+USRMAY2  CLI   0(3),C'.'
+         BE    USRMAY5
+USRMAY3  CLC   FNAME(6),PICO1DOT
+         BNE   USRMAY4
+         CLC   FNAME,LOGFILE       The log tells what everybody did
+         BE    USRMAY4
+         CLC   FNAME(12),USRNFILE
+         BE    USRMAY4
+         LA    1,1
+         BR    10
+USRMAY4  SR    1,1
+         BR    10
+USRMAY5  LA    1,2
+         BR    10
+USRNFILE DC    CL12'PICO1.USERS'
+         DROP  1
+USRMPRIV DC    C'PUS015E THAT FILE BELONGS TO SOMEONE ELSE'
+USRMSYS  DC    C'PUS016E ONLY THE CONSOLE CAN CHANGE PICO1 FILES'
+USRMONLY DC    C'PUS018E THAT COMMAND WORKS ONLY ON THE CONSOLE'
+*
+* ---------------------------------------------------------------------
+*  DSETADM: two commands that have moved out of the first 12 KB
+* ---------------------------------------------------------------------
+*  USER name: whose files the console uses when a name does not say. At
+*  a 3270, it only tells who is logged on.
+*
+CMDUSER  LR    7,6
+         USING CMDUSER,7
+         BAL   11,OPENLIST
+         CLC   CURTERM,ZERO
+         BNE   USERSHOW
+         BAL   11,GETNAME
+         LTR   8,8
+         BZ    USERSHOW
+         BM    USERBAD
+         CLC   PARTS,ONE           A single part, please
+         BNE   USERBAD
+         MVC   8(8,9),NAMEWORK     Keep it on the disk
+         BAL   11,WRITLIST
+         MVC   OWNER,NAMEWORK
+         MVC   COWNER,NAMEWORK
+USERSHOW MVC   FNAME,BLANKS80
+         MVC   FNAME(8),OWNER
+         LA    2,USERMSG-MSGS
+         LA    3,L'USERMSG
+         B     SAYNAME
+USERBAD  LA    2,USERUSE-MSGS
+         LA    3,L'USERUSE
+         B     SAYDONE
+         DROP  7
+*
+*  LIST: show the files, then the totals. At a 3270 one sees only one's
+*  own files and those of the system.
+*
+CMDLIST  LR    5,6
+         USING CMDLIST,5
+         BAL   11,OPENLIST
+         MVC   VOLNAME,VOLUME
+         LA    2,VOLMSG
+         LA    3,VOLMSGL
+         BAL   10,PRINT
+         USING FILE,9
+         LA    4,NFILES            R4 = entries left to look at
+         XC    LISTREGS,LISTREGS   Files found, and
+         L     7,DSKSIZE
+         S     7,FIRSTBLK
+         ST    7,LISTREGS+4          blocks free
+LISTNEXT LA    9,FILELEN(,9)
+         CLI   FILENAME,0          Is this entry in use?
+         BE    LISTSKIP
+         CLC   FILESTRT,FIRSTBLK   The core is in the system blocks,
+         BL    LISTCORE              which are not counted as free
+         L     7,LISTREGS+4
+         SH    7,FILEBLKS
+         ST    7,LISTREGS+4
+LISTCORE MVC   FNAME,FILENAME
+         L     10,LISTMAY
+         BALR  10,10
+         LTR   1,1
+         BZ    LISTSKIP
+         L     7,LISTREGS
+         LA    7,1(,7)
+         ST    7,LISTREGS
+         MVC   LNAME,FILENAME
+         L     3,FILEBYTS
+         CVD   3,WORK
+         MVC   LSIZE,DIGITS
+         ED    LSIZE,WORK+4
+         MVC   WORK(4),FILETIME
+         XC    WORK+4(4),WORK+4
+         ST    9,LISTHERE          FMTTIME uses R9
+         BAL   11,FMTTIME
+         MVC   LTIME,TYEAR
+         LA    2,LISTLINE
+         LA    3,LISTLINL
+         BAL   10,PRINT
+         L     9,LISTHERE
+LISTSKIP BCT   4,LISTNEXT
+         DROP  9
+         L     7,LISTREGS
+         CVD   7,WORK
+         MVC   LCOUNT,DIGITS
+         ED    LCOUNT,WORK+4
+         L     7,LISTREGS+4
+         CVD   7,WORK
+         MVC   LFREE,DIGITS
+         ED    LFREE,WORK+4
+         LA    2,TOTALS
+         LA    3,TOTALSL
+         BAL   10,PRINT
+         B     PROMPT
+LISTMAY  DC    A(USRMAY)
+         DROP  5
+* ---------------------------------------------------------------------
 *  The boot block. INSTALL writes this to block 0 of the disk. An IPL
 *  reads it into address 800, so it must run there, not here. That is
 *  why its addresses are worked out from its own start.
@@ -7002,7 +7795,8 @@ NCARDS   EQU   (COREEND-CORE+79)/80
 FILE     DSECT
 FILENAME DS    CL44
 FILESTRT DS    F                   Its first block
-FILETYPE DS    X                   0 text, 1 a program, 2 the core
+FILETYPE DS    X                   0 text, 1 a program, 2 the core,
+*                                    3 the users
          DS    X
 FILEBLKS DS    H                   How many blocks it has
 FILEBYTS DS    F                   How many bytes are used
@@ -7039,6 +7833,11 @@ TREADY   DS    X                   1 if someone just connected
 TSKIP    DS    X                   1 to drop the rest of the output
 TFILL    DS    X                   1 to fill in the last command
 TLAST    DS    CL80                The last command
+TUSER    DS    CL8                 Who is logged on
+         DS    CL1                 Always a blank
+TON      DS    X                   1 if someone is logged on
+TLOG     DS    X                   What we are asking for: see USERADM
+TNEW     DS    XL40                A new password, not yet confirmed
          DS    0D
 TROWS    DS    39CL80
          ORG   TERM+3584
@@ -7046,6 +7845,18 @@ TERMLEN  EQU   *-TERM
 MAXTERM  EQU   4
 NROWS    EQU   20
 MAXROWS  EQU   39                  With 43 lines, a model 4
+*
+*  A user, in PICO1.USERS. That file has room for more than MAXUSR.
+*
+USR      DSECT
+UNAME    DS    CL8                 Zeros if this place is free
+UHAS     DS    X                   1 if there is a password
+         DS    XL7
+USALT    DS    XL8                 When it was set
+UHASH    DS    XL32                What SHA-256 made of it
+         DS    XL8
+USRLEN   EQU   *-USR
+MAXUSR   EQU   4
 *
 *  One line in the editor. EDTAB lists their addresses, in the order
 *  of the text.

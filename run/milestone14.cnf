@@ -1,4 +1,4 @@
-# PICO/OS milestone 13: the printer
+# PICO/OS milestone 14: logging on
 ARCHMODE  ESA/390
 MAINSIZE  16
 NUMCPU    1
