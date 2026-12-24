@@ -1,0 +1,14 @@
+//PAPER    JOB  DAVE
+//*
+//*  This job prints a sorted list. SYSOUT=A means the printer, and
+//*  SYSOUT=* means your screen.
+//*
+//LIST     EXEC PGM=SORT
+//SYSIN    DD   *
+Grace Hopper
+Ada Lovelace
+Gene Amdahl
+Margaret Hamilton
+Fred Brooks
+/*
+//SYSOUT   DD   SYSOUT=A

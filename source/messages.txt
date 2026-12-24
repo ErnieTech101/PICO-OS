@@ -308,6 +308,18 @@ Change MAINSIZE in the Hercules configuration to 4 or more, then IPL.
 PED025E  THE HELP IS MISSING: PICO1.EDIT.TEXT
 Load it from the cards in edithelp.txt. The editor works without it.
 
+PPR001I  PRINTED. PAGES:
+The paper is the file printer.txt, in the folder where Hercules runs. The
+number does not count the page with the big letters.
+
+PPR002E  THERE IS NO PRINTER AT 000E
+The Hercules configuration needs a line like this one:
+000E  1403  printer.txt crlf
+
+PPR003E  THE PRINTER IS NOT READY
+Hercules could not write to the paper. Look for its messages above this
+one. Another program may be holding printer.txt open. Then print again.
+
 PJL001I  JOB STARTED
 The whole job has been checked, and the first step is about to run.
 
@@ -352,7 +364,8 @@ then for one that begins with PICO1.
 
 PJL015E  ITS OUTPUT WAS NOT SAVED
 The program finished, but its file did not fit on the disk or in the
-file list.
+file list, or its output could not be printed. The message before this
+one says which.
 
 PJL021E  I EXPECTED A JOB, EXEC OR DD STATEMENT
 A statement is a name, then one of those three words. Data for a program
@@ -403,6 +416,10 @@ DD statements handle lines of text, and a program has none.
 
 PJL036E  A STATEMENT CAN HAVE AT MOST 80 CHARACTERS
 That is the width of a punched card.
+
+PJL037E  SYSOUT=A NEEDS A PRINTER AT 000E
+SYSOUT=A prints. SYSOUT=* shows the output on your screen instead. See
+PPR002E for how to add a printer.
 
 PTL001I  COPY: LINES COPIED
 COPY has finished. This is the number of lines.

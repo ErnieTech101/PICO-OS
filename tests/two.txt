@@ -1,0 +1,11 @@
+//TWO JOB
+//S1 EXEC PGM=COPY
+//SYSIN DD *
+hello
+/*
+//SYSOUT DD SYSOUT=A
+//S2 EXEC PGM=COPY
+//SYSIN DD *
+to the console
+/*
+//SYSOUT DD SYSOUT=B

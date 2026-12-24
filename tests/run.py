@@ -2,14 +2,14 @@ import subprocess,os,shutil,sys,re
 def mk(name,script,disk='blank',cfg=lambda c:c):
     for v in '34':
         k=f't/{name}{v}'; shutil.rmtree(k,ignore_errors=True); os.makedirs(k)
-        shutil.copy('syscore.deck',k); open(k+'/milestone12.cnf','w').write(cfg(open('milestone12.cnf').read()))
+        shutil.copy('syscore.deck',k); open(k+'/milestone13.cnf','w').write(cfg(open('milestone13.cnf').read()))
         if disk=='blank': shutil.copy('system.disk',k)
         elif disk: shutil.copy(disk.replace('#',v),k+'/system.disk')
         open(k+'/r','w').write(script)
 def start(name,v):
     k=f't/{name}{v}'
-    if v=='3': return subprocess.Popen(['timeout','110','/usr/bin/hercules','-d','-f','milestone12.cnf'],cwd=k,env={**os.environ,'HERCULES_RC':'r'},stdin=subprocess.DEVNULL,stdout=open(k+'/o','w'),stderr=subprocess.STDOUT)
-    return subprocess.Popen(['timeout','110','/opt/herc4/bin/hercules','-f','milestone12.cnf','-r','r','-o','o'],cwd=k,env={**os.environ,'LD_LIBRARY_PATH':'/opt/herc4/lib'},stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    if v=='3': return subprocess.Popen(['timeout','110','/usr/bin/hercules','-d','-f','milestone13.cnf'],cwd=k,env={**os.environ,'HERCULES_RC':'r'},stdin=subprocess.DEVNULL,stdout=open(k+'/o','w'),stderr=subprocess.STDOUT)
+    return subprocess.Popen(['timeout','110','/opt/herc4/bin/hercules','-f','milestone13.cnf','-r','r','-o','o'],cwd=k,env={**os.environ,'LD_LIBRARY_PATH':'/opt/herc4/lib'},stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 def show(name,vs='34'):
     for v in vs:
         print(f'===== {name} {v}')

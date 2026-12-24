@@ -1528,8 +1528,8 @@ PUTAREA  LA    7,8(,5)
          BE    DDWRONG             It is being read
          CLI   DDKIND,1
          BE    PUTCON
-         CLI   DDKIND,2
-         BNE   DDWRONG
+         CLI   DDKIND,3
+         BE    DDWRONG
          CLI   DDSTATE,2
          BE    PUTLINE
          MVC   DDCUR,DDBUF         The first time, start at the front
@@ -1564,7 +1564,13 @@ DDNONE   LA    2,NODDMSG-MSGS
 DDWRONG  LA    2,DDUSEMSG-MSGS
          LA    3,L'DDUSEMSG
          B     DDTELL
-PUTFULL  LA    2,DDBIGMSG-MSGS
+PUTFULL  CLI   DDKIND,4            Paper does not run out: print this
+         BNE   PUTFULL2              much, and start again
+         L     1,APRTFLSH
+         BALR  14,1
+         MVC   DDCUR,DDBUF
+         B     PUTLINE
+PUTFULL2 LA    2,DDBIGMSG-MSGS
          LA    3,L'DDBIGMSG
 DDTELL   MVC   FNAME,BLANKS80      Say which one
          MVC   FNAME(8),0(6)
@@ -1846,7 +1852,7 @@ EXECDONE CLI   STEPPGM,C' '
          DROP  9
          B     JOBLOOP
 *
-*  DD DSN=name, or DD SYSOUT=*, or DD * with lines of data after it
+*  DD DSN=name, or DD SYSOUT=* (or A), or DD * with lines of data after it
 *
 JOBDD    CLI   STEPSET,0
          BE    JNOSTEP
@@ -1872,10 +1878,18 @@ DDFREE   LR    4,5
          CLC   0(4,4),KDSN
          BE    DDFILE
          CLC   0(7,4),KSYSOUT      SYSOUT= and anything
-         BE    DDSYSOUT
+         BE    DDCLASS
          CLC   0(7,4),TSYSOUT      or just SYSOUT
          BNE   JBADOPER
 DDSYSOUT MVI   DDKIND,1
+         B     JOBLOOP
+DDCLASS  CLI   7(4),C'A'           SYSOUT=A means the printer
+         BNE   DDSYSOUT
+         L     1,APRTADM
+         BALR  14,1
+         LTR   3,3
+         BZ    JNOPRT
+         MVI   DDKIND,4
          B     JOBLOOP
 DDFILE   LA    4,4(,4)
          LA    5,JCAPS+80
@@ -1954,7 +1968,7 @@ JOBHOOK  LCTL  0,0,CR0NONE
          BNE   STEPBAD             We were already here: a save failed
          MVI   JOBON,2
          CLI   STEPRES,1
-         BNE   STEPNOTE
+         BNE   STEPPRT
          L     9,ADDTAB
          LA    4,MAXDD
          USING DD,9
@@ -1989,8 +2003,10 @@ STEPNEXT LM    4,9,SAVEREGS
          LA    9,DDLEN(,9)
          BCT   4,STEPSAVE
          DROP  9
-         B     STEPNOTE
+         B     STEPPRT
 STEPBAD  MVI   STEPRES,5
+STEPPRT  L     1,APRTSTEP          Print what is for the printer
+         BALR  14,1
 *
 *  Note the result. If it is a bad one, skip the steps that are left.
 *
@@ -2161,6 +2177,8 @@ JMANYST  LA    2,MMANYST-JERRS
 JMANYDDS LA    2,MMANYDDS-JERRS
          B     JOBWRONG
 JTWODDS  LA    2,MTWODDS-JERRS
+         B     JOBWRONG
+JNOPRT   LA    2,MNOPRT-JERRS
          B     JOBWRONG
 JBADOPER LA    2,MBADOPER-JERRS
          B     JOBWRONG
@@ -3308,6 +3326,9 @@ JOBRET   DC    F'0'
 CONVREGS DC    16F'0'
 SAVEREGS DC    6F'0'
 ADDTAB   DC    A(DDTAB)
+APRTADM  DC    A(PRTADM)
+APRTFLSH DC    A(PRTFLUSH)
+APRTSTEP DC    A(PRTSTEP)
 ADDBUFS  DC    A(DDBUFS)
 AJOBBUF  DC    A(JOBBUF)
 ASTEPTAB DC    A(STEPTAB)
@@ -3577,6 +3598,7 @@ COMMANDS DC    CL8'HELP',A(CMDHELP)
          DC    CL8'SHOW',A(CMDSHOW)
          DC    CL8'SAVE',A(CMDSAVE)
          DC    CL8'EDIT',A(CMDEDIT)
+         DC    CL8'PRINT',A(CMDPRT)
          DC    CL8'DELETE',A(CMDDEL)
          DC    CL8'LOAD',A(CMDLOAD)
          DC    CL8'RUN',A(CMDRUN)
@@ -3606,6 +3628,7 @@ HELPTEXT DC    CL44'HELP     Show this list'
          DC    CL44'SHOW     Print a file: SHOW name'
          DC    CL44'SAVE     Type in a file: SAVE name'
          DC    CL44'EDIT     Edit a file on a 3270: EDIT name'
+         DC    CL44'PRINT    Print a file on paper: PRINT name'
          DC    CL44'DELETE   Delete a file: DELETE name'
          DC    CL44'LOAD     Read a file from cards: LOAD name'
          DC    CL44'RUN      Run a program: RUN name text'
@@ -3720,6 +3743,7 @@ MNOQUOTE DC    CL55'033THE QUOTE AFTER PARM= HAS NO PARTNER'
 MBADDSN  DC    CL55'034THAT IS NOT A VALID FILE NAME'
 MPROGDSN DC    CL55'035A DD STATEMENT CANNOT USE A PROG FILE'
 MLONG    DC    CL55'036A STATEMENT CAN HAVE AT MOST 80 CHARACTERS'
+MNOPRT   DC    CL55'037SYSOUT=A NEEDS A PRINTER AT 000E'
 *
 * ---------------------------------------------------------------------
 *  TERMADM: Terminal Administration, the 3270 screens
@@ -6435,6 +6459,493 @@ MBIG     DC    C'PED021E TOO BIG TO SAVE. A FILE CAN HOLD 32768 BYTES'
 MFULL    DC    C'PED022E THERE IS NO ROOM FOR SO MANY LINES'
 *
 * ---------------------------------------------------------------------
+*  PRTADM: Printer Administration
+*
+*  Two kinds of things get printed: files, with the command PRINT, and
+*  the output of programs, when their job says SYSOUT=A. Each begins on
+*  a new page. At the top of every page we put a heading, and in front
+*  of the first output of a job comes a page with its name in letters
+*  that can be read from across the room.
+* ---------------------------------------------------------------------
+*
+*  PRINT name. We come here from the command table, so R6 is our
+*  address. The core's routines need R4 and R5 for now.
+*
+         DS    0D
+CMDPRT   LR    7,6
+         USING CMDPRT,7
+         MVC   DEFTYPE,TTEXT
+         BAL   11,OPENLIST
+         BAL   11,NEEDNAME
+         BAL   11,FINDFILE
+         LTR   9,9
+         BZ    NOFILE
+         USING FILE,9
+         CLI   FILETYPE,0
+         BNE   SHOWPROG
+         L     1,APRTFIND
+         BALR  14,1
+         LTR   3,3
+         BZ    CMDPRTNO
+         MVI   LOCFILE,X'06'
+         MVI   FMOVE,X'42'
+         BAL   11,FILEIO
+         L     4,FILEBYTS
+         DROP  9
+         L     3,AFILEBUF          From R3 up to R4
+         AR    4,3
+         L     1,APRTFILE
+         BALR  14,1
+         LTR   3,3
+         BZ    CMDPRTBD
+         LA    2,PRTDONE
+         LA    3,PRTDONEL
+         B     SAYLINE
+CMDPRTBD LA    2,PRTBADM
+         LA    3,L'PRTBADM
+         B     SAYLINE
+CMDPRTNO LA    2,PRTNONE
+         LA    3,L'PRTNONE
+         B     SAYLINE
+APRTFIND DC    A(PRTFIND)
+APRTFILE DC    A(PRTFILE)
+         DROP  7
+*
+*  The routines below are called with BALR 14,1. They change no
+*  register but R3, which is zero if it did not work. They all share
+*  one base, R5.
+*
+         DS    0D
+PRTADM   DS    0H
+         USING PRTADM,5
+*
+*  PRTFIND: is there a printer?
+*
+PRTFIND  STM   0,15,PRTREGS-PRTFIND(1)
+         LR    5,1
+         BAL   10,PRTOPEN
+         CLI   JOBPASS,1           A new job needs a new banner
+         BNE   PRTBACK
+         MVI   PRTBAN,0
+         B     PRTBACK
+*
+*  PRTFILE: print the lines from R3 up to R4. FNAME is the heading.
+*
+PRTFILE  STM   0,15,PRTREGS-PRTFILE(1)
+         LR    5,1
+         LA    0,PRTFILE-PRTADM
+         SR    5,0
+         BAL   10,PRTOPEN
+         MVC   PRTTITLE,BLANKS80
+         MVC   PRTTITLE(44),FNAME
+         LM    3,4,PRTREGS+12
+         BAL   10,PRTTEXT
+         BAL   11,PRTEJECT         Leave the paper at a new page
+         B     PRTBACK
+*
+*  PRTFLUSH: the buffer of the DD at R9 is full: print what it has
+*
+PRTFLUSH STM   0,15,PRTREGS-PRTFLUSH(1)
+         LR    5,1
+         LA    0,PRTFLUSH-PRTADM
+         SR    5,0
+         BAL   10,PRTDD
+         B     PRTBACK
+*
+*  PRTSTEP: a step has ended. Print the output that is still waiting,
+*  also if the step went wrong.
+*
+PRTSTEP  STM   0,15,PRTREGS-PRTSTEP(1)
+         LR    5,1
+         LA    0,PRTSTEP-PRTADM
+         SR    5,0
+         L     9,ADDTAB
+         LA    4,MAXDD
+         USING DD,9
+PRTSTEP1 CLI   DDKIND,4
+         BNE   PRTSTEP3
+         CLI   DDSTATE,2
+         BNE   PRTSTEP3
+         STM   4,9,PRTLOOP
+         BAL   10,PRTDD
+         BAL   11,PRTEJECT
+         LA    2,PRTDONE           Say how it went
+         LA    3,PRTDONEL
+         CLI   PRTOK,1
+         BE    PRTSTEP2
+         LA    2,PRTBADM
+         LA    3,L'PRTBADM
+         CLI   STEPRES,1           The step cannot be a success now
+         BNE   PRTSTEP2
+         MVI   STEPRES,5
+PRTSTEP2 BAL   10,TELLABS
+         LM    4,9,PRTLOOP
+PRTSTEP3 LA    9,DDLEN(,9)
+         BCT   4,PRTSTEP1
+         B     PRTBACK
+*
+*  Every one of them ends here
+*
+PRTBACK  SR    3,3
+         IC    3,PRTOK
+         ST    3,PRTREGS+12
+         LM    0,15,PRTREGS
+         BR    14
+*
+*  PRTDD: print what the DD at R9 has collected. If it has printed a
+*  part before, go on where that ended. Returns through R10.
+*
+PRTDD    ST    10,PRTRET3
+         CLI   DDPART,1
+         BL    PRTDD0              This is the first part
+         BH    PRTDDBAD
+         C     9,PRTLAST
+         BE    PRTDD2
+         B     PRTDD1              Another DD has used the paper since
+PRTDDBAD MVI   PRTOK,0             It went wrong before
+         B     PRTDD4
+PRTDD0   DS    0H
+         MVI   DDPART,1
+         BAL   10,PRTOPEN
+         CLI   PRTBAN,0
+         BNE   PRTDD1
+         MVI   PRTBAN,1
+         BAL   10,PRTBANNR
+PRTDD1   MVC   PRTTITLE,BLANKS80
+         LA    1,PRTTITLE          The heading: job.step.DD
+         LA    2,JOBNAME
+         BAL   14,PRTPART
+         LA    2,STEPMSGN
+         BAL   14,PRTPART
+         LA    2,DDNAME
+         BAL   14,PRTPART
+         BCTR  1,0
+         MVI   0(1),C' '           One period too many
+         MVI   PRTMORE,0
+         B     PRTDD3
+PRTDD2   MVI   PRTMORE,1           No new page
+PRTDD3   L     3,DDBUF
+         L     4,DDCUR
+         BAL   10,PRTTEXT
+         MVI   PRTMORE,0
+         ST    9,PRTLAST
+         CLI   PRTOK,1
+         BE    PRTDD4
+         MVI   DDPART,2
+PRTDD4   L     10,PRTRET3
+         BR    10
+         DROP  9
+*
+*  PRTPART: add the word at R2 and a period to the heading at R1
+*
+PRTPART  LA    0,8
+PRTPART1 CLI   0(2),C' '
+         BE    PRTPART2
+         MVC   0(1,1),0(2)
+         LA    1,1(,1)
+         LA    2,1(,2)
+         BCT   0,PRTPART1
+PRTPART2 MVI   0(1),C'.'
+         LA    1,1(,1)
+         BR    14
+*
+*  PRTOPEN: find the printer. PRTOK = 1 if there is one.
+*
+PRTOPEN  ST    10,PRTRET
+         LH    3,PRTDEV
+         BAL   10,FINDDEV
+         ST    1,PRTSID
+         MVI   PRTOK,0
+         LTR   1,1
+         BZ    *+8
+         MVI   PRTOK,1
+         L     10,PRTRET
+         BR    10
+*
+*  PRTTEXT: print the lines from R3 up to R4 under PRTTITLE
+*     Uses: all but R4, R5, R9 and R12 up. Returns through R10.
+*
+PRTTEXT  ST    10,PRTRET
+         LR    6,3                 R6 = the next line
+         CLI   PRTMORE,0
+         BNE   PRTTEXT2
+         XC    PRTPAGE,PRTPAGE
+         STCK  WORK                When we printed it
+         STM   6,9,PRTSAVE
+         BAL   11,FMTTIME
+         LM    6,9,PRTSAVE
+         MVC   PRTWHEN,TYEAR       Without the day, and the seconds
+         BAL   11,PRTHEAD          Even an empty file gets a page
+PRTTEXT2 CR    6,4
+         BNL   PRTTEXT9
+         L     1,PRTLEFT           Is there room on this page?
+         LTR   1,1
+         BP    PRTTEXT3
+         BAL   11,PRTHEAD
+PRTTEXT3 MVI   PRTLINE,C' '
+         MVC   PRTLINE+1(131),PRTLINE
+         SR    3,3
+         IC    3,0(,6)
+         LTR   1,3
+         BZ    PRTTEXT5
+         C     1,PRTWIDTH          The paper is 132 wide
+         BNH   *+8
+         L     1,PRTWIDTH
+         BCTR  1,0
+         EX    1,PRTMOVE
+         EX    1,PRTCLEAN
+PRTTEXT5 LA    6,1(3,6)
+         BAL   11,PRTPUT
+         L     1,PRTLEFT
+         BCTR  1,0
+         ST    1,PRTLEFT
+         B     PRTTEXT2
+PRTTEXT9 L     10,PRTRET
+         BR    10
+PRTMOVE  MVC   PRTLINE(0),1(6)
+PRTCLEAN TR    PRTLINE(0),PRTCHARS
+*
+*  PRTHEAD: go to a new page and print the heading. Returns through R11.
+*
+PRTHEAD  ST    11,PRTRET2
+         BAL   11,PRTEJECT
+         L     1,PRTPAGE
+         LA    1,1(,1)
+         ST    1,PRTPAGE
+         CVD   1,WORK
+         MVC   PRTNUM,PRTDIGIT
+         ED    PRTNUM,WORK+5
+         MVC   PRTDPAGE,PRTNUM
+         MVC   PRTLINE,PRTTOP
+         BAL   11,PRTPUT
+         MVI   PRTLINE,C' '        An empty line below it
+         MVC   PRTLINE+1(131),PRTLINE
+         BAL   11,PRTPUT
+         MVC   PRTLEFT,PRTDEPTH
+         L     11,PRTRET2
+         BR    11
+*
+*  PRTEJECT: go to the top of a page, unless we are there. Returns
+*  through R11.
+*
+PRTEJECT CLI   PRTUSED,0
+         BER   11
+         MVI   PRTUSED,0
+         LA    2,PRTSKIP
+         B     PRTIO
+*
+*  PRTPUT: print PRTLINE, and move the paper up one line
+*
+PRTPUT   MVI   PRTUSED,1
+         LA    2,PRTWRITE
+PRTIO    CLI   PRTOK,1             It has failed before: do not try
+         BNER  11
+         L     1,PRTSID
+         BAL   14,STARTIO
+         CLI   IODONE,1
+         BER   11
+         TM    IOSTAT,X'72'        Unit exception alone only tells us
+         BZ    PRTIO2                that the end of the page is near
+         TM    IOSTAT,X'02'        A unit check: ask what is wrong
+         BZ    PRTIOBAD
+         L     1,PRTSID
+         LA    2,PRTSENSE
+         BAL   14,STARTIO
+         CLI   IODONE,1
+         BNE   PRTIOBAD
+         CLI   PRTWHY,X'01'        This also is just a place on the page
+         BER   11
+PRTIOBAD MVI   PRTOK,0
+         BR    11
+PRTIO2   TM    IOSTAT,X'01'
+         BZ    PRTIOBAD
+         BR    11
+*
+*  PRTBANNR: a page with the name of the job in large letters
+*
+PRTBANNR ST    10,PRTRET4
+         STM   6,9,PRTSAVE
+         STCK  WORK
+         BAL   11,FMTTIME
+         LM    6,9,PRTSAVE
+         MVC   PRTBWHEN,TIMELINE
+         MVC   PRTBNAME,JOBNAME
+         MVC   PRTBOWN,OWNER
+         BAL   11,PRTEJECT
+         LA    8,4
+         BAL   10,PRTSTARS
+         BAL   10,PRTGAP
+         LA    2,JOBNAME
+         BAL   10,PRTBIG
+         BAL   10,PRTGAP
+         BAL   11,PRTPUTB
+         BAL   10,PRTGAP
+         LA    2,OWNER
+         BAL   10,PRTBIG
+         BAL   10,PRTGAP
+         LA    8,4
+         BAL   10,PRTSTARS
+         L     10,PRTRET4
+         BR    10
+PRTPUTB  MVI   PRTLINE,C' '
+         MVC   PRTLINE+1(131),PRTLINE
+         MVC   PRTLINE+8(PRTBLEN),PRTBTEXT
+         B     PRTPUT
+PRTSTARS MVI   PRTLINE,C'*'
+         B     PRTFILL
+PRTGAP   LA    8,3
+         MVI   PRTLINE,C' '
+PRTFILL  MVC   PRTLINE+1(131),PRTLINE
+PRTFILL1 BAL   11,PRTPUT
+         BCT   8,PRTFILL1
+         BR    10
+*
+*  PRTBIG: print the 8 letters at R2 large. Each dot of a letter is two
+*  lines high and two columns wide, and made of that same letter.
+*
+PRTBIG   ST    2,PRTWORD
+         LA    8,1                 R8 = which row of the letters, 1 to 7
+PRTBIG1  MVI   PRTLINE,C' '
+         MVC   PRTLINE+1(131),PRTLINE
+         L     2,PRTWORD
+         LA    7,8                 R7 = letters to go
+         LA    6,PRTLINE+8         R6 = where this one goes
+PRTBIG2  LA    1,PRTFONT
+         LA    0,PRTNFONT-1        The last one is a blank
+PRTBIG3  CLC   0(1,1),0(2)
+         BE    PRTBIG4
+         LA    1,8(,1)
+         BCT   0,PRTBIG3
+PRTBIG4  AR    1,8
+         SR    3,3
+         IC    3,0(,1)             The dots: the first is X'80'
+         LR    1,6
+         LA    0,5
+PRTBIG5  LTR   3,3
+         BZ    PRTBIG7
+         SLL   3,1
+         C     3,PRT256
+         BL    PRTBIG6
+         S     3,PRT256
+         MVC   0(1,1),0(2)
+         MVC   1(1,1),0(2)
+PRTBIG6  LA    1,2(,1)
+         BCT   0,PRTBIG5
+PRTBIG7  LA    6,14(,6)
+         LA    2,1(,2)
+         BCT   7,PRTBIG2
+         BAL   11,PRTPUT
+         BAL   11,PRTPUT
+         LA    8,1(,8)
+         C     8,EIGHT
+         BL    PRTBIG1
+         BR    10
+*
+         DS    0D
+PRTWRITE DC    X'09',AL3(PRTLINE),X'2000',H'132'   Print, one line up
+PRTSKIP  DC    X'8B',AL3(PRTLINE),X'2000',H'1'     To the next page
+PRTSENSE DC    X'04',AL3(PRTWHY),X'2000',H'1'      What is wrong?
+PRTREGS  DC    16F'0'
+PRTLOOP  DC    6F'0'
+PRTSAVE  DC    4F'0'
+PRTRET   DC    F'0'
+PRTRET2  DC    F'0'
+PRTRET3  DC    F'0'
+PRTRET4  DC    F'0'
+PRTSID   DC    F'0'
+PRTPAGE  DC    F'0'                The number of this page
+PRTLEFT  DC    F'0'                How many lines it still has
+PRTDEPTH DC    F'58'               Lines of text on a page
+PRTWIDTH DC    F'132'
+PRTLAST  DC    F'0'                Which DD printed last
+PRTWORD  DC    F'0'
+PRT256   DC    F'256'
+PRTDEV   DC    X'000E'
+PRTOK    DC    X'00'               1 as long as the printer works
+PRTUSED  DC    X'00'               1 if this page has something on it
+PRTBAN   DC    X'00'               1 after the job's first page
+PRTMORE  DC    X'00'               1 to go on without a new page
+PRTWHY   DC    X'00'
+PRTDIGIT DC    X'402020202120'
+PRTDONE  DC    C'PPR001I PRINTED. PAGES:'
+PRTDPAGE DC    CL6' '
+PRTDONEL EQU   *-PRTDONE
+PRTNONE  DC    C'PPR002E THERE IS NO PRINTER AT 000E'
+PRTBADM  DC    C'PPR003E THE PRINTER IS NOT READY'
+PRTTOP   DS    0CL132
+         DC    CL10'PICO/OS'
+PRTTITLE DC    CL80' '
+         DC    CL10' '
+PRTWHEN  DC    CL17' '
+         DC    CL9'     PAGE'
+PRTNUM   DC    CL6' '
+PRTBTEXT DS    0C
+         DC    C'PICO/OS     JOB '
+PRTBNAME DC    CL8' '
+         DC    C'    OWNER '
+PRTBOWN  DC    CL8' '
+         DC    C'    '
+PRTBWHEN DC    CL30' '
+PRTBLEN  EQU   *-PRTBTEXT
+PRTLINE  DC    CL132' '
+PRTFONT  DS    0CL8
+         DC    C'A',X'708888F8888888'
+         DC    C'B',X'F08888F08888F0'
+         DC    C'C',X'78808080808078'
+         DC    C'D',X'F08888888888F0'
+         DC    C'E',X'F88080F08080F8'
+         DC    C'F',X'F88080F0808080'
+         DC    C'G',X'78808098888878'
+         DC    C'H',X'888888F8888888'
+         DC    C'I',X'F82020202020F8'
+         DC    C'J',X'38101010109060'
+         DC    C'K',X'8890A0C0A09088'
+         DC    C'L',X'808080808080F8'
+         DC    C'M',X'88D8A8A8888888'
+         DC    C'N',X'88C8A898888888'
+         DC    C'O',X'70888888888870'
+         DC    C'P',X'F08888F0808080'
+         DC    C'Q',X'70888888A89068'
+         DC    C'R',X'F08888F0A09088'
+         DC    C'S',X'788080700808F0'
+         DC    C'T',X'F8202020202020'
+         DC    C'U',X'88888888888870'
+         DC    C'V',X'88888888885020'
+         DC    C'W',X'888888A8A8D888'
+         DC    C'X',X'88885020508888'
+         DC    C'Y',X'88885020202020'
+         DC    C'Z',X'F80810204080F8'
+         DC    C'0',X'708898A8C88870'
+         DC    C'1',X'20602020202070'
+         DC    C'2',X'708808102040F8'
+         DC    C'3',X'F00808700808F0'
+         DC    C'4',X'888888F8080808'
+         DC    C'5',X'F88080F00808F0'
+         DC    C'6',X'708080F0888870'
+         DC    C'7',X'F8081020404040'
+         DC    C'8',X'70888870888870'
+         DC    C'9',X'70888878080870'
+         DC    C' ',X'00000000000000'
+PRTNFONT EQU   (*-PRTFONT)/8
+*
+*  Codes below that of the blank would upset the printer
+*
+PRTCHARS DS    0C
+         DC    64X'40'
+         DC    X'404142434445464748494A4B4C4D4E4F'
+         DC    X'505152535455565758595A5B5C5D5E5F'
+         DC    X'606162636465666768696A6B6C6D6E6F'
+         DC    X'707172737475767778797A7B7C7D7E7F'
+         DC    X'808182838485868788898A8B8C8D8E8F'
+         DC    X'909192939495969798999A9B9C9D9E9F'
+         DC    X'A0A1A2A3A4A5A6A7A8A9AAABACADAEAF'
+         DC    X'B0B1B2B3B4B5B6B7B8B9BABBBCBDBEBF'
+         DC    X'C0C1C2C3C4C5C6C7C8C9CACBCCCDCECF'
+         DC    X'D0D1D2D3D4D5D6D7D8D9DADBDCDDDEDF'
+         DC    X'E0E1E2E3E4E5E6E7E8E9EAEBECEDEEEF'
+         DC    X'F0F1F2F3F4F5F6F7F8F9FAFBFCFDFEFF'
+         DROP  5
+* ---------------------------------------------------------------------
 *  The boot block. INSTALL writes this to block 0 of the disk. An IPL
 *  reads it into address 800, so it must run there, not here. That is
 *  why its addresses are worked out from its own start.
@@ -6567,10 +7078,12 @@ DDCUR    DS    F                   The next line
 DDEND    DS    F                   Just past the last one, for reading
 DDBUF    DS    F                   Its 32768 bytes
 DDKIND   DS    X                   0 free, 1 SYSOUT, 2 a file,
-*                                    3 lines in the job itself
+*                                    3 lines in the job itself,
+*                                    4 SYSOUT=A, the printer
 DDSTATE  DS    X                   0 not used yet, 1 being read,
 *                                    2 being written
-         DS    XL2
+DDPART   DS    X                   1 part of it is printed, 2 failed
+         DS    X
 DDDSN    DS    CL44                The full name of the file
 DDLEN    EQU   *-DD
 MAXDD    EQU   8
