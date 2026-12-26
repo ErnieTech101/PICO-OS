@@ -4,3 +4,6 @@
 *.deck  binary
 *.disk  binary
 *.png   binary
+# Windows needs these with its own line endings. Keep them as they are.
+*.bat     -text
+*.wc3270  -text

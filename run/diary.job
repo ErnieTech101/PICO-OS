@@ -1,0 +1,18 @@
+//DIARY    JOB
+//*
+//*  Try:  submit diary explain
+//*
+//*  Step 1 adds a line to the file DIARY. Run the job again, and the
+//*  file grows. WHEN=FAILED makes a step wait for bad news.
+//*
+//ADDLINE  EXEC PGM=COPY
+//SYSIN    DD   *
+Today I ran a job that explains itself.
+/*
+//SYSOUT   DD   DSN=DIARY,APPEND
+//*
+//SHOWIT   EXEC CMD='SHOW DIARY'
+//*
+//SORRY    EXEC CMD='ECHO Something went wrong.',WHEN=FAILED
+//*
+//BYE      EXEC CMD='TIME',WHEN=ALWAYS

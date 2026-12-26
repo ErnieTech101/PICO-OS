@@ -1,0 +1,4 @@
+//BAD JOB
+a exec pgm=copy
+sysin dd dsn=x,append
+sysout dd dsn=y,apend

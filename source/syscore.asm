@@ -71,10 +71,10 @@
 *     R15  the same as R12 plus 8192
 * ---------------------------------------------------------------------
 IMG      START 0
-DISKBUF  EQU   X'A000'             One disk block, above the core
-FILELIST EQU   X'B000'             The file list, 8192 bytes
-STEPTAB  EQU   X'D000'             One STEP entry for each job step
-DDTAB    EQU   X'D800'             One DD entry for each DD statement
+DISKBUF  EQU   X'88000'            One disk block
+FILELIST EQU   X'89000'            The file list, 8192 bytes
+STEPTAB  EQU   X'8B000'            One STEP entry for each job step
+DDTAB    EQU   X'8B800'            One DD entry for each DD statement
 FILEBUF  EQU   X'10000'            The file being used, 32768 bytes
 USERMEM  EQU   X'20000'            Where programs run, 65536 bytes
 USERARGS EQU   X'2FF80'            What was typed after the program name
@@ -381,7 +381,7 @@ IDLECON  XC    CURTERM,CURTERM
          BAL   10,READ             R3 = number of characters typed
 GOTLINE  L     1,AUSRLINE         Log on, or note it in the log
          BALR  14,1
-         LA    4,INBUF             R4 moves along the line
+GOTTEXT  LA    4,INBUF             R4 moves along the line
          LA    5,INBUF(3)          R5 = just past the end of it
 SKIP1    CR    4,5                 Step over any leading blanks
          BNL   PROMPT              Nothing there: just prompt again
@@ -1254,6 +1254,8 @@ RUNFIND  ST    5,ARGLEN
          USING FILE,9
 RUNGOT   CLI   FILETYPE,1
          BNE   NOTPROG2
+         L     1,AJOBFND
+         BALR  14,1
          MVI   LOCFILE,X'06'
          MVI   FMOVE,X'42'
          BAL   11,FILEIO
@@ -1463,7 +1465,8 @@ PUTAREA  LA    7,8(,5)
          BE    DDWRONG
          CLI   DDSTATE,2
          BE    PUTLINE
-         MVC   DDCUR,DDBUF         The first time, start at the front
+         L     1,AJOBOPEN          The first time, find the place
+         BALR  14,1
          MVI   DDSTATE,2
 PUTLINE  L     3,DDCUR
          LA    1,1(5,3)
@@ -1574,6 +1577,8 @@ BADAREA  LA    7,SVCCODE
 CMDSUB   MVC   DEFTYPE,TJOB
          BAL   11,OPENLIST
          BAL   11,GETNAME
+         L     1,AJOBOPT           CHECK or EXPLAIN after the name?
+         BALR  14,1
          LTR   8,8
          BZ    SUBCARDS
          BM    SUBBAD
@@ -1608,6 +1613,7 @@ JOBSTART MVC   JOBCUR,AJOBBUF
          XC    JOBLINE,JOBLINE
          XC    STEPNUM,STEPNUM
          MVI   SEENJOB,0
+         MVI   JOBBAD,0
          MVI   STEPSET,0
 *
 *  Take the next statement. The // in front of it may be left out.
@@ -1700,6 +1706,8 @@ JOBEXEC1 L     1,STEPNUM
          LR    5,4                 CLEARDD uses R4
          BAL   11,CLEARDD
          LR    4,5
+         MVI   STEPCMD,0
+         MVI   STEPWHEN,0
          MVC   STEPPGM,BLANKS
          MVC   PARMTEXT,BLANKS80
          XC    PARMLEN,PARMLEN
@@ -1707,9 +1715,11 @@ JOBEXEC1 L     1,STEPNUM
 EXECOPS  CLC   0(4,4),KPGM
          BE    EXECPGM
          CLC   0(5,4),KPARM
+         BNE   EXECMORE
+         CLI   STEPCMD,0
          BNE   JBADOPER
          LA    4,5(,4)
-         LA    1,PARMTEXT          R1 = where the next character goes
+PARMGET  LA    1,PARMTEXT          R1 = where the next character goes
          SR    8,8                 R8 = how many so far
          CLI   0(4),C''''
          BNE   PARMWORD
@@ -1735,7 +1745,11 @@ PARMWORD CLI   0(4),C' '           Without quotes, up to a comma or
          B     PARMWORD
 PARMDONE ST    8,PARMLEN
          B     EXECNEXT
-EXECPGM  LA    4,4(,4)
+EXECMORE L     1,AJOBEXTR          WHEN= and CMD=
+         BR    1
+EXECPGM  CLI   STEPCMD,0
+         BNE   JBADOPER
+         LA    4,4(,4)
          MVC   STEPPGM,BLANKS
          LA    1,STEPPGM
          SR    8,8
@@ -1772,6 +1786,7 @@ EXECDONE CLI   STEPPGM,C' '
          BNE   JOBLOOP
          XC    0(STEPLEN,9),0(9)   Until it runs, the log says Skipped
          MVC   SPGM,STEPPGM
+         MVC   SCMD,STEPCMD
          MVC   SNAME,JNAME
          CLI   JNAME,C' '
          BNE   JOBLOOP
@@ -1823,8 +1838,8 @@ DDCLASS  CLI   7(4),C'A'           SYSOUT=A means the printer
          MVI   DDKIND,4
          B     JOBLOOP
 DDFILE   LA    4,4(,4)
-         LA    5,JCAPS+80
-         SR    5,4
+         L     1,AJOBDSN           R5 = its length
+         BALR  14,1
          MVC   DEFTYPE,TTEXT
          BAL   11,GETNAME
          LTR   8,8
@@ -1864,6 +1879,8 @@ JOBOVER  CLI   SEENJOB,0
          CLI   JOBPASS,1
          BNE   JOBOVER2
          MVC   STEPSALL,STEPNUM    For the log
+         L     1,AJOBGO            This may be all we have to do
+         BALR  14,1
          MVI   JOBPASS,2           It is all correct, so run it
          LA    2,TSTARTED
          BAL   11,JOBTIME
@@ -1876,6 +1893,8 @@ JOBOVER2 CLI   STEPSET,0           Run the last step
 *
 STEPRUN  MVI   STEPSET,0
          BAL   11,FINDSTEP2
+         L     1,AJOBSTEP          It returns only if the step may run
+         BALR  14,1
          USING STEP,9
          MVC   STEPMSGN,SNAME
          MVC   STEPMSGP,SPGM
@@ -1886,6 +1905,8 @@ STEPRUN  MVI   STEPSET,0
          MVI   JOBON,1             From here on, PROMPT leads to JOBHOOK
          MVI   STEPRES,4           How it ends, unless we hear better
          XC    STEPCODE,STEPCODE
+         L     1,AJOBRUN           If it is a command, go and do it
+         BALR  14,1
          BAL   11,OPENLIST
          MVC   DEFTYPE,TPROG
          LA    4,STEPPGM
@@ -1902,6 +1923,8 @@ JOBHOOK  LCTL  0,0,CR0NONE
          CLI   JOBON,1
          BNE   STEPBAD             We were already here: a save failed
          MVI   JOBON,2
+         L     1,AJOBDONE
+         BALR  14,1
          CLI   STEPRES,1
          BNE   STEPPRT
          L     9,ADDTAB
@@ -1943,7 +1966,8 @@ STEPBAD  MVI   STEPRES,5
 STEPPRT  L     1,APRTSTEP          Print what is for the printer
          BALR  14,1
 *
-*  Note the result. If it is a bad one, skip the steps that are left.
+*  Note the result. If it is a bad one, only steps with WHEN=FAILED or
+*  WHEN=ALWAYS will run.
 *
 STEPNOTE MVI   JOBON,0
          BAL   11,FINDSTEP2
@@ -1951,14 +1975,22 @@ STEPNOTE MVI   JOBON,0
          MVC   SRESULT,STEPRES
          MVC   SCODE,STEPCODE
          DROP  9
+         L     1,AJOBRES
+         BALR  14,1
+         CLI   STEPRES,3           Did the operator stop it?
+         BE    JOBEXIT
          CLI   STEPRES,1
-         BNE   JOBEXIT
+         BNE   STEPNOTG
          CLC   STEPCODE,EIGHT
          BL    JOBLOOP
+STEPNOTG MVI   JOBBAD,1            From now on, WHEN= matters
+         B     JOBLOOP
 *
 *  The end of the job: print the log
 *
 JOBEXIT  BAL   11,CLEARDD
+         L     1,AJOBLAST
+         BALR  14,1
          LA    2,TENDED
          BAL   11,JOBTIME
          L     9,ASTEPTAB
@@ -3267,6 +3299,18 @@ CONVREGS DC    16F'0'
 SAVEREGS DC    6F'0'
 ADDTAB   DC    A(DDTAB)
 APRTADM  DC    A(PRTADM)
+AJOBADM  DC    A(JOBADM)
+AJOBOPT  DC    A(JOBOPT)
+AJOBEXTR DC    A(JOBEXTRA)
+AJOBDSN  DC    A(JOBDSN)
+AJOBGO   DC    A(JOBGO)
+AJOBSTEP DC    A(JOBSTEP)
+AJOBRUN  DC    A(JOBRUN)
+AJOBFND  DC    A(JOBFOUND)
+AJOBOPEN DC    A(JOBOPEN)
+AJOBDONE DC    A(JOBDONE)
+AJOBRES  DC    A(JOBRES)
+AJOBLAST DC    A(JOBLAST)
 AUSERADM DC    A(USERADM)
 AUSRLINE DC    A(USRLINE)
 AUSRCMD  DC    A(USRCMD)
@@ -3301,6 +3345,10 @@ JOBON    DC    X'00'               1 a step is running, 2 it has ended
 JOBPASS  DC    X'00'               1 checking the job, 2 running it
 SEENJOB  DC    X'00'               1 after the JOB statement
 STEPSET  DC    X'00'               1 if a step is ready to run
+STEPCMD  DC    X'00'               1 if it is a command, not a program
+STEPWHEN DC    X'00'               0 WHEN=OK, 1 FAILED, 2 ALWAYS
+JOBBAD   DC    X'00'               1 once a step has failed
+JOBMODE  DC    X'00'               1 just checking, 2 explaining
 STEPRES  DC    X'00'               How the last program ended: a line
 *                                    number in RESULTS
 LOGON    DC    X'00'               1 keeping a log, 2 writing it now
@@ -3500,26 +3548,6 @@ REGNUM   DC    C' '
 REGHEX   DC    CL35' '
 REGLEN   EQU   *-REGTEXT
 *
-*  Which characters can be shown: anything else becomes a dot (4B)
-*
-READABLE DS    0C
-         DC    X'4B4B4B4B4B4B4B4B4B4B4B4B4B4B4B4B'
-         DC    X'4B4B4B4B4B4B4B4B4B4B4B4B4B4B4B4B'
-         DC    X'4B4B4B4B4B4B4B4B4B4B4B4B4B4B4B4B'
-         DC    X'4B4B4B4B4B4B4B4B4B4B4B4B4B4B4B4B'
-         DC    X'404B4B4B4B4B4B4B4B4B4B4B4C4D4E4B'
-         DC    X'504B4B4B4B4B4B4B4B4B5A5B5C5D5E4B'
-         DC    X'60614B4B4B4B4B4B4B4B4B6B6C6D6E6F'
-         DC    X'4B4B4B4B4B4B4B4B4B4B7A7B7C7D7E7F'
-         DC    X'4B8182838485868788894B4B4B4B4B4B'
-         DC    X'4B9192939495969798994B4B4B4B4B4B'
-         DC    X'4B4BA2A3A4A5A6A7A8A94B4B4B4B4B4B'
-         DC    X'4B4B4B4B4B4B4B4B4B4B4B4B4B4B4B4B'
-         DC    X'4BC1C2C3C4C5C6C7C8C94B4B4B4B4B4B'
-         DC    X'4BD1D2D3D4D5D6D7D8D94B4B4B4B4B4B'
-         DC    X'4B4BE2E3E4E5E6E7E8E94B4B4B4B4B4B'
-         DC    X'F0F1F2F3F4F5F6F7F8F94B4B4B4B4B4B'
-*
 *  The names of the program checks. PGMINT uses ANAMES.
 *
 NAMES    DC    CL22'(other)'
@@ -3700,12 +3728,13 @@ MMANYST  DC    CL55'028A JOB CAN HAVE AT MOST 50 STEPS'
 MMANYDDS DC    CL55'029A STEP CAN HAVE AT MOST 8 DD STATEMENTS'
 MTWODDS  DC    CL55'030THIS STEP ALREADY HAS A DD OF THAT NAME'
 MBADOPER DC    CL55'031I DO NOT KNOW WHAT COMES AFTER EXEC OR DD'
-MBADPGM  DC    CL55'032EXEC NEEDS PGM= AND A PROGRAM NAME'
-MNOQUOTE DC    CL55'033THE QUOTE AFTER PARM= HAS NO PARTNER'
+MBADPGM  DC    CL55'032EXEC NEEDS PGM= OR CMD=, AND A NAME'
+MNOQUOTE DC    CL55'033THE QUOTE AFTER PARM= OR CMD= HAS NO PARTNER'
 MBADDSN  DC    CL55'034THAT IS NOT A VALID FILE NAME'
 MPROGDSN DC    CL55'035A DD STATEMENT CANNOT USE A PROG FILE'
 MLONG    DC    CL55'036A STATEMENT CAN HAVE AT MOST 80 CHARACTERS'
 MNOPRT   DC    CL55'037SYSOUT=A NEEDS A PRINTER AT 000E'
+MNOTJOB  DC    CL55'039THAT COMMAND CANNOT BE USED IN A JOB'
 MNOTYOUR DC    CL55'038THAT FILE BELONGS TO SOMEONE ELSE'
 *
 * ---------------------------------------------------------------------
@@ -4538,15 +4567,15 @@ HEADUSER DC    CL8' '
          ORG   HEAD+61
 HEADTIME DC    CL17' '
          ORG   HEAD+80
-LEGASK   DC    CL40' Enter Run it    PF1 Help'
-         DC    CL39'PF12 Last command    Clear Wipe screen'
+LEGASK   DC    CL31' Enter = Run it   PF1 = Help'
+         DC    CL48'PF12 = Last command   Clear = Wipe screen'
 LEGNAME  DC    CL79' Type your user name, then press Enter'
-LEGPASS  DC    CL79' Type your password. It does not show.    PF3 Cancel'
-         DC    CL79' Type a new password. It does not show.    PF3 Cancel'
-         DC    CL79' Type the same password once more.    PF3 Cancel'
-         DC    CL79' Type your old password. It does not show.    PF3 Cancel'
-LEGTEXT  DC    CL79' Enter Send this line    PF3 End'
-LEGMORE  DC    CL79' MORE...    Enter Go on    PF3 Skip the rest'
+LEGPASS  DC    CL79' Type your password. It does not show.    PF3 = Cancel'
+         DC    CL79' Type a new password. It does not show.    PF3 = Cancel'
+         DC    CL79' Type the same password once more.    PF3 = Cancel'
+         DC    CL79' Type your old password. It does not show.    PF3 = Cancel'
+LEGTEXT  DC    CL79' Enter = Send this line    PF3 = End'
+LEGMORE  DC    CL79' MORE...    Enter = Go on    PF3 = Skip the rest'
 LEGHALT  DC    CL79' PICO/OS has stopped. IPL it again to go on.'
 LEGRUN   DC    CL79' Running.   To stop a program: Reset, then PA1'
 LOGO     DS    0CL50
@@ -7739,6 +7768,546 @@ LISTSKIP BCT   4,LISTNEXT
 LISTMAY  DC    A(USRMAY)
          DROP  5
 * ---------------------------------------------------------------------
+*  PJL: the parts that are outside the first 12 KB. The rest of PJL
+*  comes here with BALR 14,1 (or BR), and the base is R5, which comes
+*  from AJOBADM. All registers are kept, unless it says otherwise.
+* ---------------------------------------------------------------------
+         DS    0D
+JOBADM   DS    0H
+         USING JOBADM,5
+*
+*  JOBOPT: SUBMIT name CHECK, or SUBMIT name EXPLAIN
+*     In:   R4 and R5 = the rest of the line, R8 = 0 without a name
+*     Out:  JOBMODE
+*
+JOBOPT   STM   0,15,JOBREGS-JOBOPT(1)
+         LR    7,5
+         L     5,AJOBADM
+         MVI   JOBMODE,0
+         LTR   8,8
+         BNP   JOBBACK
+         MVC   JWORD,BLANKS
+         LA    6,JWORD
+         LA    8,8
+JOBOPT1  LTR   7,7                 Step over the blanks
+         BNP   JOBBACK
+         CLI   0(4),C' '
+         BNE   JOBOPT2
+         LA    4,1(,4)
+         BCTR  7,0
+         B     JOBOPT1
+JOBOPT2  LTR   8,8                 Copy the word
+         BZ    JOBOPTNO
+         MVC   0(1,6),0(4)
+         OI    0(6),X'40'
+         LA    4,1(,4)
+         LA    6,1(,6)
+         BCTR  8,0
+         BCTR  7,0
+         LTR   7,7
+         BNP   JOBOPT3
+         CLI   0(4),C' '
+         BNE   JOBOPT2
+JOBOPT3  MVI   JOBMODE,1
+         CLC   JWORD,XCHECK
+         BE    JOBBACK
+         MVI   JOBMODE,2
+         CLC   JWORD,XEXPLAIN
+         BE    JOBBACK
+JOBOPTNO MVI   JOBMODE,0
+         LA    2,XMOPT
+         LA    3,L'XMOPT
+         B     SAYLINE
+JOBBACK  LM    0,15,JOBREGS
+         BR    14
+*
+*  JOBEXTRA: the operands WHEN= and CMD= of EXEC
+*     In:   R4 = where we are, R2 = the end of the statement
+*
+JOBEXTRA L     5,AJOBADM
+         CLC   0(5,4),XWHEN
+         BNE   JOBCMD
+         LA    4,5(,4)
+         LA    1,XWHENS
+         LA    3,3
+JOBWHEN1 IC    8,8(,1)             The length of the word, less one
+         EX    8,JOBWHENC
+         BNE   JOBWHEN2
+         LA    8,1(8,4)            A comma or a blank must follow
+         CLI   0(8),C' '
+         BE    JOBWHEN3
+         CLI   0(8),C','
+         BE    JOBWHEN3
+JOBWHEN2 LA    1,10(,1)
+         SR    8,8
+         BCT   3,JOBWHEN1
+         B     JBADOPER
+JOBWHENC CLC   0(0,4),0(1)
+JOBWHEN3 MVC   STEPWHEN,9(1)
+         LR    4,8
+         B     EXECNEXT
+*
+*  CMD='a command'. Its first word stands in for the program name.
+*
+JOBCMD   CLC   0(4,4),XCMD
+         BNE   JBADOPER
+         CLI   STEPPGM,C' '        Not together with PGM or PARM
+         BNE   JBADOPER
+         CLC   PARMLEN,ZERO
+         BNE   JBADOPER
+         LA    4,4(,4)
+         MVI   STEPCMD,1
+         LR    1,4
+         CLI   0(1),C''''
+         BNE   JOBCMD1
+         LA    1,1(,1)
+JOBCMD1  CLI   0(1),C'/'           The console's slash does no harm
+         BNE   JOBCMD2
+         LA    1,1(,1)
+JOBCMD2  LA    3,STEPPGM
+         LA    8,8
+JOBCMD3  CLI   0(1),C' '
+         BE    JOBCMD4
+         CLI   0(1),C''''
+         BE    JOBCMD4
+         CLI   0(1),C','
+         BE    JOBCMD4
+         MVC   0(1,3),0(1)
+         LA    1,1(,1)
+         LA    3,1(,3)
+         BCT   8,JOBCMD3
+JOBCMD4  LA    1,XNOTJOB           Some make no sense in a job
+         LA    8,NNOTJOB
+JOBCMD5  CLC   STEPPGM,0(1)
+         BE    JOBCMDNO
+         LA    1,8(,1)
+         BCT   8,JOBCMD5
+         B     PARMGET
+JOBCMDNO LA    2,MNOTJOB-JERRS
+         B     JOBWRONG
+*
+*  JOBDSN: DSN=name,APPEND
+*     In:   R4 = the name, R9 = the DD entry
+*     Out:  R5 = the length of the name, and DDAPP
+*
+         USING DD,9
+JOBDSN   STM   0,15,JOBREGS-JOBDSN(1)
+         L     5,AJOBADM
+         LR    1,4
+JOBDSN1  CLI   0(1),C' '
+         BE    JOBDSN3
+         CLI   0(1),C','
+         BE    JOBDSN2
+         LA    1,1(,1)
+         B     JOBDSN1
+JOBDSN2  CLC   1(7,1),XAPPEND
+         BNE   JBADOPER
+         MVI   DDAPP,1
+JOBDSN3  SR    1,4
+         ST    1,JOBREGS+20
+         B     JOBBACK
+*
+*  JOBOPEN: a program is about to write its first line to a DD. With
+*  APPEND, first bring in what the file has already.
+*     In:   R9 = the DD entry
+*
+JOBOPEN  STM   0,15,JOBREGS-JOBOPEN(1)
+         L     5,AJOBADM
+         MVC   DDCUR,DDBUF
+         CLI   DDAPP,1
+         BNE   JOBBACK
+         MVC   FNAME,DDDSN
+         BAL   11,OPENLIST
+         BAL   11,FINDFILE
+         LTR   9,9
+         BZ    JOBBACK             A new file: nothing to add to
+         MVI   LOCFILE,X'06'
+         MVI   FMOVE,X'42'
+         BAL   11,FILEIO
+         L     3,FILEBYTS-FILE(,9)
+         L     9,JOBREGS+36
+         L     6,AFILEBUF
+         LR    7,3
+         L     2,DDBUF
+         LA    1,0(3,2)
+         ST    1,DDCUR
+         MVCL  2,6
+         B     JOBBACK
+         DROP  9
+*
+*  JOBGO: the job has been checked, and it is correct
+*
+JOBGO    STM   0,15,JOBREGS-JOBGO(1)
+         L     5,AJOBADM
+         CLI   JOBMODE,1
+         BL    JOBBACK
+         BE    JOBCHECK
+         LA    2,X1
+         LA    3,L'X1
+         BAL   11,XSAY
+         BAL   11,XBEGIN
+         LA    2,X2
+         LA    3,L'X2
+         BAL   11,XTEXT
+         L     1,STEPNUM
+         BAL   11,XNUMBER
+         LA    2,X2B
+         LA    3,L'X2B
+         CLC   STEPNUM,ONE
+         BNE   JOBGO2
+         LA    2,X2A
+         LA    3,L'X2A
+JOBGO2   BAL   11,XTEXT
+         BAL   11,XEND
+         B     JOBBACK
+*
+*  CHECK: do not run it, but see if its programs are there
+*
+JOBCHECK BAL   11,CLEARDD
+         BAL   11,OPENLIST
+         MVC   DEFTYPE,TPROG
+         L     7,ASTEPTAB
+         USING STEP,7
+         L     8,STEPNUM
+JOBCHK1  CLI   SCMD,0
+         BNE   JOBCHK3
+         MVC   PARTS,ONE
+         MVC   NAMEWORK,BLANKS80
+         MVC   NAMEWORK(8),SPGM
+         BAL   11,FULLNAME
+         BAL   11,FINDFILE
+         LTR   9,9
+         BNZ   JOBCHK3
+         MVC   HOLDOWN,OWNER
+         MVC   OWNER,SYSOWNER
+         BAL   11,FULLNAME
+         MVC   OWNER,HOLDOWN
+         BAL   11,FINDFILE
+         LTR   9,9
+         BNZ   JOBCHK3
+         MVC   XNOPGM,SPGM
+         LA    2,XMNOPGM
+         LA    3,XMNOPGML
+         BAL   10,TELLABS
+JOBCHK3  LA    7,STEPLEN(,7)
+         BCT   8,JOBCHK1
+         DROP  7
+         LA    2,XMCHECK
+         LA    3,L'XMCHECK
+         B     SAYLINE
+*
+*  JOBSTEP: should this step run? If not, go on with the next.
+*     In:   R9 = its entry in the log
+*
+         USING STEP,9
+JOBSTEP  STM   0,15,JOBREGS-JOBSTEP(1)
+         L     5,AJOBADM
+         CLI   STEPWHEN,2          ALWAYS
+         BE    JOBBACK
+         CLC   STEPWHEN,JOBBAD     0 is OK, 1 is FAILED
+         BE    JOBBACK
+         CLI   JOBMODE,2
+         BNE   JOBLOOP
+         BAL   11,XBEGIN
+         LA    2,X3
+         LA    3,L'X3
+         BAL   11,XTEXT
+         LA    2,SNAME
+         BAL   11,XNAME
+         LA    2,X3A
+         LA    3,L'X3A
+         CLI   JOBBAD,0
+         BNE   JOBSTEP2
+         LA    2,X3B
+         LA    3,L'X3B
+JOBSTEP2 BAL   11,XTEXT
+         BAL   11,XEND
+         B     JOBLOOP
+         DROP  9
+*
+*  JOBRUN: the step is about to begin. Explain it. If it is a command,
+*  run that here, just as if someone had typed it.
+*
+JOBRUN   STM   0,15,JOBREGS-JOBRUN(1)
+         L     5,AJOBADM
+         CLI   JOBMODE,2
+         BNE   JOBRUN9
+         CLI   STEPCMD,0
+         BNE   JOBRUN8
+         L     9,ADDTAB
+         USING DD,9
+         LA    8,MAXDD
+JOBRUN1  CLI   DDKIND,0
+         BE    JOBRUN7
+         BAL   11,XBEGIN
+         LA    2,DDNAME
+         BAL   11,XNAME
+         LA    2,X4SCREEN
+         LA    3,L'X4SCREEN
+         CLI   DDKIND,1
+         BE    JOBRUN6
+         LA    2,X4LINES
+         LA    3,L'X4LINES
+         CLI   DDKIND,3
+         BE    JOBRUN6
+         LA    2,X4PAPER
+         LA    3,L'X4PAPER
+         CLI   DDKIND,4
+         BE    JOBRUN6
+         LA    2,X4FILE
+         LA    3,L'X4FILE
+         CLI   DDAPP,0
+         BE    JOBRUN5
+         LA    2,X4ADD
+         LA    3,L'X4ADD
+JOBRUN5  BAL   11,XTEXT
+         LA    2,DDDSN
+         BAL   11,XNAME
+         LA    2,XPERIOD
+         LA    3,1
+JOBRUN6  BAL   11,XTEXT
+         BAL   11,XEND
+JOBRUN7  LA    9,DDLEN(,9)
+         BCT   8,JOBRUN1
+         B     JOBBACK
+         DROP  9
+JOBRUN8  LA    2,X5
+         LA    3,L'X5
+         BAL   11,XSAY
+JOBRUN9  CLI   STEPCMD,0
+         BE    JOBBACK
+         MVI   STEPRES,1           It ends by itself, unless we hear
+         MVC   LASTID,BLANKS         otherwise
+         MVC   INBUF(80),PARMTEXT
+         CLI   INBUF,C'/'
+         BNE   JOBRUNC
+         MVI   INBUF,C' '
+JOBRUNC  L     3,PARMLEN
+         B     GOTTEXT
+*
+*  JOBFOUND: RUN has found the program. R9 = its file.
+*
+         USING FILE,9
+JOBFOUND STM   0,15,JOBREGS-JOBFOUND(1)
+         L     5,AJOBADM
+         CLI   JOBON,1
+         BNE   JOBBACK
+         CLI   JOBMODE,2
+         BNE   JOBBACK
+         BAL   11,XBEGIN
+         LA    2,X6
+         LA    3,L'X6
+         BAL   11,XTEXT
+         LA    2,FILENAME
+         BAL   11,XNAME
+         LA    2,X6A
+         LA    3,L'X6A
+         BAL   11,XTEXT
+         L     1,FILEBYTS
+         BAL   11,XNUMBER
+         LA    2,X6B
+         LA    3,L'X6B
+         BAL   11,XTEXT
+         BAL   11,XEND
+         LA    2,X7
+         LA    3,L'X7
+         BAL   11,XSAY
+         B     JOBBACK
+         DROP  9
+*
+*  JOBDONE: a step has ended. If it was a command, its last message
+*  gives the return code.
+*
+JOBDONE  STM   0,15,JOBREGS-JOBDONE(1)
+         L     5,AJOBADM
+         CLI   STEPCMD,0
+         BE    JOBBACK
+         CLI   STEPRES,1
+         BNE   JOBBACK
+         LA    1,4
+         CLI   LASTID+6,C'W'
+         BE    JOBDONE2
+         LA    1,8
+         CLI   LASTID+6,C'E'
+         BE    JOBDONE2
+         LA    1,12
+         CLI   LASTID+6,C'S'
+         BNE   JOBBACK
+JOBDONE2 C     1,STEPCODE
+         BNH   JOBBACK
+         ST    1,STEPCODE
+         B     JOBBACK
+*
+*  JOBRES: explain how the step ended
+*
+JOBRES   STM   0,15,JOBREGS-JOBRES(1)
+         L     5,AJOBADM
+         CLI   JOBMODE,2
+         BNE   JOBBACK
+         LA    2,X9
+         LA    3,L'X9
+         CLI   STEPRES,1
+         BE    JOBRES1
+         CLI   STEPRES,3           The operator needs no explanation
+         BE    JOBBACK
+         BAL   11,XSAY
+         B     JOBRES4
+JOBRES1  BAL   11,XBEGIN
+         LA    2,STEPPGM
+         BAL   11,XNAME
+         LA    2,X8
+         LA    3,L'X8
+         BAL   11,XTEXT
+         L     1,STEPCODE
+         BAL   11,XNUMBER
+         LA    2,X8GOOD
+         LA    3,L'X8GOOD
+         CLC   STEPCODE,FOUR
+         BL    JOBRES3
+         LA    2,X8WARN
+         LA    3,L'X8WARN
+         CLC   STEPCODE,EIGHT
+         BL    JOBRES3
+         LA    2,X8BAD
+         LA    3,L'X8BAD
+JOBRES3  BAL   11,XTEXT
+         BAL   11,XEND
+         CLC   STEPCODE,EIGHT
+         BL    JOBBACK
+JOBRES4  CLI   JOBBAD,0            Say this only the first time
+         BNE   JOBBACK
+         LA    2,X10
+         LA    3,L'X10
+         BAL   11,XSAY
+         B     JOBBACK
+*
+*  JOBLAST: explain the list at the end
+*
+JOBLAST  STM   0,15,JOBREGS-JOBLAST(1)
+         L     5,AJOBADM
+         CLI   JOBMODE,2
+         BNE   JOBBACK
+         LA    2,X11
+         LA    3,L'X11
+         BAL   11,XSAY
+         B     JOBBACK
+*
+*  Put a sentence together in XLINE. R7 = where the next part goes.
+*  All of these return through R11.
+*     XBEGIN   start a new one
+*     XTEXT    add the text at R2. R3 = its length.
+*     XNAME    add the name at R2, up to the first blank
+*     XNUMBER  add the number in R1
+*     XEND     print it
+*     XSAY     print just the text at R2
+*
+XSAY     ST    11,XRET
+         BAL   11,XBEGIN
+         BAL   11,XTEXT
+         BAL   11,XEND
+         L     11,XRET
+         BR    11
+XBEGIN   LA    7,XLINE+3
+         BR    11
+XTEXT    BCTR  3,0
+         EX    3,XMOVE
+         LA    7,1(3,7)
+         BR    11
+XMOVE    MVC   0(0,7),0(2)
+XNAME    LA    3,44
+XNAME1   CLI   0(2),C' '
+         BER   11
+         MVC   0(1,7),0(2)
+         LA    7,1(,7)
+         LA    2,1(,2)
+         BCT   3,XNAME1
+         BR    11
+XNUMBER  CVD   1,WORK
+         MVC   XDIGITS,DIGITS
+         ED    XDIGITS,WORK+4
+         LA    2,XDIGITS
+XNUMB1   CLI   0(2),C' '
+         BNE   XNAME
+         LA    2,1(,2)
+         B     XNUMB1
+XEND     LA    2,XLINE
+         LR    3,7
+         SR    3,2
+         BAL   10,PRINT
+         BR    11
+*
+JOBREGS  DC    16F'0'
+XRET     DC    F'0'
+XLINE    DC    CL130'-- '
+XDIGITS  DC    CL8' '
+         DC    C' '
+XPERIOD  DC    C'.'
+XCHECK   DC    CL8'CHECK'
+XEXPLAIN DC    CL8'EXPLAIN'
+XWHEN    DC    C'WHEN='
+XWHENS   DC    CL8'OK',AL1(1,0)    The word, its length less one,
+         DC    CL8'FAILED',AL1(5,1)  and what goes in STEPWHEN
+         DC    CL8'ALWAYS',AL1(5,2)
+XCMD     DC    C'CMD='
+XAPPEND  DC    C'APPEND '
+XNOTJOB  DC    CL8'SUBMIT'
+         DC    CL8'EDIT'
+         DC    CL8'LOGOFF'
+         DC    CL8'PASSWORD'
+         DC    CL8'HALT'
+NNOTJOB  EQU   (*-XNOTJOB)/8
+XMOPT    DC    C'PJL040E AFTER THE NAME I KNOW ONLY CHECK AND EXPLAIN'
+XMCHECK  DC    C'PJL041I THE STATEMENTS ARE CORRECT. NOTHING WAS RUN'
+XMNOPGM  DC    C'PJL042W THERE IS NO PROGRAM CALLED '
+XNOPGM   DC    CL8' '
+XMNOPGML EQU   *-XMNOPGM
+X1       DC    C'I have read the whole job. It is correct, so I start.'
+X2       DC    C'It has '
+X2A      DC    C' step.'
+X2B      DC    C' steps. I do them one after the other.'
+X3       DC    C'I skip the step '
+X3A      DC    C', because something went wrong before it.'
+X3B      DC    C'. It is only for when something has gone wrong.'
+X4SCREEN DC    C' stands for your screen.'
+X4LINES  DC    C' stands for the lines that follow it in the job.'
+X4PAPER  DC    C' stands for the printer.'
+X4FILE   DC    C' stands for the file '
+X4ADD    DC    C' adds to the end of the file '
+X5       DC    C'This step is a command, as you could type it yourself.'
+X6       DC    C'I found '
+X6A      DC    C' on the disk: '
+X6B      DC    C' bytes.'
+X7       DC    C'I copy it into memory, and let it run until it ends.'
+X8       DC    C' ended with return code '
+X8GOOD   DC    C'. That means all went well.'
+X8WARN   DC    C'. That is a warning, but I can go on.'
+X8BAD    DC    C'. 8 or more means that it failed.'
+X9       DC    C'This step was cut short, so I count it as failed.'
+X10      DC    C'Now I run only steps with WHEN=FAILED or WHEN=ALWAYS.'
+X11      DC    C'That was the job. Here is the result of each step:'
+*
+*  What the console can print, for MEM
+*
+READABLE DS    0C
+         DC    X'4B4B4B4B4B4B4B4B4B4B4B4B4B4B4B4B'
+         DC    X'4B4B4B4B4B4B4B4B4B4B4B4B4B4B4B4B'
+         DC    X'4B4B4B4B4B4B4B4B4B4B4B4B4B4B4B4B'
+         DC    X'4B4B4B4B4B4B4B4B4B4B4B4B4B4B4B4B'
+         DC    X'404B4B4B4B4B4B4B4B4B4B4B4C4D4E4B'
+         DC    X'504B4B4B4B4B4B4B4B4B5A5B5C5D5E4B'
+         DC    X'60614B4B4B4B4B4B4B4B4B6B6C6D6E6F'
+         DC    X'4B4B4B4B4B4B4B4B4B4B7A7B7C7D7E7F'
+         DC    X'4B8182838485868788894B4B4B4B4B4B'
+         DC    X'4B9192939495969798994B4B4B4B4B4B'
+         DC    X'4B4BA2A3A4A5A6A7A8A94B4B4B4B4B4B'
+         DC    X'4B4B4B4B4B4B4B4B4B4B4B4B4B4B4B4B'
+         DC    X'4BC1C2C3C4C5C6C7C8C94B4B4B4B4B4B'
+         DC    X'4BD1D2D3D4D5D6D7D8D94B4B4B4B4B4B'
+         DC    X'4B4BE2E3E4E5E6E7E8E94B4B4B4B4B4B'
+         DC    X'F0F1F2F3F4F5F6F7F8F94B4B4B4B4B4B'
+         DROP  5
+*
+* ---------------------------------------------------------------------
 *  The boot block. INSTALL writes this to block 0 of the disk. An IPL
 *  reads it into address 800, so it must run there, not here. That is
 *  why its addresses are worked out from its own start.
@@ -7877,7 +8446,8 @@ SNAME    DS    CL8
 SPGM     DS    CL8
 SCODE    DS    F                   Its return code
 SRESULT  DS    X                   Which line of RESULTS describes it
-         DS    XL3
+SCMD     DS    X                   1 if it is a command
+         DS    XL2
 STEPLEN  EQU   *-STEP
 MAXSTEP  EQU   50
 *
@@ -7894,7 +8464,7 @@ DDKIND   DS    X                   0 free, 1 SYSOUT, 2 a file,
 DDSTATE  DS    X                   0 not used yet, 1 being read,
 *                                    2 being written
 DDPART   DS    X                   1 part of it is printed, 2 failed
-         DS    X
+DDAPP    DS    X                   1 to add to the end of the file
 DDDSN    DS    CL44                The full name of the file
 DDLEN    EQU   *-DD
 MAXDD    EQU   8

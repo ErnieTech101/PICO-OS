@@ -3,3 +3,5 @@ printer.txt
 *.img
 *.lst
 __pycache__/
+hercules-path.txt
+fresh.disk

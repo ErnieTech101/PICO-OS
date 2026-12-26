@@ -347,10 +347,13 @@ A step can write at most 32768 bytes to one DD statement.
 
 PJL010I  RETURN CODE
 The step finished. The letter shows how it went: I for codes below 4, W
-from 4, E from 8 and S from 12. After E or S, later steps are skipped.
+from 4, E from 8 and S from 12. After E or S, only steps that say
+WHEN=FAILED or WHEN=ALWAYS still run.
 
 PJL011W  SKIPPED
-This step did not run, because one before it failed.
+This step did not run. Usually a step before it failed, or returned a code
+of 8 or more. If the step says WHEN=FAILED, nothing had gone wrong. To see
+why, use SUBMIT name EXPLAIN.
 
 PJL012E  STOPPED BY AN ERROR
 The program failed. The report is further up, or in /show pico1.log
@@ -400,14 +403,16 @@ PJL030E  THIS STEP ALREADY HAS A DD OF THAT NAME
 Each DD name can appear once in a step.
 
 PJL031E  I DO NOT KNOW WHAT COMES AFTER EXEC OR DD
-After EXEC: PGM= and perhaps PARM=, with a comma and no blanks between.
-After DD: DSN= and a file name, or SYSOUT=*, or just *
+EXEC takes PGM=, PARM=, CMD= and WHEN=. WHEN= is OK, FAILED or ALWAYS.
+CMD= goes without PGM= and PARM=. DD takes DSN=, SYSOUT= or an asterisk.
+After DSN=name you may add ,APPEND. Put commas between them, not blanks.
 
-PJL032E  EXEC NEEDS PGM= AND A PROGRAM NAME
-The program name is a single part, of 1 to 8 letters or digits.
+PJL032E  EXEC NEEDS PGM= OR CMD=, AND A NAME
+A step runs a program, such as  EXEC PGM=SORT  or a command, such as
+EXEC CMD='DELETE NOTES'.
 
-PJL033E  THE QUOTE AFTER PARM= HAS NO PARTNER
-Put a quote at both ends: PARM='SOME TEXT'
+PJL033E  THE QUOTE AFTER PARM= OR CMD= HAS NO PARTNER
+Put a quote at both ends, such as  PARM='Good day'.
 
 PJL034E  THAT IS NOT A VALID FILE NAME
 See PDS012E for what a name may look like.
@@ -425,6 +430,22 @@ PPR002E for how to add a printer.
 PJL038E  THAT FILE BELONGS TO SOMEONE ELSE
 A DD statement names a file that is not yours. A job can use your own
 files, and it can read those of the system, which begin with PICO1.
+
+PJL039E  THAT COMMAND CANNOT BE USED IN A JOB
+SUBMIT, EDIT, LOGOFF, PASSWORD and HALT are for people. The other
+commands work with CMD=.
+
+PJL040E  AFTER THE NAME I KNOW ONLY CHECK AND EXPLAIN
+SUBMIT DEMO CHECK looks for mistakes, but runs nothing. SUBMIT DEMO
+EXPLAIN runs the job, and tells you what happens on the way.
+
+PJL041I  THE STATEMENTS ARE CORRECT
+You asked for CHECK, so the job did not run. CHECK cannot know whether the
+files will be there when the job needs them.
+
+PJL042W  THERE IS NO PROGRAM CALLED
+CHECK looked for this program among your files and those of PICO1, but did
+not find it. Correct the name, or LOAD the program first.
 
 PTL001I  COPY: LINES COPIED
 COPY has finished. This is the number of lines.

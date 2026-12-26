@@ -1,34 +1,68 @@
-PICO/OS MILESTONE 14: logging on, and commands for the console only
+PICO/OS MILESTONE 15: jobs that explain themselves
 
 Quick start (Hercules 3.x or 4.x, from this folder)
-  1. hercules -f milestone14.cnf
+  1. hercules -f milestone15.cnf
   2. At the Hercules prompt, type:  ipl 120
   3. Still there, add yourself:     /adduser dave
   4. Connect your 3270 emulator to host  localhost , port 3270 .
   5. Type  dave  and press Enter. Choose a password, and type it twice.
      It does not show.
+  6. Type:                          submit diary explain
 
-To keep the files from your milestone 13 instead
+To keep the files from your milestone 14 instead
   1. Copy system.disk from that folder into this one, in place of the
      one here. Keep the original as a backup. Older disks work as well.
   2. Start Hercules, then type:  ipl 00c
                                  /install
                                  /halt
                                  ipl 120
-  3. Bring in the new explanations:
-        devinit 000c ../source/messages.txt ascii
+  3. Bring in the new explanations and the new sample job:
+        devinit 000c messages.txt ascii
         /load pico1.messages.text
-  4. Then go on with step 3 above. Add the user DAVE to get at the files
-     whose names begin with DAVE.
-     To let everyone run HELLO and GUESS, make them system programs:
-        devinit 000c hello.deck ebcdic
-        /load pico1.hello.prog
-        devinit 000c guess.deck ebcdic
-        /load pico1.guess.prog
-     From milestone 12 or older, see the READMEs in between for the
-     other files to load again.
-  5. Do not go back to an older PICO/OS with this disk: it knows nothing
-     of users, and would let anyone do anything.
+        devinit 000c diary.job ascii
+        /load diary.job
+     Your users and their passwords are still there. From milestone 13
+     or older, add yourself with  /adduser dave  and see the READMEs in
+     between for the other files to load again.
+  4. Do not go back to milestone 13 or older with this disk: they know
+     nothing of users, and would let anyone do anything.
+
+PJL, the job language
+  A job is a list of steps. PICO/OS does them one after the other, while
+  you wait. There are three statements. The // in front is optional.
+     //NAME  JOB                       the first line of every job
+     //NAME  EXEC ...                  a step
+     //NAME  DD   ...                  a file or printer for that step
+     //*  anything                     a remark
+
+  What a step does
+     EXEC PGM=SORT                     run a program
+     EXEC PGM=HELLO,PARM='Good day'    the same, and give it some text
+     EXEC CMD='DELETE NOTES'           do a command, as if you typed it.
+                                       Not SUBMIT, EDIT, LOGOFF, PASSWORD
+                                       or HALT.
+  When it does it. Without WHEN=, it is OK.
+     EXEC PGM=TIDY,WHEN=OK             only if all went well so far
+     EXEC PGM=RESCUE,WHEN=FAILED       only if a step before it failed
+     EXEC CMD=TIME,WHEN=ALWAYS         in any case
+     A step has failed if it returned a code of 8 or more, or was cut
+     short. A command that ends in an E message returns 8, and one that
+     ends in a W message returns 4. If the operator stops a job with
+     ext, no other step runs.
+
+  Where its data comes from, and goes to
+     DD DSN=NOTES                      your file NOTES. If the program
+                                       writes to it, the old text goes.
+     DD DSN=NOTES,APPEND               the same, but new lines are added
+                                       at the end
+     DD SYSOUT=*                       the screen
+     DD SYSOUT=A                       the printer
+     DD *                              the lines that follow, up to /*
+
+  Three ways to run it
+     SUBMIT DIARY                      run it
+     SUBMIT DIARY EXPLAIN              run it, and explain each step
+     SUBMIT DIARY CHECK                look for mistakes, but run nothing
 
 Users
   Only the console decides who the users are. There can be four.
@@ -122,11 +156,12 @@ The editor
   If something goes wrong
     After CANCEL, or if the terminal is cut off, type EDIT with no name:
     your text is still there, after you log on again. It is lost if
-    PICO/OS is halted or IPLed, or if you edit another file. If text is unsaved after a cut, EDIT warns you first.
+    PICO/OS is halted or IPLed, or if you edit another file. If text is
+    unsaved after a cut, EDIT warns you first.
 
   Limits: 80 characters in a line, 10000 lines, and 32768 bytes in a
   file. PROG files and the log cannot be edited. The editor needs a 3270
-  and a machine with 4 MB of memory (milestone14.cnf gives 16).
+  and a machine with 4 MB of memory (milestone15.cnf gives 16).
   While someone is editing, the other terminals and the console wait.
 
 The screen
@@ -150,7 +185,7 @@ The keys (PF1 is F1 on most emulators, and so on)
 
 More than one terminal
   The configuration has two 3270s, 0200 and 0201. PICO/OS can use four:
-  add 0202 and 0203 to milestone14.cnf in the same way.
+  add 0202 and 0203 to milestone15.cnf in the same way.
   PICO/OS does one thing at a time. While one terminal is running a
   command, playing GUESS or editing, the others wait their turn with the
   keyboard locked, and so does the console. To free them, type  ext  at the
@@ -163,8 +198,7 @@ The console
 
 Messages, names and system files work as in milestone 10, jobs and
 programs as in milestone 9. Their READMEs describe them.
-  New here: USERADM, User Administration, with messages PUS001 to PUS018,
-  and PJL038. The core uses disk blocks 0 to 103.
+  New here: PJL039 to PJL042. The core uses disk blocks 0 to 103.
 
 Halt codes
   600D  the operator typed HALT
@@ -176,20 +210,20 @@ Halt codes
   C0E2  the console reported an error
 
 Files
-  In this folder
-     system.disk              a ready-to-run disk
-     milestone14.cnf          the Hercules configuration
-     syscore.deck             the core as cards, to IPL from the reader
-     copy, sort, hello,
-     guess, oops  .deck       the programs as cards
-     demo.job, paper.job      the sample jobs
-  In the folder source
-     syscore.asm              the core
-     copy, sort, hello,
-     guess, oops  .asm        the programs
-     messages.txt             the explanations
-     edithelp.txt             the help for the editor
-     mkdeck.py, mkprog.py     make the card decks
+  syscore.deck                the core, as an IPL deck
+  system.disk                 a ready-to-run disk
+  milestone15.cnf             the Hercules configuration
+  messages.txt                the explanations
+  edithelp.txt                the help for the editor
+  demo.job, paper.job,
+  diary.job                   the sample jobs
+  copy, sort, hello,
+  guess, oops                 programs: .deck cards
+
+  In the folder source, beside this one
+  *.asm                       the assembler source of all of these
+  mkdeck.py                   makes the IPL deck
+  mkprog.py                   makes a program deck
 
 To rebuild the core, from the folder source (needs Python 3 and SATK,
 https://github.com/s390guy/SATK):

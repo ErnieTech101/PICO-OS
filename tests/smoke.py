@@ -14,8 +14,8 @@ import tempfile
 import time
 from pathlib import Path
 
-CONFIG = "milestone14.cnf"
 RUN = Path(__file__).resolve().parent.parent / "run"
+CONFIG = next(RUN.glob("*.cnf")).name
 
 # What to type at the terminal, and what the screen must then show
 STEPS = [
@@ -25,6 +25,7 @@ STEPS = [
     ("list", r"PICO1\.CORE"),
     ("explain pus001", "PUS001"),
     ("run hello", "Hello from a program"),
+    ("submit diary explain", None),
     ("save notes", None),
     ("My first file", None),
     (".", None),
@@ -82,7 +83,7 @@ def main():
         changed = re.sub(r"(?m)^CNSLPORT\s+\d+", "CNSLPORT %d" % port, config)
         (work / CONFIG).write_text(changed)
         (work / "start.rc").write_text(
-            "ipl 120\npause 3\n/adduser anna\npause 40\n"
+            "ipl 120\npause 3\n/adduser anna\npause 50\n"
             "/halt\npause 2\nquit\n")
         with open(work / "console.log", "w") as log:
             hercules = subprocess.Popen(
