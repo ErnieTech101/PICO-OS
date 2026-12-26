@@ -16,7 +16,7 @@ To keep the files from your milestone 13 instead
                                  /halt
                                  ipl 120
   3. Bring in the new explanations:
-        devinit 000c messages.txt ascii
+        devinit 000c ../source/messages.txt ascii
         /load pico1.messages.text
   4. Then go on with step 3 above. Add the user DAVE to get at the files
      whose names begin with DAVE.
@@ -176,22 +176,26 @@ Halt codes
   C0E2  the console reported an error
 
 Files
-  syscore.asm, .lst, .deck    the core: source, listing and IPL deck
-  system.disk                 a ready-to-run disk
-  milestone14.cnf             the Hercules configuration
-  messages.txt                the explanations
-  edithelp.txt                the help for the editor
-  demo.job, paper.job         the sample jobs
-  copy, sort, hello,
-  guess, oops                 .asm source, .lst listing, .deck cards
-  mkdeck.py                   makes the IPL deck
-  mkprog.py                   makes a program deck
+  In this folder
+     system.disk              a ready-to-run disk
+     milestone14.cnf          the Hercules configuration
+     syscore.deck             the core as cards, to IPL from the reader
+     copy, sort, hello,
+     guess, oops  .deck       the programs as cards
+     demo.job, paper.job      the sample jobs
+  In the folder source
+     syscore.asm              the core
+     copy, sort, hello,
+     guess, oops  .asm        the programs
+     messages.txt             the explanations
+     edithelp.txt             the help for the editor
+     mkdeck.py, mkprog.py     make the card decks
 
-To rebuild the core (needs Python 3 and SATK,
+To rebuild the core, from the folder source (needs Python 3 and SATK,
 https://github.com/s390guy/SATK):
   python <SATK>/tools/asma.py -t s390 -d -i syscore.img -l syscore.lst
          syscore.asm                       (all on one line)
-  python mkdeck.py syscore.img syscore.deck
+  python mkdeck.py syscore.img ../run/syscore.deck
 To rebuild a program:
   python <SATK>/tools/asma.py -t s390 -d -i copy.img -l copy.lst copy.asm
-  python mkprog.py copy.img copy.deck
+  python mkprog.py copy.img ../run/copy.deck

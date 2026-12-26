@@ -1,0 +1,13 @@
+# Background reading
+
+## Inside the disk
+
+This map shows how PICO/OS lays out its disk. It was drawn for **milestone 7**. The idea is still the same, but the numbers have changed as the system grew:
+
+| | Milestone 7 | Milestone 14 |
+|---|---|---|
+| The system | Blocks 0 to 16 | Blocks 0 to 55 and 72 to 103 |
+| The file list | Blocks 64 to 71, 32 bytes for each file | Blocks 56 to 71, 64 bytes for each file |
+| Your files | From block 72 | From block 104 |
+
+![Map of the PICO/OS disk at milestone 7](images/system-disk-map.png)
