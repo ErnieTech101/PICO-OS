@@ -1,6 +1,6 @@
 # Website and background reading
 
-`index.html`, `style.css` and the drawings in `images` are the PICO/OS website. It is one plain page, with nothing to build: change the text in `index.html` and that is all. To look at it on your PC, double-click `index.html`.
+`index.html`, `style.css`, `tips.js` (the quick explainers) and the drawings in `images` are the PICO/OS website. It is one plain page, with nothing to build: change the text in `index.html` and that is all. To look at it on your PC, double-click `index.html`.
 
 ## Inside the disk
 

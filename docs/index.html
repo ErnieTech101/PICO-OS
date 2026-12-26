@@ -64,11 +64,11 @@
   <h2>1. About PICO/OS</h2>
   <div class="cols">
     <p>A mainframe is a large computer built to serve many people at once. Banks, airlines and governments have run on them since the 1960s. Few people ever get to sit at one.</p>
-    <p>PICO/OS lets you try. It is a complete operating system for a mainframe, but a tiny one: small enough that you can follow what is going on. A free program called Hercules plays the part of the machine, so all of it fits on your PC.</p>
+    <p>PICO/OS lets you try. It is a complete <button type="button" class="tip" data-tip="system">operating system</button> for a mainframe, but a tiny one: small enough that you can follow what is going on. A free program called Hercules plays the part of the machine, so all of it fits on your PC.</p>
     <h3>What you can do with it</h3>
     <ul>
-      <li>Start a mainframe, which is called an IPL</li>
-      <li>Log on at a 3270 terminal, with a name and password</li>
+      <li>Start a mainframe, which is called an <button type="button" class="tip" data-tip="ipl">IPL</button></li>
+      <li>Log on at a <button type="button" class="tip" data-tip="terminal">3270 terminal</button>, with a name and password</li>
       <li>Write and change files in a full-screen editor</li>
       <li>Run jobs that explain each step as they go</li>
       <li>Write programs of your own in a small REXX</li>
@@ -121,9 +121,9 @@
     <div>
       <h3 id="first">The first time</h3>
       <ol class="steps">
-        <li>Double-click <kbd>pico-os.bat</kbd>. Hercules opens, and starts PICO/OS by itself. This window is the console of the machine. Leave it open.<br><small>On Linux and macOS, type <kbd>sh pico-os.sh</kbd>.</small></li>
+        <li>Double-click <kbd>pico-os.bat</kbd>. Hercules opens, and starts PICO/OS by itself. This window is the <button type="button" class="tip" data-tip="console">console</button> of the machine. Leave it open.<br><small>On Linux and macOS, type <kbd>sh pico-os.sh</kbd>.</small></li>
         <li>In the console window, add yourself. Choose a name of at most 8 letters or digits.<br><kbd>/adduser myname</kbd></li>
-        <li>On the PC, double-click <kbd>terminal.wc3270</kbd>.<br><small>With another terminal program, connect to localhost, port 3270.</small></li>
+        <li>On the PC, double-click <kbd>terminal.wc3270</kbd>.<br><small>With another terminal program, connect to <button type="button" class="tip" data-tip="localhost">localhost</button>, port 3270.</small></li>
         <li>Type your name and press Enter. Choose a password, and type it twice. It does not show.</li>
         <li>Look around:<br><kbd>explain topics</kbd><br><kbd>list</kbd><br><kbd>run guess</kbd></li>
       </ol>
@@ -144,11 +144,11 @@
   <p class="wide">A mainframe knows its devices by number, not by letter. These are the ones that PICO/OS uses. Hercules plays all of them.</p>
   <div class="devices">
     <article><h3>Console, 0009</h3><img src="images/console.svg" alt="Drawing of a typewriter on a desk"><p>Where the operator sits. The console can do everything, even stop the system. Once it was a typewriter on a desk. Here, it is the Hercules window.</p></article>
-    <article><h3>Card reader, 000C</h3><img src="images/reader.svg" alt="Drawing of a card reader with a deck of cards"><p>One punched card holds one line of text, 80 characters. The reader brings files from your PC into PICO/OS. Hercules makes the cards for you.</p></article>
-    <article><h3>Printer, 000E</h3><img src="images/printer.svg" alt="Drawing of a line printer with paper"><p>A line printer, with 132 characters in a line. Its paper is the file <kbd>printer.txt</kbd> on your PC.</p><p><b>Note:</b> Hercules empties that file at each start. Copy it first if you want to keep it.</p></article>
+    <article><h3>Card reader, 000C</h3><img src="images/reader.svg" alt="Drawing of a card reader with a deck of cards"><p>One <button type="button" class="tip" data-tip="card">punched card</button> holds one line of text, 80 characters. The reader brings files from your PC into PICO/OS. Hercules makes the cards for you.</p></article>
+    <article><h3>Printer, 000E</h3><img src="images/printer.svg" alt="Drawing of a line printer with paper"><p>A <button type="button" class="tip" data-tip="printer">line printer</button>, with 132 characters in a line. Its paper is the file <kbd>printer.txt</kbd> on your PC.</p><p><b>Note:</b> Hercules empties that file at each start. Copy it first if you want to keep it.</p></article>
     <article><h3>Disk, 0120</h3><img src="images/disk.svg" alt="Drawing of a disk unit"><p>PICO/OS and all your files live here. Mainframe people call a disk DASD, and say &ldquo;dazdee&rdquo;. Yours is the file <kbd>system.disk</kbd>.</p></article>
     <article><h3>Terminals, 0200 and up</h3><img src="images/terminal.svg" alt="Drawing of a display terminal and keyboard"><p>A 3270 sends a whole screen at a time, when you press Enter or a PF key. PF1 is F1 on your keyboard, PF2 is F2, and so on.</p></article>
-    <article><h3>Processor</h3><img src="images/processor.svg" alt="Drawing of a processor cabinet"><p>It does the work, one instruction after another. Yours has 16 million characters of memory and follows a design called ESA/390.</p></article>
+    <article><h3>Processor</h3><img src="images/processor.svg" alt="Drawing of a processor cabinet"><p>It does the work, one instruction after another. Yours has 16 million characters of memory and follows a design called <button type="button" class="tip" data-tip="esa">ESA/390</button>.</p></article>
   </div>
 </section>
 
@@ -161,7 +161,7 @@
         <tr><td><kbd>explain topics</kbd></td><td>what you can ask about</td></tr>
         <tr><td><kbd>explain ipl</kbd></td><td>a word</td></tr>
         <tr><td><kbd>explain pcr002</kbd></td><td>a message</td></tr>
-        <tr><td><kbd>explain 600d</kbd></td><td>a halt code</td></tr>
+        <tr><td><kbd>explain 600d</kbd></td><td>a <button type="button" class="tip" data-tip="halt">halt code</button></td></tr>
         <tr><td><kbd>explain</kbd></td><td>the last warning or error you saw</td></tr>
       </table>
     </div>
@@ -285,5 +285,19 @@ The first 25 prime numbers:
   <p><a href="#cover">Back to the cover</a></p>
 </footer>
 
+<!-- Quick explainers. To add one, write a new template here, and mark the word
+     in the text: <button type="button" class="tip" data-tip="NAME">word</button> -->
+<template id="tip-system"><b>Operating system</b> The program that looks after the machine and runs all other programs. Windows and Linux are operating systems too.</template>
+<template id="tip-ipl"><b>IPL</b> Initial program load. It is the mainframe&rsquo;s word for booting: reading the system from the disk and starting it.</template>
+<template id="tip-terminal"><b>3270 terminal</b> A screen and keyboard connected to a mainframe. Yours is a program on your PC that behaves like one.</template>
+<template id="tip-console"><b>Console</b> The place where the operator sits: the person who starts, watches and stops the machine.</template>
+<template id="tip-localhost"><b>localhost</b> The name every PC has for itself. The terminal and the mainframe are both on your PC, so they connect to each other there.</template>
+<template id="tip-card"><img src="images/card.svg" alt="A punched card with HELLO WORLD in its holes"><b>Punched card</b> A stiff paper card with 80 columns. The holes in a column stand for one letter or digit. This one says HELLO WORLD.</template>
+<template id="tip-printer"><b>Line printer</b> A printer that prints a whole line at once, instead of one letter after another.</template>
+<template id="tip-esa"><b>ESA/390</b> Enterprise Systems Architecture/390, a mainframe design that IBM introduced in 1990.</template>
+<template id="tip-halt"><b>Halt code</b> When PICO/OS has stopped, it cannot write messages any more. So it leaves four digits behind that say why, such as 600D for &ldquo;good&rdquo;.</template>
+
+<div id="tip" role="tooltip" hidden></div>
+<script src="tips.js"></script>
 </body>
 </html>
