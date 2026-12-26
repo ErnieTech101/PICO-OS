@@ -27,8 +27,8 @@
   <p class="logo">PICO/OS</p>
   <p class="file">File Number PICO1.10<br>Systems Reference Library</p>
   <div class="title">
-    <h1>A small mainframe system for your PC</h1>
-    <p>Written from scratch, to be understood</p>
+    <h1>A small IBM ESA/390 mainframe system for your PC</h1>
+    <p>Written from scratch, to be understood by the curious</p>
   </div>
   <img class="system" src="images/system.svg" alt="Line drawing: a processor connected to a console, a card reader, terminals, a disk and a printer">
   <p class="version">Milestone 18</p>
@@ -39,9 +39,9 @@
 <section class="front">
   <div>
     <h2>Preface</h2>
-    <p>This guide is for curious people of any age who have always wondered what a mainframe is and what it is like to use one. You need a PC, but you do not need to know anything about mainframes.</p>
-    <p>PICO/OS stands for Personal Interactive Control Operating System. It is still being built, and this is a first draft of its website.</p>
-    <p class="edition"><b>First Edition (December 2026)</b><br>This edition applies to PICO/OS Milestone 18. PICO/OS is a hobby project. It is not connected with any maker of computers.</p>
+    <p>This guide is for people of any age who have always wondered what a mainframe is and what it is like to use one. You only need a PC and don&rsquo;t need to know anything about mainframes to get started.</p>
+    <p>PICO/OS stands for Personal Interactive Control Operating System. It runs in Windows or Linux on a freely available IBM mainframe <button type="button" class="tip" data-tip="emulator">emulator</button> called Hercules. It is actively being built as a labor of love by long time &lsquo;Big Iron&rsquo; aficionado ErnieTech hand in hand with Claude Opus 5.6 Medium working the deep code and system integration. This is the first draft of the PICO/OS website.</p>
+    <p class="edition"><b>First Edition (December 2026)</b><br>This edition applies to PICO/OS &lsquo;Milestone 18&rsquo;. PICO/OS is a hobby project that moves forward via milestones. It is not connected with any maker of computers or software.</p>
   </div>
   <div>
     <h2>Contents</h2>
@@ -51,7 +51,7 @@
       <li class="sub"><a href="#need"><span>What you need</span><i></i>2</a></li>
       <li class="sub"><a href="#first"><span>The first time</span><i></i>2</a></li>
       <li class="sub"><a href="#slash"><span>Who gets what I type?</span><i></i>2</a></li>
-      <li><a href="#machine"><b>The machine</b><i></i>3</a></li>
+      <li><a href="#machine"><b>The machine and its many numbers</b><i></i>3</a></li>
       <li><a href="#explain"><b>Just ask: EXPLAIN</b><i></i>4</a></li>
       <li><a href="#jobs"><b>Jobs</b><i></i>5</a></li>
       <li><a href="#rexx"><b>Programs in REXX</b><i></i>6</a></li>
@@ -63,17 +63,19 @@
 <section id="intro">
   <h2>1. About PICO/OS</h2>
   <div class="cols">
-    <p>A mainframe is a large computer built to serve many people at once. Banks, airlines and governments have run on them since the 1960s. Few people ever get to sit at one.</p>
-    <p>PICO/OS lets you try. It is a complete <button type="button" class="tip" data-tip="system">operating system</button> for a mainframe, but a tiny one: small enough that you can follow what is going on. A free program called Hercules plays the part of the machine, so all of it fits on your PC.</p>
+    <p>A mainframe is a large computer built to serve many people at once. Banks, airlines and governments have run on them since the 1960s. Few people ever get to sit at a terminal connected to a mainframe let alone be in a big humming air-conditioned room with one.</p>
+    <p>While mainframe computers can run many different <button type="button" class="tip" data-tip="system">operating systems</button>, even Linux, traditionally in the business world they ran a version of an IBM OS called <button type="button" class="tip" data-tip="mvs">MVS</button> - Multiple Virtual Storage, contemporarily known as z/OS. If you have ever caught a glimpse of this, you know it looks cryptic and even undecipherable to the uninitiated.</p>
+    <p>PICO/OS lets you try your hand at mainframe operations in a friendly and unintimidating way. It is complete with all the important features but simple enough that you can have a real usable system that can tell you exactly what is going on simply by asking it to explain.</p>
+    <p>A free program called Hercules that runs on your PC plays the part of an Enterprise Systems Architecture/390 (ESA/390) mainframe computer. This was a very powerful machine introduced by IBM in 1990 and forms the platform we&rsquo;ll run PICO/OS on.</p>
     <h3>What you can do with it</h3>
     <ul>
-      <li>Start a mainframe, which is called an <button type="button" class="tip" data-tip="ipl">IPL</button></li>
-      <li>Log on at a <button type="button" class="tip" data-tip="terminal">3270 terminal</button>, with a name and password</li>
+      <li>Start (or &lsquo;boot&rsquo;) a mainframe, which is called an <button type="button" class="tip" data-tip="ipl">IPL</button> - Initial Program Load</li>
+      <li>Log on from your PC via an emulated <button type="button" class="tip" data-tip="terminal">3270 terminal</button>, with your user ID and password</li>
       <li>Write and change files in a full-screen editor</li>
       <li>Run jobs that explain each step as they go</li>
-      <li>Write programs of your own in a small REXX</li>
-      <li>Print, on paper that is a file on your PC</li>
-      <li>Ask it to explain a word, a message or a code</li>
+      <li>Write programs of your own in a small REXX programming environment</li>
+      <li>Virtually print to an output file on your PC</li>
+      <li>Ask PICO/OS to explain a word, a message or a code - and it will!</li>
     </ul>
   </div>
   <figure class="crt" role="img" aria-label="The welcome screen of PICO/OS" tabindex="0"><pre> PICO/OS     Terminal 0200     Volume PICRES                 2026-12-26  13:51
@@ -111,17 +113,17 @@
       <p>Install these first. You only need to do this once.</p>
       <dl>
         <dt>Hercules</dt>
-        <dd>The free program that plays the mainframe. <a href="https://sdl-hercules-390.github.io/html/">Hercules home page</a></dd>
+        <dd>The free program that plays the mainframe. <a href="https://sdl-hercules-390.github.io/html/">Hercules home page</a>This is actually a lot easier than you&rsquo;d expect. There is no installation process. Just download the Hercules emulator for your platform (Win or Linux) and extract it to a directory of your choice. Everything will run right from that directory.</dd>
         <dt>A 3270 terminal program</dt>
-        <dd>On Windows, wc3270 is a good free one. On Linux and macOS, the same page has c3270 and x3270. <a href="https://sourceforge.net/projects/x3270/">wc3270 and x3270 project page</a></dd>
+        <dd>On Windows, wc3270 is a good free one. On Linux and macOS, the same page has c3270 and x3270. <a href="https://sourceforge.net/projects/x3270/">wc3270 and x3270 project page</a>Mainframes communicated with their users via a 3270 terminal. A normal Windows, Linux or macOS terminal won&rsquo;t work as IBM mainframes don&rsquo;t use ASCII character encoding. They use <button type="button" class="tip" data-tip="ebcdic">EBCDIC</button> and the 3270 emulators support that coding.</dd>
         <dt>PICO/OS</dt>
-        <dd>On the project page, choose <b>Code</b>, then <b>Download ZIP</b>. Unpack it, and open the folder <b>run</b>. <a href="https://github.com/ErnieTech101/PICO-OS">PICO/OS project page</a></dd>
+        <dd>On the project page, choose <b>Code</b>, then <b>Download ZIP</b> and unpack it into the same directory where you put Hercules. <a href="https://github.com/ErnieTech101/PICO-OS">PICO/OS project page</a></dd>
       </dl>
     </div>
     <div>
       <h3 id="first">The first time</h3>
       <ol class="steps">
-        <li>Double-click <kbd>pico-os.bat</kbd>. Hercules opens, and starts PICO/OS by itself. This window is the <button type="button" class="tip" data-tip="console">console</button> of the machine. Leave it open.<br><small>On Linux and macOS, type <kbd>sh pico-os.sh</kbd>.</small></li>
+        <li>In the PICO/OS folder, open the folder <b>run</b> and double-click <kbd>pico-os.bat</kbd>. Hercules opens, and starts PICO/OS by itself. This window is the <button type="button" class="tip" data-tip="console">console</button> of the machine. Leave it open.<br><small>On Linux and macOS, type <kbd>sh pico-os.sh</kbd>.</small></li>
         <li>In the console window, add yourself. Choose a name of at most 8 letters or digits.<br><kbd>/adduser myname</kbd></li>
         <li>On the PC, double-click <kbd>terminal.wc3270</kbd>.<br><small>With another terminal program, connect to <button type="button" class="tip" data-tip="localhost">localhost</button>, port 3270.</small></li>
         <li>Type your name and press Enter. Choose a password, and type it twice. It does not show.</li>
@@ -130,8 +132,9 @@
       <p>To stop, type <kbd>/halt</kbd> in the console window, and then <kbd>quit</kbd>.</p>
     </div>
   </div>
-  <h3 id="slash">Who gets what I type?</h3>
-  <p class="wide">In the console window you talk to two at a time: Hercules, which is the machine, and PICO/OS, which is the system that runs on it. The slash decides. At a terminal you only talk to PICO/OS, and never need a slash.</p>
+  <h3 id="slash">Who gets what I type, Hercules or PICO/OS? There is a difference!</h3>
+  <p class="wide">In the Hercules console window you can talk to both at a time: Hercules, which is the machine, and PICO/OS, which is the system that runs on it. The forward slash decides. At a terminal you only talk to PICO/OS, and never need a slash.</p>
+  <p class="wide">That is intentional. Users use the 3270 terminals and administrators/operators use the Console.</p>
   <div class="fork">
     <p><kbd>/list</kbd><span>With a slash</span><b>PICO/OS</b></p>
     <p><kbd>ipl 120</kbd><span>Without a slash</span><b>Hercules</b></p>
@@ -140,10 +143,10 @@
 </section>
 
 <section id="machine">
-  <h2>3. The machine</h2>
-  <p class="wide">A mainframe knows its devices by number, not by letter. These are the ones that PICO/OS uses. Hercules plays all of them.</p>
+  <h2>3. The machine and its many numbers</h2>
+  <p class="wide">Unlike PCs, a mainframe knows its devices by number, not by name. These are the ones that PICO/OS uses. Hercules works with all of them.</p>
   <div class="devices">
-    <article><h3>Console, 0009</h3><img src="images/console.svg" alt="Drawing of a typewriter on a desk"><p>Where the operator sits. The console can do everything, even stop the system. Once it was a typewriter on a desk. Here, it is the Hercules window.</p></article>
+    <article><h3>Console, 0009</h3><img src="images/console.svg" alt="Drawing of a typewriter on a desk"><p>Where the operator sits. The console can do everything, even stop the system. Once it was a typewriter on a desk. Here, it is in the Hercules window.</p></article>
     <article><h3>Card reader, 000C</h3><img src="images/reader.svg" alt="Drawing of a card reader with a deck of cards"><p>One <button type="button" class="tip" data-tip="card">punched card</button> holds one line of text, 80 characters. The reader brings files from your PC into PICO/OS. Hercules makes the cards for you.</p></article>
     <article><h3>Printer, 000E</h3><img src="images/printer.svg" alt="Drawing of a line printer with paper"><p>A <button type="button" class="tip" data-tip="printer">line printer</button>, with 132 characters in a line. Its paper is the file <kbd>printer.txt</kbd> on your PC.</p><p><b>Note:</b> Hercules empties that file at each start. Copy it first if you want to keep it.</p></article>
     <article><h3>Disk, 0120</h3><img src="images/disk.svg" alt="Drawing of a disk unit"><p>PICO/OS and all your files live here. Mainframe people call a disk DASD, and say &ldquo;dazdee&rdquo;. Yours is the file <kbd>system.disk</kbd>.</p></article>
@@ -288,6 +291,9 @@ The first 25 prime numbers:
 <!-- Quick explainers. To add one, write a new template here, and mark the word
      in the text: <button type="button" class="tip" data-tip="NAME">word</button> -->
 <template id="tip-system"><b>Operating system</b> The program that looks after the machine and runs all other programs. Windows and Linux are operating systems too.</template>
+<template id="tip-emulator"><b>Emulator</b> A program that plays the part of a machine, so well that other programs cannot tell the difference.</template>
+<template id="tip-mvs"><b>MVS</b> The large operating system that many companies have run on their IBM mainframes since the 1970s.</template>
+<template id="tip-ebcdic"><b>EBCDIC</b> The mainframe&rsquo;s alphabet. In a computer, each letter is a number. In EBCDIC the letter A is 193, while on a PC it is 65.</template>
 <template id="tip-ipl"><b>IPL</b> Initial program load. It is the mainframe&rsquo;s word for booting: reading the system from the disk and starting it.</template>
 <template id="tip-terminal"><b>3270 terminal</b> A screen and keyboard connected to a mainframe. Yours is a program on your PC that behaves like one.</template>
 <template id="tip-console"><b>Console</b> The place where the operator sits: the person who starts, watches and stops the machine.</template>
