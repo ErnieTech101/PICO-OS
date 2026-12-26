@@ -26,6 +26,7 @@ STEPS = [
     ("explain pus001", "PUS001"),
     ("run hello", "Hello from a program"),
     ("submit diary explain", None),
+    ("rexx primes 25", r"\b23\b"),
     ("save notes", None),
     ("My first file", None),
     (".", None),

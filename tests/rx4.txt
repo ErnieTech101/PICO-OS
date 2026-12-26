@@ -1,0 +1,6 @@
+=====
+rexx @
+-----
+say 'x'
+say 'this is a very long line, really much too long, longer than 80 characters'  || 'x'
+-----

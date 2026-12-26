@@ -55,6 +55,18 @@ PCR013E  THERE IS NO EXPLANATION OF
 PICO1.MESSAGES.TEXT does not mention that number. Check it again. If a
 program of your own sent it, you can add it to the file.
 
+PCR014E  TOO MANY PROGRAMS INSIDE EACH OTHER
+A REXX program can start another one with a command, and that one another,
+but no deeper than this. Does your program start itself?
+
+PCR015E  THAT COMMAND DOES NOT WORK IN A PROGRAM
+SUBMIT, EDIT, LOGOFF, PASSWORD and HALT are for people only. Type them
+yourself, when the program has ended.
+
+PCR016E  THE FILE IS TOO BIG FOR THIS PROGRAM
+The program has no room for all of it. A REXX program can have at most
+16384 characters. Try a shorter file.
+
 PCR900S  PROGRAM CHECK, or another failure
 The machine found an instruction it could not carry out. The lines below
 it show the PSW, which holds the address, and all 16 registers.
@@ -222,6 +234,11 @@ They hold the core and the file list. Your files come after them.
 PDS037I  SYSTEM FILES ARE NOW PICO1
 The disk came from milestone 9. Files that began with SYS now begin with
 PICO1, and the volume is called PICRES. Your own files are as they were.
+
+PDS038E  A LINE HAS MORE THAN 80 CHARACTERS
+The file on your PC has a line that is too long for a punched card, so
+nothing was saved. Break the long line in two and load the file again. In
+a REXX program, end the first part with a comma.
 
 PED001E  USE EDIT LIKE THIS: EDIT NOTES
 EDIT needs the name of a file. If the file does not exist, EDIT makes it.
@@ -461,6 +478,125 @@ The SYSIN file or data has no lines. SORT returns 4.
 
 PTL005E  SORT: MORE THAN 400 LINES
 SORT keeps every line in its own 64K, which holds 400. SORT returns 8.
+
+PRX messages come from REXX. They show the number of the line, and then the
+line itself.
+
+PRX001E  USE REXX LIKE THIS: REXX HELLO
+REXX needs the name of a file whose type is REXX, like
+DAVE.HELLO.REXX. Words after the name go to the program, which reads
+them with ARG.
+
+PRX010E  A QUOTE HAS NO PARTNER
+Text begins and ends with the same quote, on the same line:  'Hello'
+For a quote inside the text, use the other kind:  "It's me"
+
+PRX011E  A COMMENT HAS NO END
+A comment begins with /* and ends with */  This one starts on the line
+shown, and the end is missing.
+
+PRX012E  THIS NEEDS A THEN
+IF and WHEN are followed by THEN, on the same line or the next:
+  IF x = 3 THEN SAY 'three'
+
+PRX013E  THIS THEN OR ELSE HAS NO IF
+Between IF and ELSE there can be only one instruction. If you need more,
+put them between DO and END:
+  IF x = 3 THEN DO ... END
+  ELSE SAY 'not three'
+
+PRX014E  THIS END HAS NO DO OR SELECT
+There is an END too many. Or an IF, just before it, still waits for
+something to do.
+
+PRX015E  THIS HAS NO END
+Every DO and every SELECT needs an END of its own. If you indent the
+lines in between, it is easier to see which one is missing.
+
+PRX016E  WHEN AND OTHERWISE NEED A SELECT
+They only work between SELECT and END. If you need more than one
+instruction after THEN, put them between DO and END.
+
+PRX017E  A ) IS MISSING
+Each ( needs a ) to go with it.
+
+PRX018E  A VALUE IS MISSING
+Something should follow, such as a number, a text in quotes or the name
+of a variable. It can also be a sign that REXX does not know.
+
+PRX019E  I DO NOT UNDERSTAND THE LAST PART
+The first part of the line is fine, but then comes something that does
+not fit. Is a quote, a comma or an operator missing? This REXX is a small
+one: a book may show things that it cannot do.
+
+PRX020E  I NEED A NUMBER HERE
+You cannot calculate with a text. A variable that has no value yet is a
+text too: its own name. DATATYPE(x) tells you what x is.
+
+PRX021E  I NEED A WHOLE NUMBER HERE
+This only works with a number like 3, not with 3.5. TRUNC(x) takes the
+digits after the point away.
+
+PRX022E  YOU CANNOT DIVIDE BY ZERO
+Not even a mainframe can. Look at the value after / or % or //
+
+PRX023E  THE NUMBER IS TOO LONG
+Numbers can have 15 digits here.
+
+PRX024E  I NEED 1 OR 0 HERE: TRUE OR FALSE
+IF, WHEN, WHILE and UNTIL need a comparison, like  x > 3  whose result is
+1 if it is true and 0 if it is false.
+
+PRX025E  I DO NOT KNOW THIS FUNCTION
+A name with a ( right after it is a function. The ones that this REXX
+knows are: ABS COPIES DATATYPE DATE LEFT LENGTH MAX MIN POS RANDOM REVERSE
+RIGHT STRIP SUBSTR TIME TRANSLATE TRUNC UPPER WORD WORDS
+
+PRX026E  THESE VALUES DO NOT FIT THE FUNCTION
+There are too many values between the ( and the ) or too few, or one of
+them makes no sense, like a length below zero.
+
+PRX027E  ** NEEDS A WHOLE NUMBER FROM 0 TO 999
+2**3 means 2 times 2 times 2. The number after ** says how many times.
+
+PRX028E  LEAVE AND ITERATE ONLY WORK IN A LOOP
+LEAVE ends a loop, and ITERATE begins its next round. Here there is no
+DO that repeats.
+
+PRX029E  THERE IS NO SUCH LABEL
+CALL needs the name of a label: a name with a colon after it, such as
+  sub:   on a line of its own. The part of the program after it ends with
+RETURN.
+
+PRX030E  I NEED THE NAME OF A VARIABLE HERE
+A name begins with a letter. It cannot begin with a digit or a period.
+
+PRX031E  USE PARSE PULL, ARG OR VAR
+PARSE PULL x reads a line, PARSE ARG x takes what was typed after the
+name of the program, and PARSE VAR y x takes the words of y.
+
+PRX032E  THE NAME IS TOO LONG
+A name can have 50 characters, and 98 after the values have been put in
+after its periods.
+
+PRX033E  A COMMAND HAS AT MOST 80 CHARACTERS
+The line is not a REXX instruction, so it goes to PICO/OS as a command.
+Make it shorter.
+
+PRX034E  TOO MANY THINGS INSIDE EACH OTHER
+REXX has room for 20 levels of DO, IF, SELECT or CALL. Does a part of the
+program CALL itself without an end? Or is a LEAVE missing?
+
+PRX035E  I HAVE RUN OUT OF MEMORY
+The variables have about 11000 characters together, and a single line can
+work with 6000.
+
+PRX036E  THE PROGRAM IS TOO LONG
+A program can have about 640 instructions. Cut it in two, and let the
+first one start the second:  'REXX PART2'
+
+PRX037E  THIS IS NOT COMPLETE
+The program ends where THEN or ELSE still needs something to do.
 
 PUS001I  YOU ARE LOGGED ON
 You can work now. When you have finished, type LOGOFF.

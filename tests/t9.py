@@ -18,7 +18,7 @@ go('f',['ipl 000c','/list','/save x','/x','/.','/delete f001.text','/save x','/x
 go('d',S+['/disk']+J('dd2.job')+J('dd3.job')+['/list'],'small.disk')
 go('r',S+L('t_br14','t-br14')+L('t_priv','t-priv')+['/run t-br14','/run t-priv','/user carol','/install','/halt','ipl 120','/user','/run hello','/disk','/write 100 Hello','/read 100','/write 71 x','/write 72 y','/write 300 Hi there','/read 300','/read 4096','/time','/wait 1','/mem 2000000','/echo hi','/format yes','/user','/install','/halt'])
 go('r2',['ipl 000c','/crash'])
-go('mk',['ipl 000c','/format yes','/install']+MSG+HLP+L('copy','pico1.copy.prog')+L('sort','pico1.sort.prog')+L('hello','pico1.hello.prog')+L('guess','pico1.guess.prog')+['devinit 000c demo.job ascii','/load demo.job','devinit 000c paper.job ascii','/load paper.job','devinit 000c diary.job ascii','/load diary.job','/delete pico1.log','/list','/halt'])
+go('mk',['ipl 000c','/format yes','/install']+MSG+HLP+L('copy','pico1.copy.prog')+L('sort','pico1.sort.prog')+L('hello','pico1.hello.prog')+L('guess','pico1.guess.prog')+L('rexx','pico1.rexx.prog')+[x for n in('hello','primes','letter') for x in(f'devinit 000c {n}.rexx ascii',f'/load pico1.{n}.rexx')]+['devinit 000c demo.job ascii','/load demo.job','devinit 000c paper.job ascii','/load paper.job','devinit 000c diary.job ascii','/load diary.job','/delete pico1.log','/list','/halt'])
 go('up9',['ipl 000c','/list','/install','/list','/halt','ipl 120','/list','/run copy','/submit demo']+MSG+['/explain','/log','/halt','ipl 120','/log 5'],'m9.disk')
 go('x',['ipl 000c','/explain','/format yes']+['/explain pds010']+MSG+['/explain pds010e','/explain PJL036','/explain','/xyz','/explain','/explain zzz999','/explain ab','/delete pico1.core','/install','/delete pico1.core','/save pico1.core','/a','/.','/show pico1.core','/show pico1.log','/list','/delete pico1.log','/list','/time','/list','/log 3','/user bob','/show pico1.log','/run hello','/crash'])
 go('w',['ipl 000c','/list','/time','/list','/show pico1.log','/halt'],'big.disk')
@@ -27,7 +27,7 @@ if __name__=='__main__':
     import glob
     for g in G:
         for v in '34':
-            for f in glob.glob('*.job')+['messages.txt','edithelp.txt']: shutil.copy(f,f't/{g}{v}')
+            for f in glob.glob('*.job')+['hello.rexx','primes.rexx','letter.rexx']+['messages.txt','edithelp.txt']: shutil.copy(f,f't/{g}{v}')
     # the 3.13 copies all at once, then the 4.x ones two at a time
     ps=[start(g,'3') for g in G]; [p.wait() for p in ps]
     from concurrent.futures import ThreadPoolExecutor as X

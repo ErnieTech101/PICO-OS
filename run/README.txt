@@ -1,31 +1,139 @@
-PICO/OS MILESTONE 15: jobs that explain themselves
+PICO/OS MILESTONE 16: a small REXX
 
 Quick start (Hercules 3.x or 4.x, from this folder)
-  1. hercules -f milestone15.cnf
+  1. hercules -f milestone16.cnf
   2. At the Hercules prompt, type:  ipl 120
   3. Still there, add yourself:     /adduser dave
   4. Connect your 3270 emulator to host  localhost , port 3270 .
   5. Type  dave  and press Enter. Choose a password, and type it twice.
      It does not show.
-  6. Type:                          submit diary explain
+  6. Type:                          rexx hello
+                                    rexx primes
+                                    rexx letter
+     The letter comes out on the printer: open printer.txt to see it.
 
-To keep the files from your milestone 14 instead
+To keep the files from your milestone 15 instead
   1. Copy system.disk from that folder into this one, in place of the
      one here. Keep the original as a backup. Older disks work as well.
-  2. Start Hercules, then type:  ipl 00c
-                                 /install
-                                 /halt
-                                 ipl 120
-  3. Bring in the new explanations and the new sample job:
+  2. Start Hercules, then type, one line at a time:
+        ipl 00c
+        /install
+        /halt
+        ipl 120
+  3. Bring in REXX, the new explanations and the three samples:
+        devinit 000c rexx.deck ebcdic
+        /load pico1.rexx.prog
         devinit 000c messages.txt ascii
         /load pico1.messages.text
-        devinit 000c diary.job ascii
-        /load diary.job
-     Your users and their passwords are still there. From milestone 13
-     or older, add yourself with  /adduser dave  and see the READMEs in
-     between for the other files to load again.
-  4. Do not go back to milestone 13 or older with this disk: they know
-     nothing of users, and would let anyone do anything.
+        devinit 000c hello.rexx ascii
+        /load pico1.hello.rexx
+        devinit 000c primes.rexx ascii
+        /load pico1.primes.rexx
+        devinit 000c letter.rexx ascii
+        /load pico1.letter.rexx
+     Your files, users and passwords are still there. From an older
+     milestone, see the READMEs in between for other files to load.
+
+REXX, for programs of your own
+  Write one:         edit hello2.rexx
+  Run it:            rexx hello2
+  With some text:    rexx primes 25
+  REXX looks for your own program first, then for one of PICO1. To change
+  a sample, begin with  show pico1.primes.rexx  and type in your own.
+  Capitals make no difference, except inside quotes.
+
+  A first program
+        /* Between these signs is a remark */
+        SAY 'What is your name?'
+        PULL name
+        IF name = '' THEN name = 'STRANGER'
+        DO 3
+           SAY 'Hello,' name
+        END
+
+  Talking and listening
+     SAY 'Hello' name            write a line on the screen
+     PRINT 'Hello' name          write a line on the paper. This one is our
+                                 own: other REXXes do not have it. The
+                                 paper comes out when the program ends.
+     PULL x                      read a line, in capitals
+     PULL first second rest      a word for each, and the last one gets
+                                 what is left. A period skips a word.
+     ARG x                       what was typed after the program's name
+     PARSE PULL x                like PULL, but leave the small letters
+     PARSE ARG x                 like ARG, the same way
+     PARSE VAR y first rest      cut the text of y into words
+
+  Remembering
+     total = 5                   total is a variable. One that has no
+                                 value yet stands for its own name.
+     name.1 = 'ANNA'             a list. With i = 1, name.i is name.1
+     count. = 0                  the whole list begins at 0
+
+  Calculating
+     + - * /                     10/4 is 2.5
+     %  //                       10%4 is 2, and 10//4 is 2, what is left
+     **                          2**10 is 1024
+     A result has up to 15 digits, and that of a division 9.
+
+  Putting texts together
+     'a' 'b'                     with a blank:     a b
+     'a' || 'b'                  without:          ab
+
+  Deciding
+     IF x > 3 THEN SAY 'big'
+     ELSE SAY 'small'
+     Compare with  =  \=  >  <  >=  <=   and combine with  &  (and),
+     |  (or) and  \  (not). A 1 means true and a 0 means false.
+     SELECT
+        WHEN x = 1 THEN SAY 'one'
+        WHEN x = 2 THEN SAY 'two'
+        OTHERWISE SAY 'many'
+     END
+     More than one instruction after THEN goes between DO and END.
+
+  Repeating
+     DO 10                       ten times
+     DO i = 1 TO 10              i counts. Add  BY 2  for bigger steps.
+     DO WHILE x < 5              as long as it is true
+     DO UNTIL x = 5              until it is true, but at least once
+     DO FOREVER                  until LEAVE
+     LEAVE ends the loop. ITERATE goes on with the next round. Each DO
+     ends with END.
+
+  Parts of a program
+     CALL part                   do what follows the label  part:  until
+                                 RETURN. It shares all variables.
+     EXIT 4                      the end, with return code 4
+
+  Functions
+     LENGTH(x)  WORDS(x)  WORD(x,2)  POS('a',x)
+     LEFT(x,5)  RIGHT(x,5)  SUBSTR(x,2,3)  STRIP(x)  COPIES('-',20)
+     UPPER(x)  REVERSE(x)  DATATYPE(x)
+     ABS(n)  MIN(a,b)  MAX(a,b)  TRUNC(n,2)  RANDOM(1,6)
+     DATE()  TIME()
+
+  Commands
+     'LIST'                      a line in quotes is a PICO/OS command.
+     'SHOW NOTES'                Then RC is its return code: 0 if it went
+     IF RC = 8 THEN ...          well, 4 for a warning, 8 for an error.
+     Without quotes it often works too, but quotes are safer: in this
+     way  'PRINT NOTES'  is the command and  PRINT notes  is a line.
+     Not SUBMIT, EDIT, LOGOFF, PASSWORD or HALT.
+
+  Finding a mistake
+     TRACE ON shows each line just before it is done. TRACE OFF ends it.
+     If something is wrong, you see the line and a message such as
+     PRX022E. EXPLAIN tells you more about it.
+     Does it go on for ever? Press Reset, then PA1. On the console, type
+     ext  at the Hercules prompt.
+
+  In a job
+     //STEP1 EXEC PGM=REXX,PARM='PRIMES 25'
+
+  What it cannot do yet: read and write files, and call functions that
+  you wrote yourself. A line has at most 80 characters: end it with a comma
+  to go on in the next. A program has at most 16384 characters.
 
 PJL, the job language
   A job is a list of steps. PICO/OS does them one after the other, while
@@ -85,7 +193,7 @@ What users can do
   PICO1 files         Read and run, not change. The log and the list of
                       users cannot be read either.
   Files of others     Nothing. LIST does not even show them.
-  The same rules hold for SHOW, EDIT, PRINT, RUN, and inside jobs.
+  The same rules hold for SHOW, EDIT, PRINT, RUN, REXX and inside jobs.
 
 What only the console can do
   HALT FORMAT INSTALL WRITE READ MEM LOG CRASH ADDUSER DELUSER USERS
@@ -161,7 +269,7 @@ The editor
 
   Limits: 80 characters in a line, 10000 lines, and 32768 bytes in a
   file. PROG files and the log cannot be edited. The editor needs a 3270
-  and a machine with 4 MB of memory (milestone15.cnf gives 16).
+  and a machine with 4 MB of memory (milestone16.cnf gives 16).
   While someone is editing, the other terminals and the console wait.
 
 The screen
@@ -185,7 +293,7 @@ The keys (PF1 is F1 on most emulators, and so on)
 
 More than one terminal
   The configuration has two 3270s, 0200 and 0201. PICO/OS can use four:
-  add 0202 and 0203 to milestone15.cnf in the same way.
+  add 0202 and 0203 to milestone16.cnf in the same way.
   PICO/OS does one thing at a time. While one terminal is running a
   command, playing GUESS or editing, the others wait their turn with the
   keyboard locked, and so does the console. To free them, type  ext  at the
@@ -198,7 +306,11 @@ The console
 
 Messages, names and system files work as in milestone 10, jobs and
 programs as in milestone 9. Their READMEs describe them.
-  New here: PJL039 to PJL042. The core uses disk blocks 0 to 103.
+  New here: PRX001 to PRX037, from REXX, PCR014 to PCR016, and PDS038.
+  LOAD now says so if a line of your PC file has more than 80 characters,
+  where it used to stop reading without a word. And a program that is
+  still running when its terminal is cut off now ends when someone
+  connects there again. The core uses disk blocks 0 to 103.
 
 Halt codes
   600D  the operator typed HALT
@@ -212,11 +324,13 @@ Halt codes
 Files
   syscore.deck                the core, as an IPL deck
   system.disk                 a ready-to-run disk
-  milestone15.cnf             the Hercules configuration
+  milestone16.cnf             the Hercules configuration
   messages.txt                the explanations
   edithelp.txt                the help for the editor
   demo.job, paper.job,
   diary.job                   the sample jobs
+  hello, primes, letter       the sample REXX programs (.rexx)
+  rexx                        REXX itself: .deck cards
   copy, sort, hello,
   guess, oops                 programs: .deck cards
 
