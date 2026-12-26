@@ -1,0 +1,5 @@
+# Made while PICO/OS runs or is being built
+printer.txt
+*.img
+*.lst
+__pycache__/

@@ -1,0 +1,6 @@
+# Text files get plain line endings everywhere.
+*       text=auto eol=lf
+# Card decks and disks are binary: changing one byte would break them.
+*.deck  binary
+*.disk  binary
+*.png   binary
