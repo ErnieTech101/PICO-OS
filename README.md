@@ -51,7 +51,7 @@ Everything else is in [run/README.txt](run/README.txt): the editor, the printer,
 | [`run`](run) | Everything needed to run PICO/OS: the disk, the card decks, the Hercules configuration, the explanations and the samples |
 | [`source`](source) | The assembler source, and the tools that make the card decks |
 | [`tests`](tests) | Scripts that check a new version |
-| [`docs`](docs) | Background reading, starting with a map of the disk |
+| [`docs`](docs) | The website, and a map of the disk |
 
 ## How it grew
 
