@@ -1,0 +1,71 @@
+# Hercules types these lines for you: they put this version of PICO/OS
+# on the disk that upgrade.bat or upgrade.sh has copied.
+ipl 00c
+pause 4
+/install
+pause 3
+/halt
+pause 2
+ipl 120
+pause 4
+devinit 000c messages.txt ascii
+pause 1
+/load pico1.messages.text
+pause 2
+devinit 000c topics.txt ascii
+pause 1
+/load pico1.topics.text
+pause 2
+devinit 000c edithelp.txt ascii
+pause 1
+/load pico1.edit.text
+pause 2
+devinit 000c rexx.deck ebcdic
+pause 1
+/load pico1.rexx.prog
+pause 2
+devinit 000c copy.deck ebcdic
+pause 1
+/load pico1.copy.prog
+pause 2
+devinit 000c sort.deck ebcdic
+pause 1
+/load pico1.sort.prog
+pause 2
+devinit 000c hello.deck ebcdic
+pause 1
+/load pico1.hello.prog
+pause 2
+devinit 000c guess.deck ebcdic
+pause 1
+/load pico1.guess.prog
+pause 2
+devinit 000c hello.rexx ascii
+pause 1
+/load pico1.hello.rexx
+pause 2
+devinit 000c primes.rexx ascii
+pause 1
+/load pico1.primes.rexx
+pause 2
+devinit 000c letter.rexx ascii
+pause 1
+/load pico1.letter.rexx
+pause 2
+devinit 000c demo.job ascii
+pause 1
+/load pico1.demo.job
+pause 2
+devinit 000c paper.job ascii
+pause 1
+/load pico1.paper.job
+pause 2
+devinit 000c diary.job ascii
+pause 1
+/load pico1.diary.job
+pause 2
+devinit 000c syscore.deck ebcdic
+pause 1
+/echo THE UPGRADE IS DONE. YOUR FILES ARE STILL HERE:
+pause 1
+/list

@@ -6,23 +6,24 @@ PICO/OS (Personal Interactive Control Operating System) is a hobby project for c
 
 ![The PICO/OS welcome screen on a 3270 terminal](docs/images/welcome-screen.png)
 
-> **Work in progress.** This is milestone 17, not a finished release.
+> **Work in progress.** This is milestone 18, not a finished release.
 
 ## Try it
 
 You need two free programs:
 
-- **Hercules**, version 3.x or 4.x, which plays the part of the mainframe
+- **[Hercules](https://sdl-hercules-390.github.io/html/)**, which plays the part of the mainframe
 - **A 3270 terminal emulator**, such as [wc3270](https://sourceforge.net/projects/x3270/) on Windows
 
 Then:
 
 1. Get a copy of this repository: choose **Code**, then **Download ZIP**, and unpack it.
-2. Open a command window in the `run` folder and type `hercules -f milestone17.cnf`.
-3. At the Hercules prompt, type `ipl 120`. That starts PICO/OS from its disk.
-4. Still there, add yourself as a user, for example `/adduser anna`. The slash sends the line to PICO/OS instead of to Hercules.
-5. Connect your terminal emulator to `localhost`, port `3270`.
-6. Type your user name, press Enter, and choose a password.
+2. In the `run` folder, double-click `pico-os.bat`. On Linux and macOS, type `sh pico-os.sh`. Hercules opens and starts PICO/OS by itself. This window is the console.
+3. In the console, add yourself as a user, for example `/adduser anna`. The slash sends the line to PICO/OS instead of to Hercules.
+4. Double-click `terminal.wc3270`. With another emulator, connect to `localhost`, port `3270`.
+5. Type your user name, press Enter, and choose a password.
+
+[run/START-HERE.txt](run/START-HERE.txt) has the same steps in more detail, and says how to upgrade and what to do when something goes wrong.
 
 Now try these on the terminal:
 
@@ -37,9 +38,9 @@ Now try these on the terminal:
 | `edit notes` | Opens the full-screen editor on a new file |
 | `explain topics` | Lists everything you can ask about, in plain words |
 
-To stop, type `/halt` in the Hercules window, then `quit`.
+To stop, type `/halt` in the console, then `quit`.
 
-Everything else is in [run/README.txt](run/README.txt): the editor, the printer, users and passwords, and what to do when something goes wrong.
+Everything else is in [run/README.txt](run/README.txt): the editor, the printer, jobs, REXX, users and passwords.
 
 **Keep it private.** PICO/OS is a learning system, not a secure one. Don't reuse a password you use elsewhere, and don't open port 3270 to the internet.
 
@@ -75,5 +76,6 @@ PICO/OS was built one small step at a time, and each step is saved in the [histo
 | 15 | Jobs that can explain themselves |
 | 16 | A small REXX, for programs of your own |
 | 17 | `explain` for words, halt codes and the PSW |
+| 18 | An easy start, and an easy upgrade |
 
 Next comes a first release that anyone can try.

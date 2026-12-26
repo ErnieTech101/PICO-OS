@@ -81,7 +81,9 @@ def main():
         shutil.copytree(RUN, work)
         port = free_port()
         config = (work / CONFIG).read_text()
-        changed = re.sub(r"(?m)^CNSLPORT\s+\d+", "CNSLPORT %d" % port, config)
+        changed = re.sub(r"(?m)^CNSLPORT.*\n", "", config)
+        # It must come before the devices
+        changed = "CNSLPORT %d\n" % port + changed
         (work / CONFIG).write_text(changed)
         (work / "start.rc").write_text(
             "ipl 120\npause 3\n/adduser anna\npause 50\n"

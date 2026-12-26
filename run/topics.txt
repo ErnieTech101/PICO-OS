@@ -3,10 +3,10 @@ that comes after an empty line, and shows all lines up to the next empty
 one. You may add words of your own.
 
 TOPICS   What I can explain. Type for example  EXPLAIN IPL
- Starting and stopping   IPL  BOOT24  PSW  HALT  CODES  CORE
+ Starting and stopping   START  IPL  BOOT24  PSW  HALT  CODES  UPGRADE
  The machine             MEMORY  REGISTER  HEX  INTERRUPT  DEVICES  DASD
                          EBCDIC  KEYS
- Files                   FILES  VOLUME  PICO1  TYPES
+ Files                   FILES  VOLUME  PICO1  TYPES  CORE
  Terminals               CONSOLE  SLASH  HERCULES  3270  PFKEYS  LOCKED
  Getting work done       JOBS  DD  RC  PROGRAM  SVC  CARDS  PRINTER
  Messages                MESSAGE, or a number such as  EXPLAIN PCR002
@@ -37,7 +37,7 @@ interrupt me, am I waiting, and am I the system or just a program?
 When something interrupts, the machine puts its PSW away and takes another
 one. Afterwards it takes the first one back, and goes on where it was.
 Let me read one for you, with the digits that Hercules shows:
-  EXPLAIN PSW 020A0000 800011D6      asleep, waiting for you
+  EXPLAIN PSW 020A0000 800011DE      asleep, waiting for you
   EXPLAIN PSW 000A0000 0000600D      halted
 
 HALT     Stopping PICO/OS (on the console: /halt)
@@ -224,7 +224,7 @@ asking you anything. That is why it must say everything in advance: which
 program, which files, and where the result goes.
 You do not need one for everything: PRINT NOTES also prints. A job is
 handy for work that you do again and again.
-  EDIT DIARY.JOB            look at a sample
+  SHOW PICO1.DIARY.JOB      look at a sample
   SUBMIT DIARY EXPLAIN      run it, and see each step explained
 
 DD       Which file is it, today?
@@ -381,6 +381,20 @@ Type  ipl 120  to start again.
 
 HALTED   See HALT
 Type  EXPLAIN HALT  or  EXPLAIN CODES
+
+START    The first steps
+ 1  Start Hercules with pico-os.bat, or pico-os.sh. It IPLs by itself.
+ 2  In its window, add yourself:   /adduser dave
+ 3  Open a 3270 terminal: host localhost, port 3270.
+ 4  Type your name, and choose a password.
+ 5  Look around:  HELP  LIST  EXPLAIN TOPICS
+ 6  To stop, type  /halt  and then  quit  in the Hercules window.
+
+UPGRADE  Going to a new version
+Unpack it in a folder of its own, and run upgrade.bat or upgrade.sh there.
+It asks for your old folder, copies your disk from it, and puts the new
+version on the copy. Your files, users and passwords come along. The old
+folder does not change.
 
 BOOT     See IPL
 Type  EXPLAIN IPL  or  EXPLAIN BOOT24

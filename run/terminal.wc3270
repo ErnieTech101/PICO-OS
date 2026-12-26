@@ -1,0 +1,4 @@
+! A wc3270 session for PICO/OS. Double-click it to open a terminal.
+wc3270.hostname: localhost:3270
+wc3270.model: 4
+wc3270.autoShortcut: True

@@ -3,9 +3,10 @@ How to read a message number, such as PDS010E:
   010   its number
   E     how serious it is: I information, W warning, E error, S severe
 
-PCR001I  LOADED FROM DEVICE
-PICO/OS has started. The number is the device it was IPLed from: 000C is
-the card reader, and 0120 is the disk.
+PCR001I  WHICH MILESTONE, AND WHERE IT WAS LOADED FROM
+PICO/OS has started. The milestone is its version. Please give that number
+if you report a problem. The other number is the device it was IPLed
+from: 000C is the card reader, and 0120 is the disk.
 
 PCR002E  THAT IS NOT A COMMAND
 The first word you typed is not one that PICO/OS knows. Check the
@@ -239,7 +240,7 @@ WRITE needs a block number and some text to put there.
 PDS032E  NO SUCH BLOCK
 The number is past the end of the disk.
 
-PDS033E  BLOCKS 0 TO 103 ARE KEPT FOR THE SYSTEM
+PDS033E  BLOCKS 0 TO 129 ARE KEPT FOR THE SYSTEM
 WRITE does not touch them, because they hold the core and the file list.
 
 PDS034E  THAT BLOCK BELONGS TO A FILE
@@ -248,7 +249,7 @@ WRITE does not touch blocks that hold files. Try a high number.
 PDS035I  DISK 0120 HAS
 The size of the disk. Each block holds 512 bytes.
 
-PDS036I  BLOCKS 0 TO 103 ARE KEPT FOR THE SYSTEM
+PDS036I  BLOCKS 0 TO 129 ARE KEPT FOR THE SYSTEM
 They hold the core and the file list. Your files come after them.
 
 PDS037I  SYSTEM FILES ARE NOW PICO1
@@ -650,8 +651,8 @@ PASSWORD is for people at a 3270. The console belongs to the operator.
 PUS009E  THERE ALREADY IS A USER
 That name has been added before. USERS shows them all.
 
-PUS010I  ADDED USER
-They can log on at a 3270 now, and choose a password the first time.
+PUS010I  ADDED. NEXT, LOG ON AT A 3270 AS
+That person can log on now, and chooses a password the first time.
 Let them do that soon: until then, anyone who types the name can.
 
 PUS011I  REMOVED USER
@@ -683,3 +684,10 @@ that text is gone, so ask them first.
 PUS018E  THAT COMMAND WORKS ONLY ON THE CONSOLE
 It could stop PICO/OS, harm the disk, or show what belongs to others. The
 console is the Hercules window, where each line starts with a slash.
+
+PUS019I  NO USERS YET. ADD YOURSELF
+A 3270 lets in only people that the console has added. Type this in the
+Hercules window, with your own name, of at most 8 letters:
+  /adduser dave
+Then connect a 3270 terminal to PICO/OS, type that name, and choose a
+password.

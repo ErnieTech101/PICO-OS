@@ -1,7 +1,7 @@
-//DEMO     JOB  DAVE
+//DEMO     JOB
 //*
 //*  Step 1 sorts a list of names into a file.
-//*  Step 2 shows the file on the console.
+//*  Step 2 shows the file on your screen.
 //*
 //SORTIT   EXEC PGM=SORT
 //SYSIN    DD   *
@@ -11,8 +11,8 @@ Gene Amdahl
 Margaret Hamilton
 Fred Brooks
 /*
-//SYSOUT   DD   DSN=DAVE.PEOPLE.TEXT
+//SYSOUT   DD   DSN=PEOPLE
 //*
 //SHOWIT   EXEC PGM=COPY
-//SYSIN    DD   DSN=DAVE.PEOPLE.TEXT
+//SYSIN    DD   DSN=PEOPLE
 //SYSOUT   DD   SYSOUT=*

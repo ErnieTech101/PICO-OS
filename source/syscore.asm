@@ -11,12 +11,12 @@
 *     Block 0      24 IPL bytes and the disk loader, read into 800
 *     Block 1      a copy of memory from 200
 *     Blocks 2-55  the core, a copy of memory from 1000
-*     Blocks 72-   the rest of it, up to block 103
+*     Blocks 72-   the rest of it, up to block 129
 *
 *  Files
 *     Blocks 56-71 the file list: a heading, then 127 entries of 64
 *                  bytes. FILE, near the end, describes an entry.
-*     Blocks 104-  the files. Each one is a single unbroken run of
+*     Blocks 130-  the files. Each one is a single unbroken run of
 *                  blocks. Each line in it is a length byte, then text.
 *
 *  The parts of the system
@@ -330,6 +330,8 @@ NOVOLUME LA    2,HINT-MSGS
          LA    2,HINT2-MSGS
          LA    3,L'HINT2
          BAL   10,TELL
+         L     7,AUSERADM          If there are no users yet, say how
+         BAL   14,USRFIRST-USERADM(,7)   to add one
          LA    1,TERMINIT-TERMADM  Find the 3270s and greet them
          BAL   14,TERMGO
 *
@@ -754,8 +756,8 @@ WRITHELP LA    2,WRITEUSE-MSGS
 *  INSTALL: copy the running system to the disk, and list it there as
 *  PICO1.CORE
 *
-*  Before milestone 12, files could begin at block 72. The core needs
-*  blocks 72 to 103 now, so files there move out of the way first.
+*  Before milestone 18, files could begin at block 104, or even 72. The
+*  core needs blocks 72 to 129 now, so files there move out first.
 *
 CMDINST  BAL   11,NEEDDISK
 INSTAGN  BAL   11,READLIST
@@ -1591,9 +1593,8 @@ CMDSUB   MVC   DEFTYPE,TJOB
          LTR   8,8
          BZ    SUBCARDS
          BM    SUBBAD
-         BAL   11,FINDFILE
-         LTR   9,9
-         BZ    NOFILE
+         L     1,AJOBFILE          Theirs, or else one of PICO1
+         BALR  14,1
          USING FILE,9
          CLI   FILETYPE,0
          BNE   SHOWPROG
@@ -3231,7 +3232,7 @@ ATERMTAB DC    A(TERMTAB)
 ATERMADM DC    A(TERMADM)
 IOSID    DC    F'0'                The device we are waiting for
 DSKSIZE  DC    F'0'
-SYSLAST  DC    F'103'              The last block kept for the system
+SYSLAST  DC    F'129'              The last block kept for the system
 ADISKBUF DC    A(DISKBUF)
 DXDATA   DC    XL12'00'            From block 0, writing allowed
 DXLAST   DC    F'0'                  to here
@@ -3240,7 +3241,7 @@ LOCOP    DC    X'06',X'00',H'1'    Operation, and one block
 LOCBLOCK DC    F'0'                Which block
 LOCLIST  DC    X'0600',H'16',F'56'  The 16 blocks of the file list
 LOCFILE  DC    X'0600',H'0',F'0'   Filled in by FILEIO
-FIRSTBLK DC    F'104'              Where files may begin
+FIRSTBLK DC    F'130'              Where files may begin
 ALIST    DC    A(FILELIST)
 AFILEBUF DC    A(FILEBUF)
 FILEMAX  DC    F'32768'
@@ -3266,6 +3267,7 @@ SAVEREGS DC    6F'0'
 ADDTAB   DC    A(DDTAB)
 APRTADM  DC    A(PRTADM)
 AJOBADM  DC    A(JOBADM)
+AJOBFILE DC    A(JOBFILE)
 AJOBOPT  DC    A(JOBOPT)
 AJOBEXTR DC    A(JOBEXTRA)
 AJOBDSN  DC    A(JOBDSN)
@@ -3392,7 +3394,7 @@ HEXTAB   DC    C'0123456789ABCDEF'
 HELLO    DC    C'PICO/OS  Personal Interactive Control Operating System'
 PROMPTCH DC    C'>'
 BLANKS   DC    CL16' '
-LOADMSG  DC    C'PCR001I LOADED FROM DEVICE '
+LOADMSG  DC    C'PCR001I MILESTONE 18, LOADED FROM DEVICE '
 LOADDEV  DC    CL4' '
 LOADLEN  EQU   *-LOADMSG
 DIGITS   DC    X'4020202020202120'
@@ -3669,9 +3671,9 @@ WROTE    DC    C'PDS029I BLOCK WRITTEN'
 READUSE  DC    C'PDS030E USE READ WITH A BLOCK, LIKE /READ 100'
 WRITEUSE DC    C'PDS031E USE WRITE LIKE THIS: /WRITE 100 HELLO'
 NOBLKMSG DC    C'PDS032E NO SUCH BLOCK. /DISK SHOWS THE SIZE'
-SYSBLMSG DC    C'PDS033E BLOCKS 0 TO 103 ARE KEPT FOR THE SYSTEM'
+SYSBLMSG DC    C'PDS033E BLOCKS 0 TO 129 ARE KEPT FOR THE SYSTEM'
 FILBLMSG DC    C'PDS034E THAT BLOCK BELONGS TO A FILE'
-DISKMSG2 DC    C'PDS036I BLOCKS 0 TO 103 ARE KEPT FOR THE SYSTEM'
+DISKMSG2 DC    C'PDS036I BLOCKS 0 TO 129 ARE KEPT FOR THE SYSTEM'
 CONV2MSG DC    C'PDS037I SYSTEM FILES ARE NOW PICO1, VOLUME PICRES'
 TERMMSG  DC    C'PTM001I THIS IS TERMINAL'
 TERMHINT DC    C'PTM002I TO LOG ON, TYPE YOUR NAME AND PRESS ENTER'
@@ -7348,6 +7350,25 @@ USRBADNM LA    2,USRMNAME
          LA    3,L'USRMNAME
          B     SAYLINE
 *
+*  USRFIRST: at an IPL, if there is no list of users yet, say what to do
+*     Uses: everything but R12, R13 and R15
+*
+USRFIRST ST    14,USRRET
+         CLC   DSKSID,ZERO
+         BE    USRFIRS2
+         L     9,ALIST
+         CLC   0(8,9),LISTMARK
+         BNE   USRFIRS2
+         MVC   NAMEWORK(8),BLANKS
+         BAL   10,USRFIND2
+         CLC   USRENT,ZERO
+         BNE   USRFIRS2
+         LA    2,USRMFRST
+         LA    3,L'USRMFRST
+         BAL   10,TELLABS
+USRFIRS2 L     14,USRRET
+         BR    14
+*
 *  USRFIND: read the users, and look for the one of terminal R9
 *  USRFIND2: the same for NAMEWORK
 *     Out:  USRENT = the entry of the file, zero if there is no file
@@ -7574,7 +7595,8 @@ USRMDIFF DC    C'PUS006E THOSE TWO ARE NOT THE SAME. CHOOSE AGAIN'
 USRMSET  DC    C'PUS007I YOUR NEW PASSWORD IS SET'
 USRMCON  DC    C'PUS008E THE CONSOLE NEEDS NO PASSWORD'
 USRMHAVE DC    C'PUS009E THERE ALREADY IS A USER'
-USRMADD  DC    C'PUS010I ADDED USER'
+USRMADD  DC    C'PUS010I ADDED. NEXT, LOG ON AT A 3270 AS'
+USRMFRST DC    C'PUS019I NO USERS YET. ADD YOURSELF, LIKE:  /ADDUSER ANNA'
 USRMDEL  DC    C'PUS011I REMOVED USER'
 USRMNOT  DC    C'PUS012E THERE IS NO USER'
 USRMNAME DC    C'PUS013E GIVE A NAME OF 1 TO 8 LETTERS OR DIGITS'
@@ -7808,6 +7830,35 @@ LISTMAY  DC    A(USRMAY)
          DS    0D
 JOBADM   DS    0H
          USING JOBADM,5
+*
+*  JOBFILE: find the file of a job. If the owner was left out, and they
+*  have none, take the one of PICO1.
+*     Out:  R9 = its entry in the file list. Returns through R14, or
+*           ends the command if there is none.
+*
+         USING JOBFILE,1
+JOBFILE  LR    8,1
+         DROP  1
+         USING JOBFILE,8
+         ST    14,JOBFRET
+         BAL   11,FINDFILE
+         LTR   9,9
+         BNZ   JOBFILE2
+         CLC   PARTS,ONE
+         BNE   NOFILE
+         MVC   HOLDOWN,OWNER
+         MVC   OWNER,SYSOWNER
+         BAL   11,FULLNAME
+         MVC   OWNER,HOLDOWN
+         BAL   11,FINDFILE
+         LTR   9,9
+         BNZ   JOBFILE2
+         BAL   11,FULLNAME         No: complain about the first name
+         B     NOFILE
+JOBFILE2 L     14,JOBFRET
+         BR    14
+JOBFRET  DC    F'0'
+         DROP  8
 *
 *  JOBOPT: SUBMIT name CHECK, or SUBMIT name EXPLAIN
 *     In:   R4 and R5 = the rest of the line, R8 = 0 without a name
@@ -9106,7 +9157,7 @@ BTPGM    DC    X'63',AL3(BTEXT-BOOTBLK+X'800'),X'40000010'
          DC    X'43',AL3(BTCORE2-BOOTBLK+X'800'),X'40000008'
          DC    X'42',AL3(CORE+PART1*512),X'0000',AL2(PART2*512)
 BTORB    DC    F'0',X'0000FF00',A(BTPGM-BOOTBLK+X'800')
-BTEXT    DC    X'40000000',2F'0',F'103'     Blocks 0 to 103, no writing
+BTEXT    DC    X'40000000',2F'0',F'129'     Blocks 0 to 129, no writing
 BTLOW    DC    X'0600',H'1',F'1'            Read 1 block at block 1
 BTCORE   DC    X'0600',AL2(PART1),F'2'   Read the core from block 2
 BTCORE2  DC    X'0600',AL2(PART2),F'72'  and the rest from block 72

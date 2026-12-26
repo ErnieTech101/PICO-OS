@@ -1,0 +1,24 @@
+# The machine that Hercules plays for PICO/OS.
+# To start it, use pico-os.bat or pico-os.sh, or just type  hercules
+
+ARCHMODE  ESA/390
+NUMCPU    1
+MAINSIZE  16
+# The hours between your clock and Greenwich. pico-os.bat and pico-os.sh fill
+# this in. If you start Hercules by yourself, change -0500 if you must.
+TZOFFSET  ${PICOTZ:=-0500}
+
+# Number  Device  What it is
+0009      3215-C  noprompt /
+000C      3505    syscore.deck ebcdic
+000E      1403    printer.txt crlf
+0120      3370    system.disk
+0200      3270
+0201      3270
+
+# 0009  the console: the Hercules window itself
+# 000C  the card reader, with a deck of PICO/OS in it
+# 000E  the printer. Its paper is printer.txt, empty at each start.
+# 0120  the disk
+# 0200  and up: 3270 terminals, on localhost, port 3270. You may add 0202
+#       and 0203. For another port, add a line such as  CNSLPORT 3271

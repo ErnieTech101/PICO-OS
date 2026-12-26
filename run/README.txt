@@ -1,31 +1,33 @@
-PICO/OS MILESTONE 17: just ask EXPLAIN
+PICO/OS MILESTONE 18: easy to start
 
-Quick start (Hercules 3.x or 4.x, from this folder)
-  1. hercules -f milestone17.cnf
-  2. At the Hercules prompt, type:  ipl 120
-  3. Still there, add yourself:     /adduser dave
-  4. Connect your 3270 emulator to host  localhost , port 3270 .
-  5. Type  dave  and press Enter. Choose a password, and type it twice.
-     It does not show.
-  6. Type:                          explain topics
-                                    explain ipl
-                                    explain psw 020A0000 800011D6
+To begin, or to upgrade from an older milestone, read START-HERE.txt. It is
+one page. This file is the place to look things up.
 
-To keep the files from your milestone 16 instead
-  1. Copy system.disk from that folder into this one, in place of the
-     one here. Keep the original as a backup. Older disks work as well.
-  2. Start Hercules, then type, one line at a time:
-        ipl 00c
-        /install
-        /halt
-        ipl 120
-  3. Bring in the topics and the new explanations:
-        devinit 000c topics.txt ascii
-        /load pico1.topics.text
-        devinit 000c messages.txt ascii
-        /load pico1.messages.text
-     Your files, users and passwords are still there. From milestone 15 or
-     older, see the READMEs in between for other files to load.
+How it starts
+  pico-os.bat and pico-os.sh start Hercules with the file hercules.cnf, which
+  describes the machine. Then Hercules types what is in hercules.rc. That
+  is one line:  ipl 120
+  If you would rather type it yourself, delete hercules.rc.
+
+  Those are the names that Hercules looks for by itself. So if it is on
+  your PATH, you can also go to this folder and just type  hercules
+  In that case, look at TZOFFSET in hercules.cnf if the time is wrong:
+  pico-os.bat and pico-os.sh take your time zone from your PC.
+
+  pico-os.bat looks for Hercules on the PATH, and in folders with Hercules in
+  their name. To use another one, put the full name of its hercules.exe in
+  a file called hercules-path.txt here.
+
+How the upgrade works
+  upgrade.bat and upgrade.sh copy your old system.disk into this folder.
+  Then Hercules types what is in upgrade.rc: it IPLs from the cards, puts
+  the new core on the disk with /install, IPLs from the disk, and loads
+  the new messages, topics, programs and samples. You could type all of
+  it yourself. The disk that came in the zip is kept as fresh.disk.
+  It works from milestone 8 and later.
+
+  If you changed a file whose name begins with PICO1, the new one takes
+  its place. Your own files, users and passwords stay.
 
 EXPLAIN
   EXPLAIN TOPICS                    the list of what you can ask
@@ -289,7 +291,7 @@ The editor
 
   Limits: 80 characters in a line, 10000 lines, and 32768 bytes in a
   file. PROG files and the log cannot be edited. The editor needs a 3270
-  and a machine with 4 MB of memory (milestone17.cnf gives 16).
+  and a machine with 4 MB of memory (hercules.cnf gives 16).
   While someone is editing, the other terminals and the console wait.
 
 The screen
@@ -313,7 +315,7 @@ The keys (PF1 is F1 on most emulators, and so on)
 
 More than one terminal
   The configuration has two 3270s, 0200 and 0201. PICO/OS can use four:
-  add 0202 and 0203 to milestone17.cnf in the same way.
+  add 0202 and 0203 to hercules.cnf in the same way.
   PICO/OS does one thing at a time. While one terminal is running a
   command, playing GUESS or editing, the others wait their turn with the
   keyboard locked, and so does the console. To free them, type  ext  at the
@@ -326,8 +328,12 @@ The console
 
 Messages, names and system files work as in milestone 10, jobs and
 programs as in milestone 9. Their READMEs describe them.
-  New here: PCR017E, PCR901S, PCN002I, PCN003E and PCN004E. PCR012E is no
-  longer used. The core uses disk blocks 0 to 103.
+  New here: PUS019I, at an IPL when nobody can log on yet. PCR001I now also
+  tells you which milestone you have.
+  The sample jobs belong to PICO1 now, so that everyone can run them. Like
+  RUN and REXX, SUBMIT first looks for a job of your own. To change a
+  sample, look at it with  show pico1.demo.job  and type in your own.
+  The core uses disk blocks 0 to 129. It has room to grow again.
 
 Halt codes: the last four digits of the PSW when the machine stops
   600D  good: somebody typed HALT, and all is well
@@ -342,7 +348,13 @@ Halt codes: the last four digits of the PSW when the machine stops
 Files
   syscore.deck                the core, as an IPL deck
   system.disk                 a ready-to-run disk
-  milestone17.cnf             the Hercules configuration
+  START-HERE.txt              the first steps, and how to upgrade
+  pico-os.bat, pico-os.sh     start PICO/OS, on Windows or elsewhere
+  upgrade.bat, upgrade.sh     bring your files from an older milestone
+  find-hercules.bat           used by the two .bat files
+  terminal.wc3270             a terminal session, for wc3270 on Windows
+  hercules.cnf                the machine: the Hercules configuration
+  hercules.rc, upgrade.rc     what Hercules types for you
   messages.txt                what EXPLAIN says about messages
   topics.txt                  what EXPLAIN says about words
   edithelp.txt                the help for the editor
