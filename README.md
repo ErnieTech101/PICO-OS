@@ -13,7 +13,7 @@ PICO/OS (Personal Interactive Control Operating System) is a hobby project for c
 You need two free programs:
 
 - **Hercules**, version 3.x or 4.x, which plays the part of the mainframe
-- **A 3270 terminal emulator**, such as [wc3270](https://x3270.bgp.nu/) on Windows
+- **A 3270 terminal emulator**, such as [wc3270](https://sourceforge.net/projects/x3270/) on Windows
 
 Then:
 
