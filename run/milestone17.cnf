@@ -1,4 +1,4 @@
-# PICO/OS milestone 16: a small REXX
+# PICO/OS milestone 17: ask EXPLAIN
 ARCHMODE  ESA/390
 MAINSIZE  16
 NUMCPU    1

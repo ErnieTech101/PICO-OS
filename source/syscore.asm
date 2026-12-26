@@ -76,6 +76,8 @@ FILELIST EQU   X'89000'            The file list, 8192 bytes
 STEPTAB  EQU   X'8B000'            One STEP entry for each job step
 DDTAB    EQU   X'8B800'            One DD entry for each DD statement
 FILEBUF  EQU   X'10000'            The file being used, 32768 bytes
+SUBSAVE  EQU   X'F000'             Programs that wait for a command:
+*                                    registers, PSW, LASTID
 USERMEM  EQU   X'20000'            Where programs run, 65536 bytes
 USERARGS EQU   X'2FF80'            What was typed after the program name
 USERBACK EQU   X'2FF70'            Holds an SVC 0, for BR 14 to reach
@@ -325,6 +327,9 @@ NODISK   DS    0H
 NOVOLUME LA    2,HINT-MSGS
          LA    3,L'HINT
          BAL   10,TELL
+         LA    2,HINT2-MSGS
+         LA    3,L'HINT2
+         BAL   10,TELL
          LA    1,TERMINIT-TERMADM  Find the 3270s and greet them
          BAL   14,TERMGO
 *
@@ -424,10 +429,8 @@ TRYCMD   CLC   VERB,0(6)
          BE    RUNCMD
          LA    6,12(,6)
          BCT   7,TRYCMD
-UNKNOWN  LA    2,NOTKNOWN-MSGS
-         LA    3,L'NOTKNOWN
-         BAL   10,TELL
-         B     PROMPT
+UNKNOWN  L     1,AEXPUNKN          Say so, or whom it is for
+         BR    1
 RUNCMD   L     1,AUSRCMD           Are they allowed to?
          BR    1
 *
@@ -2761,64 +2764,6 @@ LOGPASS  LTR   5,5
          BCTR  5,0
          B     LOGPASS
 *
-*  EXPLAIN number: say what a message means, and what to do. With no
-*  number, explain the last warning or error.
-*
-CMDEXPL  MVC   JWORD,LASTID
-         LTR   5,5
-         BZ    EXPLWHAT
-         MVC   JWORD,BLANKS
-         MVC   JWORD(6),0(4)       The letter at the end can be left off
-         OC    JWORD,BLANKS
-EXPLWHAT CLI   JWORD+5,C' '        Six characters?
-         BE    EXPLUSE
-         BAL   11,OPENLIST
-         MVC   FNAME,EXPLFILE
-         BAL   11,FINDFILE
-         LTR   9,9
-         BZ    NOFILE
-         USING FILE,9
-         MVI   LOCFILE,X'06'
-         MVI   FMOVE,X'42'
-         BAL   11,FILEIO
-         L     6,AFILEBUF          R6 = next line
-         LR    7,6
-         A     7,FILEBYTS          R7 = the end of the file
-         DROP  9
-         MVI   VERB,C' '           The line before was empty
-EXPLNEXT CR    6,7
-         BNL   EXPLNONE
-         SR    3,3
-         IC    3,0(,6)
-         CLI   VERB,C' '           Each number follows an empty line
-         BNE   EXPLSTEP
-         CLC   1(6,6),JWORD
-         BE    EXPLSHOW
-EXPLSTEP MVI   VERB,C'X'
-         LTR   3,3
-         BNZ   EXPLSTP2
-         MVI   VERB,C' '
-EXPLSTP2 LA    6,1(3,6)
-         B     EXPLNEXT
-EXPLSHOW LA    2,1(,6)             Print up to the next empty line
-         LA    6,1(3,6)
-         BAL   10,PRINT
-         CR    6,7
-         BNL   PROMPT
-         SR    3,3
-         IC    3,0(,6)
-         LTR   3,3
-         BNZ   EXPLSHOW
-         B     PROMPT
-EXPLNONE MVC   FNAME,BLANKS80
-         MVC   FNAME(6),JWORD
-         LA    2,NOEXPLM-MSGS
-         LA    3,L'NOEXPLM
-         B     SAYNAME
-EXPLUSE  LA    2,EXPLUSEM-MSGS
-         LA    3,L'EXPLUSEM
-         B     SAYDONE
-*
 * ---------------------------------------------------------------------
 *  CONSADM: PRINT writes one line on the console
 *     In:   R2 = address of the text, R3 = its length
@@ -3156,7 +3101,10 @@ REGNEXT  LR    2,5
          BCT   6,REGLINE
          CLI   INUSER,1
          BE    PROGDEAD
-         LPSW  BADPSW              The system failed: halt with 0BAD
+         L     2,AFAILED           The system failed: say so, and halt
+         LA    3,L'FAILED            with code 0BAD
+         BAL   10,PANIC
+         LPSW  BADPSW
 PROGDEAD LCTL  0,0,CR0NONE
          MVC   PGMNEW(8),NEWPSWS+16   Ready for the next one
          LA    2,DEADMSG-MSGS
@@ -3252,6 +3200,9 @@ ANOMEM   DC    A(NOMEMORY+X'80000000')
 ZERO     DC    F'0'
 ADECKERR DC    A(DECKERR)
 AKEYLOST DC    A(KEYLOST)
+AFAILED  DC    A(FAILED)
+AEXPUNKN DC    A(EXPUNKN)
+ASUBSAVE DC    A(SUBSAVE)
 ASUBBACK DC    A(SUBBACK)
 MINUSONE DC    F'-1'
 RADIX    DC    F'0'
@@ -3635,7 +3586,7 @@ HELPTEXT DC    CL44'HELP     Show this list'
          DC    CL44'REXX     Run a REXX program: REXX name text'
          DC    CL44'SUBMIT   Run a job: SUBMIT name'
          DC    CL44'USER     Show or set the owner of your files'
-         DC    CL44'EXPLAIN  Explain a message: EXPLAIN PCR002'
+         DC    CL44'EXPLAIN  Explain a word: EXPLAIN TOPICS'
          DC    CL44'DISK     Describe the disk'
          DC    CL44'PASSWORD Choose another password, on a 3270'
          DC    CL44'LOGOFF   Leave a 3270: back to the start'
@@ -3651,6 +3602,12 @@ HELPCON  DC    CL44'These work only on the console:'
          DC    CL44'INSTALL  Copy the system to disk'
          DC    CL44'CRASH    Hit a bug, to show the report'
          DC    CL44'HALT     Stop the system'
+         DC    CL44'These go to Hercules, without the slash:'
+         DC    CL44'ipl 120  Start PICO/OS from its disk'
+         DC    CL44'ipl 00c  Start it from its card deck'
+         DC    CL44'devinit  Fill the reader: EXPLAIN DEVINIT'
+         DC    CL44'ext      Stop a program or a job'
+         DC    CL44'quit     Leave Hercules, after HALT'
 NHELPT   EQU   (HELPCON-HELPTEXT)/L'HELPTEXT
 NHELP    EQU   (*-HELPTEXT)/L'HELPTEXT
 *
@@ -3666,7 +3623,7 @@ NHELP    EQU   (*-HELPTEXT)/L'HELPTEXT
 *
 MSGS     DS    0C
 NOTKNOWN DC    C'PCR002E THAT IS NOT A COMMAND. TYPE /HELP FOR A LIST'
-GOODBYE  DC    C'PCR003I GOODBYE'
+GOODBYE  DC    C'PCR003I GOODBYE. THE CODE 600D MEANS THAT ALL IS WELL'
 TIMEUP   DC    C'PCR004I TIME IS UP'
 WAITUSE  DC    C'PCR005E USE WAIT WITH 1 TO 60 SECONDS, LIKE /WAIT 5'
 INSTMSG  DC    C'PCR006I THE CORE IS ON THE DISK. YOU CAN IPL 120'
@@ -3674,11 +3631,12 @@ ISTEXT   DC    C'PCR007E THAT FILE IS NOT A PROGRAM'
 STOPMSG  DC    C'PCR009W THE OPERATOR STOPPED THE PROGRAM'
 DEADMSG  DC    C'PCR010E PROGRAM STOPPED. PICO/OS IS STILL RUNNING'
 LOGMSG   DC    C'PCR011W THE SYSTEM LOG IS NOT BEING KEPT'
-EXPLUSEM DC    C'PCR012E USE EXPLAIN LIKE THIS: /EXPLAIN PCR002'
+FAILED   DC    C'PCR901S PICO/OS FAILED, AND STOPS WITH CODE 0BAD. IPL AGAIN'
 NOEXPLM  DC    C'PCR013E THERE IS NO EXPLANATION OF'
 MEMUSE   DC    C'PMM001E USE MEM WITH HEX NUMBERS, LIKE /MEM 0 80'
 NOMEMMSG DC    C'PMM002E THERE IS NO MEMORY AT THAT ADDRESS'
-HINT     DC    C'PCN001I START EVERY LINE WITH /  TYPE /HELP FOR HELP'
+HINT     DC    C'PCN001I WITH A / IT GOES TO PICO/OS, LIKE:  /HELP'
+HINT2    DC    C'PCN002I WITHOUT / IT GOES TO HERCULES, LIKE:  IPL 120'
 VOLREADY DC    C'PDS001I THE DISK IS READY. ITS VOLUME IS'
 NODSKMSG DC    C'PDS002E THERE IS NO USABLE DISK AT 0120'
 DSKERMSG DC    C'PDS003S THE DISK REPORTED AN ERROR'
@@ -3868,9 +3826,7 @@ TERMOFF  ST    14,TERMRET
          L     7,AMSGS
          LA    7,OFFMSG-MSGS(,7)
          LA    3,L'OFFMSG
-         MVI   CENTER,1
          BAL   10,ADDROW
-         MVI   CENTER,0
          L     14,TERMRET
          BR    14
 *
@@ -3892,8 +3848,30 @@ TERMASK  ST    14,TERMRET
          B     TASKSHOW
 TASKSAVE L     6,AEDFAIL           It could not save. Let it say so.
          BR    6
-TASKSHOW DS    0H
-         BAL   10,SHOWASK
+TASKSHOW LH    1,THINT             Is this the logon screen? Then say
+         LTR   1,1                   what we want, below the logo
+         BZ    TASKASK
+         LH    6,TROW
+         STH   1,TROW
+         MVI   ATTR,PLAIN
+         L     7,AMSGS
+         LA    7,TERMHINT-MSGS(,7)
+         LA    3,L'TERMHINT
+         CLI   TLOG,0
+         BE    TASKHINT
+         LA    7,ECHO              A password: say whose
+         MVC   ECHO(6),TASKUSER
+         MVC   ECHO+6(9),TUSER     A blank comes after it
+         LA    1,ECHO+6
+         LA    3,6                 R3 = the length of it all
+TASKLEN  CLI   0(1),C' '
+         BE    TASKHINT
+         LA    1,1(,1)
+         LA    3,1(,3)
+         B     TASKLEN
+TASKHINT BAL   10,ADDROW
+         STH   6,TROW
+TASKASK  BAL   10,SHOWASK
          L     14,TERMRET
          BR    14
 *
@@ -3913,9 +3891,9 @@ TERMCMD  ST    14,TERMRET
          CLI   TON,1
          BE    CMDCLEAR
          CLI   KEY,KEYENTER        A name
-         BNE   CMDGOT
+         BNE   CMDLOG3
          BAL   10,GETTEXT
-         B     CMDGOT
+         B     CMDLOG3
 CMDLOG1  CLI   KEY,KEYPF3
          BNE   CMDLOG2
          MVI   TLOG,0
@@ -3926,7 +3904,11 @@ CMDLOG2  CLI   KEY,KEYENTER
          L     1,ATERMIN           Forget it here, too
          XC    0(256,1),0(1)
 CMDLOG3  ST    3,TERMREGS+12
-         B     CMDEXIT
+         CLI   TON,1
+         BE    CMDEXIT
+         BAL   10,WELCOME          Without any earlier message
+CMDEXIT  L     14,TERMRET
+         BR    14
 CMDCLEAR CLI   KEY,KEYCLEAR
          BNE   CMDPF1
          BAL   10,WIPE
@@ -3958,7 +3940,7 @@ CMDGOT   ST    3,TERMREGS+12
          MVC   ECHO+2(77),INBUF
          BAL   10,PUTECHO
          BAL   10,SHOWRUN
-CMDEXIT  L     14,TERMRET
+         L     14,TERMRET
          BR    14
 *
 *  TERMGET: a command or a program wants a line of text
@@ -4017,7 +3999,12 @@ PUTEDIT  BCTR  3,0
          EX    3,PUTEDMVC
          BR    14
 PUTEDMVC MVC   0(0,1),0(2)
-PUTSCRN  DS    0H
+PUTSCRN  CLI   TON,1               Just logged on? Then the logo goes
+         BNE   PUTSCRN2
+         CLI   THINT+1,0
+         BE    PUTSCRN2
+         BAL   10,WIPE
+PUTSCRN2 DS    0H
          CLI   TSKIP,0             Has the operator seen enough?
          BNE   PUTEXIT
          MVI   ATTR,PLAIN          Warnings and errors are bright
@@ -4109,7 +4096,7 @@ ADDPLACE LR    4,1
          MVC   0(1,4),ATTR
          MVC   1(79,4),BLANKS80
          LA    1,1(,4)             R1 = where the text goes
-         CLI   CENTER,0            On the first screen, center it
+         CLI   THINT+1,0           On the logon screen, center it
          BE    ADDLEFT
          LA    8,78
          SR    8,3
@@ -4472,16 +4459,17 @@ TEXTNONE SR    3,3
 TEXTMOVE MVC   INBUF(0),6(1)
 *
 *  WIPE: clear the text
-*     Uses: R1, R2
+*     Uses: R1, R7
 *
 WIPE     XC    TROW,TROW
+         XC    THINT,THINT
          XC    TLINES,TLINES
          LA    1,TROWS
-         LA    2,MAXROWS
+         LA    7,MAXROWS
 WIPEROW  MVI   0(1),PLAIN
          MVC   1(79,1),BLANKS80
          LA    1,80(,1)
-         BCT   2,WIPEROW
+         BCT   7,WIPEROW
          BR    10
 *
 *  WELCOME: the first screen
@@ -4494,7 +4482,7 @@ WELCOME  ST    10,WELRET
          SR    1,0
          SRL   1,1
          STH   1,TROW
-         MVI   CENTER,1
+         MVI   THINT+1,1           This is the logon screen
          LA    7,LOGO
          LA    8,NLOGO
 WELNEXT  STM   7,8,PUTREGS
@@ -4506,11 +4494,10 @@ WELNEXT  STM   7,8,PUTREGS
          BAL   11,TERMNAME
          LR    7,2
          BAL   10,ADDROW
-         L     7,AMSGS
-         LA    7,TERMHINT-MSGS(,7)
-         LA    3,L'TERMHINT
-         BAL   10,ADDROW
-         MVI   CENTER,0
+         LH    1,TROW              TASKSHOW fills this line. Messages
+         STH   1,THINT               come below it, after an empty one.
+         LA    1,2(,1)
+         STH   1,TROW
          L     10,WELRET
          BR    10
 *
@@ -4586,9 +4573,9 @@ KEY      DC    X'00'
 ATTR     DC    X'00'
 OPEN     DC    X'00'
 MOVED    DC    X'00'
-CENTER   DC    X'00'               1 to center what ADDROW adds
 INFIELD  DC    X'1DF86E1DC1'       A bright >, then a place to type
 HELPWORD DC    C'HELP'
+TASKUSER DC    C'USER: '
 ECHO     DC    CL80' '
 SIXBITS  DC    X'40C1C2C3C4C5C6C7C8C94A4B4C4D4E4F'
          DC    X'50D1D2D3D4D5D6D7D8D95A5B5C5D5E5F'
@@ -7216,11 +7203,14 @@ USRAGAI2 BAL   10,USRFIND
          MVI   UHAS,1
          XC    TNEW,TNEW
          BAL   10,USRKEEP
+         SR    4,4
+         IC    4,TON
+         MVI   TON,1
          LA    2,USRMSET
          LA    3,L'USRMSET
          BAL   10,TELLABS
-         CLI   TON,1               They only wanted another password
-         BNE   USRIN
+         LTR   4,4                 They only wanted another password?
+         BZ    USRIN
          MVI   TLOG,0
          B     PROMPT
          DROP  8
@@ -8474,7 +8464,7 @@ SUBPLACE SR    9,9
          SLL   8,16
          A     8,SUBMEM
          MH    9,SUBSIZE
-         LA    1,SUBSAVE
+         L     1,ASUBSAVE
          AR    9,1
          BR    11
          DS    0F
@@ -8529,7 +8519,7 @@ SUBBACK  LR    5,1
          SLL   6,16
          A     6,SUBMEM2
          MH    9,SUBSIZE2
-         LA    1,SUBSAVE
+         L     1,ASUBSAVE
          AR    9,1
          L     2,USERLOW           Put everything back
          LA    3,1
@@ -8768,7 +8758,315 @@ DECKWHY  DC    XL32'00'
 DECKLONG DC    C'PDS038E A LINE HAS MORE THAN 80 CHARACTERS'
          DROP  3
          DS    0D
-SUBSAVE  DC    320X'00'            4 programs: registers, PSW, LASTID
+* ---------------------------------------------------------------------
+*  EXPADM: EXPLAIN, and what to say to a command that we do not know
+* ---------------------------------------------------------------------
+*  EXPLAIN PCR002           a message, from PICO1.MESSAGES.TEXT
+*  EXPLAIN PSW              a word, from PICO1.TOPICS.TEXT
+*  EXPLAIN PSW 000A0000 0000600D     what those digits mean
+*  EXPLAIN                  the last message that was not an "I". If
+*                           there was none: the list of words
+*
+         DS    0D
+CMDEXPL  LR    7,6
+         USING CMDEXPL,7
+         LR    1,5                 R1 = how much was typed
+         LR    5,7                 From here on the base is R5
+         DROP  7
+         USING CMDEXPL,5
+         MVC   EXPARGS,BLANKS80
+         LTR   1,1                 Keep what was typed, in capitals
+         BZ    EXPSTART
+         BCTR  1,0
+         EX    1,EXPMOVE
+EXPSTART DS    0H
+         OC    EXPARGS,BLANKS80
+         LA    1,EXPARGS
+         LA    0,72
+EXPSKIP  CLI   0(1),C' '
+         BNE   EXPWORD
+         LA    1,1(,1)
+         BCT   0,EXPSKIP
+         MVC   JWORD,LASTID        Nothing: take the last message
+         CLI   JWORD,C' '
+         BNE   EXPMSG
+         MVC   JWORD,EXPTOPIC
+         B     EXPLOOK
+EXPWORD  MVC   JWORD,BLANKS        R1 = the word
+         LA    2,JWORD
+         LA    3,8
+EXPWORD1 CLI   0(1),C' '
+         BE    EXPWORD2
+         MVC   0(1,2),0(1)
+         LA    1,1(,1)
+         LA    2,1(,2)
+         BCT   3,EXPWORD1
+EXPWORD2 CLC   JWORD(4),EXPPSW     EXPLAIN PSW, and digits after it?
+         BNE   EXPKIND
+         LA    2,EXPHEX
+         SR    3,3                 R3 = how many there are
+         LA    4,EXPARGS+80
+EXPDIG   CR    1,4
+         BNL   EXPDIG9
+         CLI   0(1),C' '
+         BE    EXPDIG2
+         LA    3,1(,3)
+         C     3,EXP16
+         BH    EXPBAD
+         MVC   0(1,2),0(1)
+         CLI   0(2),C'0'
+         BNL   EXPDIG1
+         CLI   0(2),C'A'
+         BL    EXPBAD
+         CLI   0(2),C'F'
+         BH    EXPBAD
+         IC    0,0(,2)             A to F: make X'C1' into X'FA'
+         A     0,EXPA2F
+         STC   0,0(,2)
+         B     EXPDIG1A
+EXPDIG1  CLI   0(2),C'9'
+         BH    EXPBAD
+EXPDIG1A LA    2,1(,2)
+EXPDIG2  LA    1,1(,1)
+         B     EXPDIG
+EXPDIG9  LTR   3,3
+         BZ    EXPKIND
+         C     3,EXP16
+         BE    EXPDECOD
+EXPBAD   LA    2,EXPUSE
+         LA    3,L'EXPUSE
+         B     SAYLINE
+*
+*  Which file is it in? A message has a digit in fourth place.
+*
+EXPKIND  CLI   JWORD,C'P'
+         BNE   EXPLOOK
+         CLI   JWORD+3,C'0'
+         BL    EXPLOOK
+EXPMSG   MVI   JWORD+6,C' '        The letter at the end can be left
+         MVI   JWORD+7,C' '          off
+         MVC   EXPLEN,EXPSIX
+         MVC   FNAME,EXPLFILE
+         B     EXPREAD
+EXPLOOK  MVC   EXPLEN,EXPEIGHT
+         MVC   FNAME,EXPTFILE
+EXPREAD  BAL   10,EXPFIND
+         LTR   6,6
+         BZ    EXPNONE
+         BAL   10,EXPSHOW
+         B     PROMPT
+EXPNONE  MVC   FNAME,BLANKS80
+         MVC   FNAME(8),JWORD
+         LA    2,NOEXPLM-MSGS
+         LA    3,L'NOEXPLM
+         BAL   11,ADDNAME
+         BAL   10,TELLABS
+         LA    2,EXPMORE
+         LA    3,L'EXPMORE
+         BAL   10,PRINT
+         B     PROMPT
+*
+*  EXPFIND: read the file in FNAME, and look for JWORD at the start of
+*  a line that follows an empty one. R6 = that line, or zero, and
+*  R7 = the end of the file. EXPLEN = how many letters to compare, less
+*  one. Returns through R10.
+*
+EXPFIND  ST    10,EXPRET
+         BAL   11,OPENLIST
+         BAL   11,FINDFILE
+         LTR   9,9
+         BZ    NOFILE
+         USING FILE,9
+         MVI   LOCFILE,X'06'
+         MVI   FMOVE,X'42'
+         BAL   11,FILEIO
+         L     10,EXPRET
+         L     6,AFILEBUF
+         LR    7,6
+         A     7,FILEBYTS
+         DROP  9
+         LH    4,EXPLEN
+         LA    2,1                 R2 = 1 after an empty line
+EXPFIND1 CR    6,7
+         BNL   EXPFIND4
+         SR    3,3
+         IC    3,0(,6)
+         LTR   2,2
+         BZ    EXPFIND2
+         CR    3,4
+         BNH   EXPFIND2
+         EX    4,EXPCLC
+         BER   10
+EXPFIND2 SR    2,2
+         LTR   3,3
+         BNZ   EXPFIND3
+         LA    2,1
+EXPFIND3 LA    6,1(3,6)
+         B     EXPFIND1
+EXPFIND4 SR    6,6
+         BR    10
+EXPCLC   CLC   JWORD(0),1(6)
+*
+*  EXPSHOW: print from line R6 up to the next empty one
+*
+EXPSHOW  ST    10,EXPRET
+EXPSHOW1 SR    3,3
+         IC    3,0(,6)
+         LTR   3,3
+         BZ    EXPSHOW2
+         LA    2,1(,6)
+         LA    6,1(3,6)
+         BAL   10,PRINT
+         CR    6,7
+         BL    EXPSHOW1
+EXPSHOW2 L     10,EXPRET
+         BR    10
+*
+*  A PSW: say what each part means. The digits are in EXPHEX, where A
+*  to F are X'FA' to X'FF', so PACK can turn them into bytes.
+*
+EXPDECOD PACK  EXPBYTES(5),EXPHEX(9)
+         PACK  EXPBYTES+4(5),EXPHEX+8(9)
+         LA    6,EXPTAB            R6 = the next line of the table
+         LA    7,NEXPTAB
+EXPDEC1  SR    1,1
+         IC    1,0(,6)             Which byte, and which bit?
+         LA    1,EXPBYTES(1)
+         SR    2,2
+         IC    2,1(,6)
+         EX    2,EXPTM
+         LA    2,2(,6)             What it says if the bit is 0
+         BZ    *+8
+         LA    2,48(,6)            and if it is 1
+         LA    3,46
+         BAL   10,PRINT
+         LA    6,94(,6)
+         BCT   7,EXPDEC1
+         UNPK  HEXWORK(9),EXPBYTES+4(5)
+         TR    HEXWORK(8),HEXTAB-240
+         NI    EXPBYTES+4,X'7F'
+         UNPK  EXPADDR(9),EXPBYTES+4(5)
+         TR    EXPADDR(8),HEXTAB-240
+         MVI   EXPADDR+8,C' '
+         LA    2,EXPMARK
+         LA    3,EXPMARKL
+         BAL   10,PRINT
+*
+*  And what does that mean, all together?
+*
+         LA    2,EXPBUSY
+         TM    EXPBYTES+1,X'02'    Is the wait bit on?
+         BZ    EXPDEC5
+         LA    2,EXPSLEEP
+         TM    EXPBYTES,X'03'      Can anything wake it?
+         BNZ   EXPDEC5
+         LA    2,EXPHALT
+         LA    3,L'EXPHALT
+         BAL   10,PRINT
+         MVC   JWORD,BLANKS        Then the address is a halt code
+         MVC   JWORD(4),HEXWORK+4
+         MVC   EXPLEN,EXPEIGHT
+         MVC   FNAME,EXPTFILE
+         CLC   HEXWORK(4),EXPZEROS
+         BNE   EXPDEC4
+         BAL   10,EXPFIND
+         LTR   6,6
+         BZ    EXPDEC4
+         BAL   10,EXPSHOW
+         B     PROMPT
+EXPDEC4  LA    2,EXPOTHER
+EXPDEC5  LA    3,L'EXPOTHER
+         BAL   10,PRINT
+         B     PROMPT
+EXPMOVE  MVC   EXPARGS(0),0(4)
+EXPTM    TM    0(1),0
+*
+*  UNKNOWN comes here: is it a command for Hercules?
+*
+         DROP  5
+         DS    0D
+EXPUNKN  LR    5,1
+         USING EXPUNKN,5
+         LA    1,EXPHERC
+         LA    0,NEXPHERC
+EXPUNK1  CLC   VERB,0(1)
+         BE    EXPUNK2
+         LA    1,8(,1)
+         BCT   0,EXPUNK1
+         LA    2,NOTKNOWN-MSGS
+         LA    3,L'NOTKNOWN
+         CLC   CURTERM,ZERO
+         BE    SAYDONE
+         LA    2,EXPNOT3
+         LA    3,L'EXPNOT3
+         B     SAYLINE
+EXPUNK2  LA    2,EXPNOTUS
+         LA    3,L'EXPNOTUS
+         CLC   CURTERM,ZERO
+         BE    SAYLINE
+         LA    2,EXPWINDO
+         LA    3,L'EXPWINDO
+         B     SAYLINE
+EXPHERC  DC    CL8'IPL'
+         DC    CL8'DEVINIT'
+         DC    CL8'DEVLIST'
+         DC    CL8'EXT'
+         DC    CL8'QUIT'
+         DC    CL8'EXIT'
+         DC    CL8'START'
+         DC    CL8'STOP'
+         DC    CL8'PSW'
+         DC    CL8'GPR'
+         DC    CL8'ATTACH'
+         DC    CL8'DETACH'
+         DC    CL8'SCRIPT'
+         DC    CL8'VERSION'
+NEXPHERC EQU   (*-EXPHERC)/8
+EXPNOTUS DC    C'PCN003E THAT ONE IS FOR HERCULES. TYPE IT WITHOUT THE /'
+EXPWINDO DC    C'PCN004E THAT ONE IS FOR HERCULES. TYPE IT IN ITS WINDOW'
+EXPNOT3  DC    C'PCR002E THAT IS NOT A COMMAND. TYPE HELP FOR A LIST'
+         DROP  5
+*
+         DS    0F
+EXP16  DC    F'16'
+EXPA2F   DC    F'57'
+EXPRET   DC    F'0'
+EXPLEN   DC    H'0'
+EXPSIX   DC    H'5'
+EXPEIGHT DC    H'7'
+EXPARGS  DC    CL80' '
+         DC    C' '
+EXPHEX   DC    CL17' '
+EXPBYTES DC    XL9'00'
+EXPPSW   DC    CL4'PSW'
+EXPZEROS DC    C'0000'
+EXPTOPIC DC    CL8'TOPICS'
+EXPTFILE DC    CL44'PICO1.TOPICS.TEXT'
+EXPMORE  DC    C'TYPE  EXPLAIN TOPICS  TO SEE WHAT I CAN EXPLAIN'
+EXPUSE   DC    C'PCR017E A PSW HAS 16 DIGITS, LIKE 000A0000 0000600D'
+*
+*  Each entry: the byte, the bit, what to say if it is 0, and if it is 1
+*
+EXPTAB   DC    AL1(1,X'02')
+         DC    CL46'THE STICKY NOTE SAYS:     I AM WORKING'
+         DC    CL46'THE STICKY NOTE SAYS:     I AM WAITING'
+         DC    AL1(0,X'02')
+         DC    CL46'  DEVICES                 MAY NOT INTERRUPT ME'
+         DC    CL46'  DEVICES                 MAY INTERRUPT ME'
+         DC    AL1(0,X'01')
+         DC    CL46'  CLOCK AND OPERATOR KEY  MAY NOT INTERRUPT ME'
+         DC    CL46'  CLOCK AND OPERATOR KEY  MAY INTERRUPT ME'
+         DC    AL1(1,X'01')
+         DC    CL46'  I AM THE SYSTEM         AND MAY DO ANYTHING'
+         DC    CL46'  I AM A PROGRAM          AND MAY DO LESS'
+NEXPTAB  EQU   (*-EXPTAB)/94
+EXPMARK  DC    C'THE BOOKMARK IS AT:       ADDRESS '
+EXPADDR  DC    CL9' '
+EXPMARKL EQU   *-EXPMARK
+EXPBUSY  DC    CL60'ALL TOGETHER: THE MACHINE IS AT WORK AT THAT ADDRESS.'
+EXPSLEEP DC    CL60'ALL TOGETHER: IT IS ASLEEP UNTIL SOMETHING HAPPENS. FINE.'
+EXPOTHER DC    CL60'THE ADDRESS IS NOT A HALT CODE OF PICO/OS.'
+EXPHALT  DC    C'ALL TOGETHER: IT HAS HALTED. THE ADDRESS IS JUST A CODE:'
 * ---------------------------------------------------------------------
 *  The boot block. INSTALL writes this to block 0 of the disk. An IPL
 *  reads it into address 800, so it must run there, not here. That is
@@ -8863,6 +9161,9 @@ TATTN    DS    X                   1 if a key was pressed
 TREADY   DS    X                   1 if someone just connected
 TSKIP    DS    X                   1 to drop the rest of the output
 TFILL    DS    X                   1 to fill in the last command
+         DS    X
+THINT    DS    H                   On the logon screen, the line that
+*                                    says what to type. Zero elsewhere.
 TLAST    DS    CL80                The last command
 TUSER    DS    CL8                 Who is logged on
          DS    CL1                 Always a blank

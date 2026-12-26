@@ -1,18 +1,17 @@
-PICO/OS MILESTONE 16: a small REXX
+PICO/OS MILESTONE 17: just ask EXPLAIN
 
 Quick start (Hercules 3.x or 4.x, from this folder)
-  1. hercules -f milestone16.cnf
+  1. hercules -f milestone17.cnf
   2. At the Hercules prompt, type:  ipl 120
   3. Still there, add yourself:     /adduser dave
   4. Connect your 3270 emulator to host  localhost , port 3270 .
   5. Type  dave  and press Enter. Choose a password, and type it twice.
      It does not show.
-  6. Type:                          rexx hello
-                                    rexx primes
-                                    rexx letter
-     The letter comes out on the printer: open printer.txt to see it.
+  6. Type:                          explain topics
+                                    explain ipl
+                                    explain psw 020A0000 800011D6
 
-To keep the files from your milestone 15 instead
+To keep the files from your milestone 16 instead
   1. Copy system.disk from that folder into this one, in place of the
      one here. Keep the original as a backup. Older disks work as well.
   2. Start Hercules, then type, one line at a time:
@@ -20,19 +19,40 @@ To keep the files from your milestone 15 instead
         /install
         /halt
         ipl 120
-  3. Bring in REXX, the new explanations and the three samples:
-        devinit 000c rexx.deck ebcdic
-        /load pico1.rexx.prog
+  3. Bring in the topics and the new explanations:
+        devinit 000c topics.txt ascii
+        /load pico1.topics.text
         devinit 000c messages.txt ascii
         /load pico1.messages.text
-        devinit 000c hello.rexx ascii
-        /load pico1.hello.rexx
-        devinit 000c primes.rexx ascii
-        /load pico1.primes.rexx
-        devinit 000c letter.rexx ascii
-        /load pico1.letter.rexx
-     Your files, users and passwords are still there. From an older
-     milestone, see the READMEs in between for other files to load.
+     Your files, users and passwords are still there. From milestone 15 or
+     older, see the READMEs in between for other files to load.
+
+EXPLAIN
+  EXPLAIN TOPICS                    the list of what you can ask
+  EXPLAIN IPL                       a word: the machine, files, terminals,
+                                    jobs, and every command
+  EXPLAIN PCR002                    a message, by its number
+  EXPLAIN 600D                      a halt code
+  EXPLAIN PSW 000A0000 0000600D     the 16 digits that Hercules shows,
+                                    read out for you
+  EXPLAIN                           the last warning or error you saw. If
+                                    there was none, the list of topics.
+  It works on the console, at a 3270, and as a command in REXX and jobs.
+  The texts are in PICO1.TOPICS.TEXT. You can add words of your own: change
+  topics.txt on your PC and load it again. Keep an empty line before each
+  word, and begin the word in the first column. It has at most 8 letters.
+
+Who gets what I type: Hercules or PICO/OS?
+  The Hercules window serves both. The slash decides.
+     /list  /help  /halt            with a slash: to PICO/OS, the system
+     ipl 120                        without: to Hercules, the machine
+     devinit 000c notes.txt ascii
+     ext
+     quit
+  If you type  /ipl 120  by mistake, PICO/OS now tells you whose command it
+  is. /help lists the Hercules commands that you need, below its own.
+  Without the slash, Hercules may answer a PICO/OS command with an error
+  of its own, which begins with HHC. At a 3270 you never need a slash.
 
 REXX, for programs of your own
   Write one:         edit hello2.rexx
@@ -269,7 +289,7 @@ The editor
 
   Limits: 80 characters in a line, 10000 lines, and 32768 bytes in a
   file. PROG files and the log cannot be edited. The editor needs a 3270
-  and a machine with 4 MB of memory (milestone16.cnf gives 16).
+  and a machine with 4 MB of memory (milestone17.cnf gives 16).
   While someone is editing, the other terminals and the console wait.
 
 The screen
@@ -293,7 +313,7 @@ The keys (PF1 is F1 on most emulators, and so on)
 
 More than one terminal
   The configuration has two 3270s, 0200 and 0201. PICO/OS can use four:
-  add 0202 and 0203 to milestone16.cnf in the same way.
+  add 0202 and 0203 to milestone17.cnf in the same way.
   PICO/OS does one thing at a time. While one terminal is running a
   command, playing GUESS or editing, the others wait their turn with the
   keyboard locked, and so does the console. To free them, type  ext  at the
@@ -306,26 +326,25 @@ The console
 
 Messages, names and system files work as in milestone 10, jobs and
 programs as in milestone 9. Their READMEs describe them.
-  New here: PRX001 to PRX037, from REXX, PCR014 to PCR016, and PDS038.
-  LOAD now says so if a line of your PC file has more than 80 characters,
-  where it used to stop reading without a word. And a program that is
-  still running when its terminal is cut off now ends when someone
-  connects there again. The core uses disk blocks 0 to 103.
+  New here: PCR017E, PCR901S, PCN002I, PCN003E and PCN004E. PCR012E is no
+  longer used. The core uses disk blocks 0 to 103.
 
-Halt codes
-  600D  the operator typed HALT
-  0BAD  a bug in PICO/OS itself: read the report on the console
-  DEAD  a machine check: the (virtual) hardware failed
-  10AD  the card loader could not read the deck
-  D15C  the disk loader could not read the disk
-  C0E1  no console found at device 0009
-  C0E2  the console reported an error
+Halt codes: the last four digits of the PSW when the machine stops
+  600D  good: somebody typed HALT, and all is well
+  0BAD  bad: a bug in PICO/OS itself. Read the report on the console.
+  DEAD  dead: the machine, here Hercules, failed
+  10AD  load: a card of the deck could not be read
+  D15C  disc: the disk could not be read
+  C0E1  console 1: there is no console at device 0009
+  C0E2  console 2: the console reported a fault
+  EXPLAIN 0BAD, and so on, says what to do.
 
 Files
   syscore.deck                the core, as an IPL deck
   system.disk                 a ready-to-run disk
-  milestone16.cnf             the Hercules configuration
-  messages.txt                the explanations
+  milestone17.cnf             the Hercules configuration
+  messages.txt                what EXPLAIN says about messages
+  topics.txt                  what EXPLAIN says about words
   edithelp.txt                the help for the editor
   demo.job, paper.job,
   diary.job                   the sample jobs

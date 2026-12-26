@@ -13,7 +13,8 @@ spelling, or type /help for the list.
 
 PCR003I  GOODBYE
 You typed /halt. The log has been written, and the machine is stopped.
-To start again, type  ipl 120  with no slash.
+Hercules shows a PSW that ends in 600D, for "good". To start again, type
+ipl 120  with no slash.
 
 PCR004I  TIME IS UP
 The number of seconds you gave to WAIT has passed.
@@ -47,13 +48,10 @@ PICO/OS could not write PICO1.LOG. The message before this one says why.
 Often the disk or the file list is full. Delete a file or two, then
 start PICO/OS again. Everything else still works.
 
-PCR012E  USE EXPLAIN LIKE THIS
-Give the number of a message, such as /explain pds010. The letter at the
-end is not needed. Just /explain explains the last warning or error.
-
 PCR013E  THERE IS NO EXPLANATION OF
-PICO1.MESSAGES.TEXT does not mention that number. Check it again. If a
-program of your own sent it, you can add it to the file.
+I do not know that word or that number. EXPLAIN TOPICS shows the words. If
+a program of your own sent the message, you can add it to the file
+PICO1.MESSAGES.TEXT, and a word to PICO1.TOPICS.TEXT.
 
 PCR014E  TOO MANY PROGRAMS INSIDE EACH OTHER
 A REXX program can start another one with a command, and that one another,
@@ -67,11 +65,21 @@ PCR016E  THE FILE IS TOO BIG FOR THIS PROGRAM
 The program has no room for all of it. A REXX program can have at most
 16384 characters. Try a shorter file.
 
+PCR017E  A PSW HAS 16 DIGITS
+Type the two groups of eight that Hercules shows, for example
+  EXPLAIN PSW 000A0000 0000600D
+Only the digits 0 to 9 and the letters A to F can be in it.
+
 PCR900S  PROGRAM CHECK, or another failure
 The machine found an instruction it could not carry out. The lines below
 it show the PSW, which holds the address, and all 16 registers.
 If message PCR010E follows, a program was to blame and all is well. If
 the machine stops with code 0BAD, the bug is in PICO/OS itself.
+
+PCR901S  PICO/OS FAILED, AND STOPS WITH CODE 0BAD
+PICO/OS found a bug in itself, and stopped so that your files stay safe.
+The lines above it show where. Type  ipl 120  to start again. See also
+EXPLAIN 0BAD.
 
 PMM001E  USE MEM WITH HEX NUMBERS
 MEM needs an address, and can take a length up to 100. Both are in hex:
@@ -81,10 +89,22 @@ PMM002E  THERE IS NO MEMORY AT THAT ADDRESS
 The address is past the end of memory. This machine has 16 MB, so the
 last address is FFFFFF.
 
-PCN001I  START EVERY LINE WITH /
-Hercules shares this window with PICO/OS. A line that starts with a
-slash goes to PICO/OS. Any other line goes to Hercules. At a 3270 you
-do not need the slash.
+PCN001I  WITH A / IT GOES TO PICO/OS
+PCN002I says the rest: without a slash, it goes to Hercules. They share
+this window. EXPLAIN SLASH and EXPLAIN HERCULES tell you more. At a 3270
+you do not need the slash.
+
+PCN002I  WITHOUT / IT GOES TO HERCULES
+Hercules plays the machine. It knows commands such as  ipl 120  and
+devinit. See EXPLAIN HERCULES.
+
+PCN003E  THAT ONE IS FOR HERCULES
+You typed a Hercules command with a slash, so it came to PICO/OS. Type it
+again without the slash.
+
+PCN004E  THAT ONE IS FOR HERCULES
+Hercules has a window of its own, on the PC where it runs. Type the
+command there, without a slash.
 
 PTM001I  THIS IS TERMINAL
 A 3270 has connected to PICO/OS. The number is its device number in the

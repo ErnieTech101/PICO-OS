@@ -4,7 +4,7 @@ G=sys.argv[1:] or ['up9','x','w','up','j','k','e','b','n','f','d']
 _go=go
 def go(n,*a):
     if n in G: _go(n,*a)
-MSG=['devinit 000c messages.txt ascii',('/load pico1.messages.text',5)]
+MSG=['devinit 000c messages.txt ascii',('/load pico1.messages.text',5),'devinit 000c topics.txt ascii',('/load pico1.topics.text',4)]
 HLP=['devinit 000c edithelp.txt ascii','/load pico1.edit.text']
 go('up',['ipl 000c','/list','/install','/halt','ipl 120','/list','/run hello','/show notes','/run guess','/.'],'m8.disk')
 J=lambda f:[f'devinit 000c {f} ascii','/submit']
@@ -27,7 +27,7 @@ if __name__=='__main__':
     import glob
     for g in G:
         for v in '34':
-            for f in glob.glob('*.job')+['hello.rexx','primes.rexx','letter.rexx']+['messages.txt','edithelp.txt']: shutil.copy(f,f't/{g}{v}')
+            for f in glob.glob('*.job')+['hello.rexx','primes.rexx','letter.rexx','topics.txt']+['messages.txt','edithelp.txt']: shutil.copy(f,f't/{g}{v}')
     # the 3.13 copies all at once, then the 4.x ones two at a time
     ps=[start(g,'3') for g in G]; [p.wait() for p in ps]
     from concurrent.futures import ThreadPoolExecutor as X

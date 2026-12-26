@@ -7,5 +7,5 @@ def b(d,g):
         if l and not re.match(r'HHC|GR\d|Running|Built|/\(|\s+(tid|With|Using)|It was|PSW|Failed|PSW|Regs',l): out.append(l)
     return out
 for g in sys.argv[1:] or "".split():
-    d=[l for l in difflib.unified_diff(b('../m15',g),b('.',g),lineterm='',n=0) if not l.startswith(('---','+++','@@'))]
+    d=[l for l in difflib.unified_diff(b('../m16',g),b('.',g),lineterm='',n=0) if not l.startswith(('---','+++','@@'))]
     print('##',g,len(d)); print('\n'.join(d[:14]))

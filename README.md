@@ -6,7 +6,7 @@ PICO/OS (Personal Interactive Control Operating System) is a hobby project for c
 
 ![The PICO/OS welcome screen on a 3270 terminal](docs/images/welcome-screen.png)
 
-> **Work in progress.** This is milestone 16, not a finished release.
+> **Work in progress.** This is milestone 17, not a finished release.
 
 ## Try it
 
@@ -18,7 +18,7 @@ You need two free programs:
 Then:
 
 1. Get a copy of this repository: choose **Code**, then **Download ZIP**, and unpack it.
-2. Open a command window in the `run` folder and type `hercules -f milestone16.cnf`.
+2. Open a command window in the `run` folder and type `hercules -f milestone17.cnf`.
 3. At the Hercules prompt, type `ipl 120`. That starts PICO/OS from its disk.
 4. Still there, add yourself as a user, for example `/adduser anna`. The slash sends the line to PICO/OS instead of to Hercules.
 5. Connect your terminal emulator to `localhost`, port `3270`.
@@ -35,7 +35,7 @@ Now try these on the terminal:
 | `rexx primes` | Runs a REXX program that finds prime numbers |
 | `submit diary explain` | Runs a job, and explains each step |
 | `edit notes` | Opens the full-screen editor on a new file |
-| `explain pus001` | Explains a message in plain words |
+| `explain topics` | Lists everything you can ask about, in plain words |
 
 To stop, type `/halt` in the Hercules window, then `quit`.
 
@@ -74,5 +74,6 @@ PICO/OS was built one small step at a time, and each step is saved in the [histo
 | 14 | Users, passwords and private files |
 | 15 | Jobs that can explain themselves |
 | 16 | A small REXX, for programs of your own |
+| 17 | `explain` for words, halt codes and the PSW |
 
 Next comes a first release that anyone can try.

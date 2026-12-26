@@ -1,0 +1,398 @@
+How this file works: EXPLAIN looks for the word at the start of a line
+that comes after an empty line, and shows all lines up to the next empty
+one. You may add words of your own.
+
+TOPICS   What I can explain. Type for example  EXPLAIN IPL
+ Starting and stopping   IPL  BOOT24  PSW  HALT  CODES  CORE
+ The machine             MEMORY  REGISTER  HEX  INTERRUPT  DEVICES  DASD
+                         EBCDIC  KEYS
+ Files                   FILES  VOLUME  PICO1  TYPES
+ Terminals               CONSOLE  SLASH  HERCULES  3270  PFKEYS  LOCKED
+ Getting work done       JOBS  DD  RC  PROGRAM  SVC  CARDS  PRINTER
+ Messages                MESSAGE, or a number such as  EXPLAIN PCR002
+ Any command             its name, such as  EXPLAIN LIST
+
+IPL      Starting the machine
+Initial Program Load: what a PC calls booting. A mainframe that has just
+been switched on knows only one trick: read a little from one device, and
+start what it has read. You name the device:
+  ipl 120   the disk, the usual way
+  ipl 00c   the card reader, to bring in a new version of PICO/OS
+That little piece reads a larger one, and that one reads PICO/OS. It is a
+Hercules command, so there is no slash. See also BOOT24.
+
+BOOT24   The first 24 characters
+At an IPL, the machine reads just 24 characters into memory, at address 0:
+  8 for a PSW: where to begin when the reading is done
+  8 for an order to the device: read this much more, and put it there
+  8 for one more order like that
+It carries out the two orders, takes the PSW, and begins. Everything else
+is up to the program that came in.
+
+PSW      A bookmark with a sticky note
+The Program Status Word is how the machine remembers what it is doing.
+Hercules shows it as 16 digits. The last 8 are the bookmark: the address
+of the next instruction. The first 8 are the sticky note: may anyone
+interrupt me, am I waiting, and am I the system or just a program?
+When something interrupts, the machine puts its PSW away and takes another
+one. Afterwards it takes the first one back, and goes on where it was.
+Let me read one for you, with the digits that Hercules shows:
+  EXPLAIN PSW 020A0000 800011D6      asleep, waiting for you
+  EXPLAIN PSW 000A0000 0000600D      halted
+
+HALT     Stopping PICO/OS (on the console: /halt)
+HALT writes the log to the disk and then stops the machine. A mainframe
+has no OFF instruction. To stop, a program loads a PSW that says: wait, and
+let nobody interrupt me. Nothing can wake it then, except another IPL.
+The address in that PSW is not needed any more, so PICO/OS puts a code
+there. After HALT it is 600D, which reads as "good". See CODES.
+
+CODES    The codes PICO/OS can stop with
+Hercules shows them as the last four digits of the PSW.
+  600D  good: you typed HALT       10AD  load: a card could not be read
+  0BAD  bad: a bug in PICO/OS      D15C  disc: the disk could not be read
+  DEAD  dead: the machine failed   C0E1, C0E2  the console: missing, failed
+EXPLAIN 0BAD, and so on, tells you what to do.
+
+600D     Good: PICO/OS was halted
+Somebody typed HALT. The log is on the disk, and nothing is wrong. To start
+again, type  ipl 120  or type  quit  to leave Hercules.
+
+0BAD     Bad: PICO/OS found a bug in itself
+The report just above shows where. PICO/OS stops at once, so that it
+cannot damage your files. Type  ipl 120  to start again. A text that you
+had not saved is lost. The report is worth keeping: take a picture of it.
+
+DEAD     Dead: the machine itself failed
+The hardware, here Hercules, reported a fault of its own. Look for messages
+from Hercules just above. Leave Hercules, start it, and IPL again.
+
+10AD     Load: a card could not be read
+The IPL from the card reader stopped halfway. Fill the reader again with
+  devinit 000c syscore.deck ebcdic
+and type  ipl 00c
+
+D15C     Disc: the disk could not be read
+The IPL from the disk stopped halfway. Is system.disk in the folder where
+you started Hercules? If it is, start from the cards with  ipl 00c  and
+put PICO/OS back on the disk with  /install
+
+C0E1     Console 1: there is no console
+The Hercules configuration needs a line that begins with  0009 3215-C
+
+C0E2     Console 2: the console reported a fault
+PICO/OS cannot talk to you any more, so it stops. Look for messages from
+Hercules, and IPL again.
+
+MEMORY   Where programs and data are while in use
+Memory is a long row of places for one character each: a byte. They are
+numbered from 0, and the number is the address. This machine has 16
+million. PICO/OS itself is at 1000, and your program at 20000. Memory is
+empty again after an IPL or when the power goes off: what you want to
+keep must be in a file. On the console,  /mem 1000 40  shows some.
+
+REGISTER The 16 hands of the machine
+The machine can only calculate with what it holds in its hands. It has 16
+of them, numbered 0 to 15, and each holds one number. Everything else must
+first be picked up from memory, and put back afterwards. If a program
+fails, the report shows what was in each hand.
+
+HEX      Counting to sixteen
+Mainframes show memory in hexadecimal: the digits go on after 9 with A B C
+D E F, for 10 to 15. So 10 in hex is 16, and FF is 255. It is handy because
+two digits are always one byte. Halt codes such as 600D and DEAD are a
+joke with those six letters.
+
+INTERRUP An interrupt: a tap on the shoulder
+A disk takes a long time, for a computer. The machine does not stand and
+watch: it goes on, and the disk taps it on the shoulder when it is ready.
+The same happens when you press Enter, when a clock runs out, when a
+program asks PICO/OS for something, and when a program makes a mistake.
+
+DEVICES  Everything has a number
+A mainframe knows its devices by number, not by letter. In PICO/OS:
+  0009  the console, a 3215 typewriter     000E  the printer, a 1403
+  000C  the card reader, a 3505            0120  the disk, a 3370
+  0200 and up  the terminals, 3270s
+Hercules plays all of them. Its configuration file gives them the numbers.
+
+DASD     A disk
+Direct Access Storage Device, said as "dazdee": the mainframe's word for a
+disk. Direct, because it can go to any place at once, while a tape must be
+wound there. Ours is a 3370, a list of numbered blocks of 512 characters.
+It lives in the file system.disk on your PC.
+
+BLOCK    A piece of a disk
+Our disk is read and written in blocks of 512 characters, numbered from 0.
+Every file has a number of blocks in a row. DISK shows how many there are.
+
+EBCDIC   The mainframe's alphabet
+In a computer, each letter is a number. PCs use a list called ASCII, in
+which A is 65. Mainframes use EBCDIC, in which A is 193. It grew out of the
+holes in punched cards, and when these machines were designed, early in
+the 1960s, ASCII was brand new and the card equipment was everywhere.
+It is why you tell Hercules  devinit 000c notes.txt ascii  for a file of
+your PC: then Hercules translates it.
+
+KEYS     Locks on memory
+Each part of memory has a lock with a number, and each program has a key.
+PICO/OS has key 0, which opens everything. Your program has key 8, and can
+change only its own part. So a mistake in it cannot harm the system. (For
+the keys of a keyboard, see PFKEYS.)
+
+FILES    Files, or datasets
+A mainframe calls a file a dataset. It has no folders. Instead, the name
+has parts, with periods in between:
+  DAVE.NOTES.TEXT     DAVE owns it, NOTES is the name, TEXT the type
+You can leave out what PICO/OS can guess: EDIT NOTES is enough.
+Larger systems also have partitioned datasets, or libraries: one file with
+many small ones, its members, inside. They show it with parentheses, as in
+NAME(MEMBER). PICO/OS does not have those.
+
+TYPES    The last part of a name
+  TEXT  text to read             PROG  a program, for RUN
+  JOB   a job, for SUBMIT        REXX  a REXX program, for REXX
+You need to type it only when a command would not guess it, like
+  EDIT HELLO.REXX
+
+VOLUME   The name of a disk
+Each disk has a volume name of up to six letters. Ours is PICRES: PICO, and
+RES for "residence", because it is where the system lives.
+
+PICO1    The files of the system
+Names that begin with PICO1 belong to PICO/OS and not to a person. Everyone
+can use most of them, but only the console can change them. The large
+mainframe systems have the same idea: there, such names begin with SYS1.
+
+CORE     The heart of the system
+PICO1.CORE is PICO/OS itself: the part that is always in memory. Others say
+kernel or nucleus. Memory was once made of tiny magnetic rings, called
+cores, and many people still say core for memory.
+
+CONSOLE  Where the operator sits
+The Hercules window is the console. It can do everything, also stop the
+system, so it needs no password: whoever sits there is trusted. The 3270
+terminals are for the users. HELP shows more there than at a terminal.
+
+SLASH    Who gets what I type?
+In the Hercules window you talk to two at a time:
+  /list       with a slash: to PICO/OS
+  ipl 120     without: to Hercules, which plays the hardware
+Hercules is the machine: buttons, cards and power. PICO/OS is the system
+that runs on it. At a 3270 you only talk to PICO/OS, and need no slash.
+See HERCULES for the commands without a slash.
+
+HERCULES The commands that work without a slash
+  ipl 120                           start PICO/OS from the disk
+  ipl 00c                           start it from the cards
+  devinit 000c notes.txt ascii      put a file of your PC in the reader
+  devinit 000c hello.deck ebcdic    the same, for a deck
+  ext                               stop a program or a job
+  quit                              leave Hercules. Type /halt first.
+Hercules is a program that pretends to be a mainframe. A message that
+begins with HHC is from Hercules, and one with P is from PICO/OS.
+
+DEVINIT  Put cards in the reader
+A Hercules command, so without a slash. Say  ascii  for a text of your PC,
+and  ebcdic  for a file whose name ends in .deck:
+  devinit 000c notes.txt ascii      and then   /load notes
+  devinit 000c hello.deck ebcdic    and then   /load hello
+Reading uses the cards up, so do it again for each LOAD.
+
+3270     The green screen
+A 3270 is a terminal that sends a whole screen at a time. While you type,
+the mainframe knows nothing of it: the terminal keeps it all until you
+press Enter or a PF key. That is how one machine could serve hundreds of
+people. Yours is a program on the PC, called an emulator.
+
+PFKEYS   Program function keys
+PF1 is F1 on a PC keyboard, PF2 is F2, and so on. Old terminals had up to
+24, and there Shift and F1 is often PF13. The last line of the screen says
+what they do now. PA1, Clear and Reset had keys of their own. Look for
+them in the menus of the emulator, often under Keypad.
+
+LOCKED   The keyboard does not react
+The last line of the emulator shows an X and a word:
+  X Protected   you typed where one cannot type. Press Reset, and move the
+                cursor to the place after the >
+  X Wait        PICO/OS is busy with your last command, or X SYSTEM
+No Reset key? Look for it in the emulator's Keypad menu.
+
+JOBS     A note to someone who cannot ask you questions
+A job is a list of steps that PICO/OS does one after the other, without
+asking you anything. That is why it must say everything in advance: which
+program, which files, and where the result goes.
+You do not need one for everything: PRINT NOTES also prints. A job is
+handy for work that you do again and again.
+  EDIT DIARY.JOB            look at a sample
+  SUBMIT DIARY EXPLAIN      run it, and see each step explained
+
+DD       Which file is it, today?
+In a job, a program does not name its files. It asks for "my input", which
+it calls SYSIN, and "my output", SYSOUT. The DD statement says which real
+file, printer or screen that is. So the same program can work with other
+files tomorrow, and only the job changes.
+
+RC       Return code: how did it go?
+Every program ends with a number:
+  0  all went well      8  it did not work
+  4  a warning         12  or more: serious
+A job skips the next steps after an 8 or more. In REXX, RC is the code of
+the last command.
+
+PROGRAM  Something for the machine to do
+Its type is PROG, and RUN starts it: RUN GUESS. PICO/OS copies it from the
+disk to memory, gives it a key of its own (see KEYS), and lets it go. To
+write one yourself, begin with REXX.
+
+SVC      A program asks for help
+A program may not touch the screen or the disk itself. It asks PICO/OS,
+with an instruction called Supervisor Call: SVC 1 means "show this line",
+and SVC 0 "I am done". It works like a counter in a shop.
+
+CARDS    One line, one card
+A punched card holds 80 characters, and one line of a text. A deck is a
+pile of them. PICO/OS reads cards from device 000C, and Hercules makes them
+from files on your PC. See DEVINIT.
+
+PRINTER  The 1403
+A line printer: it printed a whole line of 132 characters at once. Here,
+the paper is the file printer.txt on your PC. PRINT NOTES prints a file, a
+job prints with SYSOUT=A, and a REXX program with PRINT. Hercules empties
+printer.txt each time you start Hercules.
+
+MESSAGE  How to read a message
+  PDS010E THERE IS NO FILE DAVE.NOTES.TEXT
+PDS is the part of PICO/OS that speaks, 010 is the number, and the last
+letter says how serious it is: I information, W warning, E error, S severe.
+EXPLAIN PDS010 says more, and EXPLAIN alone explains the last one you saw.
+
+HELP     Command: HELP
+Shows a list of all commands, with one line for each. The console sees a
+few more, because it can do more.
+
+ECHO     Command: ECHO text
+Shows the text again. Handy in a job, to tell yourself how far it is.
+
+TIME     Command: TIME
+Shows the day, the date and the time. If it is wrong by an hour or more,
+look at TZOFFSET in the Hercules configuration.
+
+WAIT     Command: WAIT seconds
+Sleeps for 1 to 60 seconds. Everyone else waits, too.
+
+LIST     Command: LIST
+Shows your files and those of the system: the size in characters, when the
+file was saved, and its name. The console sees the files of everybody.
+
+SHOW     Command: SHOW name
+Shows a text file on your screen:  SHOW NOTES
+At MORE... press Enter to go on, or PF3 to skip the rest.
+
+SAVE     Command: SAVE name
+Lets you type a new file, line by line. A line with just a period ends it.
+At a 3270, EDIT is easier.
+
+EDIT     Command: EDIT name
+Opens a file in the full-screen editor, or a new one. Type over the text
+and press Enter. PF3 saves it and ends. PF1 shows all the rest.
+For a REXX program, say so:  EDIT HELLO.REXX
+
+PRINT    Command: PRINT name
+Prints a text file on the 1403. See PRINTER for where the paper is.
+
+DELETE   Command: DELETE name
+Removes a file. There is no way back, so read the name twice.
+
+LOAD     Command: LOAD name
+Reads the cards in the reader, and saves them as a file. First fill the
+reader: see DEVINIT.
+
+RUN      Command: RUN name text
+Starts a program. The text after the name goes to the program:
+  RUN HELLO GOOD MORNING
+
+REXX     Command: REXX name text
+Runs a program that you wrote in REXX, a language made to be easy:
+  EDIT HI.REXX              type:  SAY 'Hi there'  and press PF3
+  REXX HI                   run it
+Samples: REXX HELLO, REXX PRIMES and REXX LETTER. To read one of them:
+  SHOW PICO1.PRIMES.REXX
+The README has a page with everything it can do.
+
+SUBMIT   Command: SUBMIT name
+Runs a job. SUBMIT name CHECK only looks for mistakes, and SUBMIT name
+EXPLAIN tells you what each step does. See JOBS.
+
+USER     Command: USER
+Shows whose files you are using. On the console,  /user anna  changes it.
+
+EXPLAIN  Command: EXPLAIN word
+With a word, explains that word. With the number of a message, explains the
+message. With PSW and 16 digits, explains a PSW. And with nothing at all,
+it explains the last message that was not just information.
+
+DISK     Command: DISK
+Shows how large the disk is, and which blocks are kept for the system.
+
+PASSWORD Command: PASSWORD
+Gives you another password. PICO/OS asks for the old one first. Works only
+at a 3270.
+
+LOGOFF   Command: LOGOFF
+Says goodbye at a 3270. The next person has to log on again.
+
+LOGON    Saying who you are
+At a 3270, type your name, press Enter, and type your password. The
+operator adds your name first, on the console:  /adduser anna
+
+ADDUSER  Command, on the console: /adduser name
+Lets one more person log on. There can be four. They choose a password
+the first time, so that should be soon.
+
+DELUSER  Command, on the console: /deluser name
+That person cannot log on any more, but the files stay.
+
+USERS    Command, on the console: /users
+Shows who may log on, who has a password, and who is on now.
+
+LOG      Command, on the console: /log lines
+Shows the end of the system log: commands, messages, and when it was.
+
+MEM      Command, on the console: /mem address length
+Shows a piece of memory in hex, and as text. Try  /mem 1000 40
+
+READ     Command, on the console: /read block
+Shows one block of the disk. Block 0 is what an IPL reads first.
+
+WRITE    Command, on the console: /write block text
+Fills one block of the disk that no file is using. To play with.
+
+FORMAT   Command, on the console: /format yes
+Makes the disk ready for files. ALL FILES ON IT ARE LOST.
+
+INSTALL  Command, on the console: /install
+Copies the PICO/OS that is running now to the disk, so that  ipl 120
+starts it. You need it after  ipl 00c  with a new version.
+
+CRASH    Command, on the console: /crash
+Stops PICO/OS with a bug, on purpose, to show the report and code 0BAD.
+Type  ipl 120  to start again.
+
+HALTED   See HALT
+Type  EXPLAIN HALT  or  EXPLAIN CODES
+
+BOOT     See IPL
+Type  EXPLAIN IPL  or  EXPLAIN BOOT24
+
+DATASET  See FILES
+Type  EXPLAIN FILES
+
+JOB      See JOBS
+Type  EXPLAIN JOBS
+
+FILE     See FILES
+Type  EXPLAIN FILES
+
+SYS1     See PICO1
+Type  EXPLAIN PICO1
