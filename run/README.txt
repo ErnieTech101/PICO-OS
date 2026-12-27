@@ -1,18 +1,16 @@
-PICO/OS MILESTONE 20: a look around, and a slice of PIE
+PICO/OS MILESTONE 21
 
 To begin, or to upgrade from an older milestone, read START-HERE.txt. It is
 one page. This file is the place to look things up.
 
 New in this milestone
-  SYSSTAT shows the system, its devices, and what is where in memory.
-  PROFILE shows who you are, your files, and when you last logged on.
-  RENAME gives a file another name.
-  PIE, the PICO Interactive Environment, is now the name of the part that
-  you use at a 3270. EXPLAIN PIE tells why it has one.
-  EXPLAIN alone is about what went wrong at your own terminal, since you
-  logged on.
-  pico-os.bat also finds Hercules in the folders above this one.
-  Typing at the console no longer makes a terminal lose what is typed there.
+  APPEND adds one text to the end of another: APPEND TODAY DIARY
+  COPY makes a copy of a file: COPY NOTES OLDNOTES
+  LISTDS tells all about one file: LISTDS NOTES
+  PERMIT lets another user read one of your files: PERMIT NOTES ANNA READ
+  SEND puts a message on the screen of someone else: SEND ANNA 'Lunch?'
+  HELP has a new list, and HELP LIST tells more about one command
+  LIST takes a pattern, such as  LIST DAVE.*  or  LIST *.TEXT
 
 How it starts
   pico-os.bat and pico-os.sh start Hercules with the file hercules.cnf, which
@@ -218,7 +216,13 @@ Users
   At a 3270
      PASSWORD          choose another password
      PROFILE           who you are, your files, and your last logon
+     COPY old new      make a copy of a file, under another name
+     APPEND from to    add a text to the end of one of your files
      RENAME old new    give one of your files another name
+     LISTDS name       all about one file, also who may read it
+     PERMIT name anna READ     let Anna read one of your files. With NONE,
+                       you take that back.
+     SEND anna 'text'  a message to Anna, to OPERATOR, or to ALL
      LOGOFF            the next person has to log on again. The same
                        happens if you just close the emulator.
 
@@ -227,7 +231,8 @@ What users can do
                       user name, such as ANNA.NOTES.TEXT.
   PICO1 files         Read and run, not change. The log and the list of
                       users cannot be read either.
-  Files of others     Nothing. LIST does not even show them.
+  Files of others     Nothing. LIST does not even show them. But if the
+                      owner gives you a PERMIT, you can read that file.
   The same rules hold for SHOW, EDIT, PRINT, RUN, REXX and inside jobs.
 
 What only the console can do

@@ -10,7 +10,7 @@ call :try "%TRY%"
 if defined HERCEXE goto zone
 
 :search
-rem  First this folder and the ones it is in: C:\PICO-OS\devel\milestone-20,
+rem  First this folder and the ones it is in: C:\PICO-OS\devel\milestone-21,
 rem  then C:\PICO-OS\devel, then C:\PICO-OS, and so on
 set "LOOK=:near"
 call :climb "%CD%"

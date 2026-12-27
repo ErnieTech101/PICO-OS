@@ -306,9 +306,10 @@ PDS is the part of PICO/OS that speaks, 010 is the number, and the last
 letter says how serious it is: I information, W warning, E error, S severe.
 EXPLAIN PDS010 says more, and EXPLAIN alone explains the last one you saw.
 
-HELP     Command: HELP
+HELP     Command: HELP, or HELP command
 Shows a list of all commands, with one line for each. The console sees a
-few more, because it can do more.
+few more, because it can do more. HELP LIST tells more about LIST. That is
+the same as EXPLAIN LIST. PF1 to PF12 are the keys F1 to F12 on your PC.
 
 ECHO     Command: ECHO text
 Shows the text again. Handy in a job, to tell yourself how far it is.
@@ -320,9 +321,22 @@ look at TZOFFSET in the Hercules configuration.
 WAIT     Command: WAIT seconds
 Sleeps for 1 to 60 seconds. Everyone else waits, too.
 
-LIST     Command: LIST
+LIST     Command: LIST, or LIST pattern
 Shows your files and those of the system: the size in characters, when the
 file was saved, and its name. The console sees the files of everybody.
+With a pattern, it shows only the names that match. An asterisk stands for
+any characters, or for none:
+  LIST DAVE.*        all names that begin with DAVE.
+  LIST *.TEXT        all names that end in .TEXT
+  LIST NOTES         all names with NOTES anywhere in them
+
+LISTDS   Command: LISTDS name
+Shows all there is to know about one file: owner, type, size, when it was
+saved, where it is on the disk, and who may read it. DS stands for data set.
+That is what people on mainframes call a file. Every file here is in one
+piece, so the first and the last block tell you all of the place.
+  LISTDS NOTES       your own file
+  LISTDS PICO1.CORE  PICO/OS itself, the only one in two pieces
 
 SHOW     Command: SHOW name
 Shows a text file on your screen:  SHOW NOTES
@@ -362,6 +376,49 @@ The README has a page with everything it can do.
 SUBMIT   Command: SUBMIT name
 Runs a job. SUBMIT name CHECK only looks for mistakes, and SUBMIT name
 EXPLAIN tells you what each step does. See JOBS.
+
+COPY     Command: COPY name newname
+Makes a second file with the same text. The first one stays as it is. If you
+leave out the type of the new name, it gets the same one. You can copy your
+own files and those of PICO1, but not to a name that is already taken.
+  COPY NOTES OLDNOTES          keep the text as it is today
+  COPY PICO1.DEMO.JOB MYDEMO   a sample of your own, to play with
+Jobs have a program that is also called COPY. That one works with DD
+statements: see DD.
+
+APPEND   Command: APPEND name othername
+Adds the text of the first file to the end of the second one. The first one
+stays as it is. The second must be your own, and there must be such a file.
+If you leave out its type, it gets that of the first one. If the two are too
+long together, nothing happens: a text has at most 32768 characters.
+  APPEND TODAY DIARY           today's notes go to the end of the diary
+Why not CONCAT? On mainframes, that word means something else: a DD
+statement can name several files, and a program reads them as if they were
+one. Nothing on the disk changes. APPEND does change a file.
+
+CONCAT   See APPEND
+Type  EXPLAIN APPEND
+
+PERMIT   Command: PERMIT name user READ
+Lets one other user read one of your files. The other cannot change it, but
+can copy it, and change the copy. NONE takes the permit back.
+  PERMIT NOTES ANNA READ       Anna can say  SHOW DAVE.NOTES.TEXT
+  PERMIT NOTES ANNA NONE       and now no more
+To use a file of someone else, always give its full name.
+LISTDS NOTES shows who has a permit. On a large mainframe it goes the same
+way: a file is private until its owner says otherwise. A permit ends when the
+file or the user is deleted. It stays when the file gets another name.
+
+SEND     Command: SEND user 'text'
+Puts a message on the screen of someone who is logged on. What they are
+typing stays as it is. A message is not kept: if they are not there, you
+are told so. One command runs at a time, so while someone is editing, a
+message has to wait like everything else. The quotes may be left out.
+  SEND ANNA 'Lunch?'
+  SEND OPERATOR 'Please put paper in the printer'      to the console
+  SEND ALL 'Bye'                                       to everybody
+On the console, a good thing to do before HALT:
+  /send all 'PICO/OS stops at five'
 
 RENAME   Command: RENAME oldname newname
 Gives a file another name. What is in it stays where it is on the disk. If
@@ -410,7 +467,8 @@ Lets one more person log on. There can be four. They choose a password
 the first time, so that should be soon.
 
 DELUSER  Command, on the console: /deluser name
-That person cannot log on any more, but the files stay.
+That person cannot log on any more, but the files stay. Permits to read the
+files of others end.
 
 USERS    Command, on the console: /users
 Shows who may log on, who has a password, and who is on now.

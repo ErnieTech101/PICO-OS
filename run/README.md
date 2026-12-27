@@ -26,7 +26,7 @@ The next time, you need only steps 1 and 3. Then type your name and password.
 
 | Type | What happens |
 |---|---|
-| `help` | Lists the commands |
+| `help` | Lists the commands. `help copy` tells more about one of them. |
 | `list` | Shows the files |
 | `sysstat` | Shows how the system is doing |
 | `profile` | Shows who you are, and your files |

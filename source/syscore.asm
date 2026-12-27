@@ -1,4 +1,4 @@
-         TITLE 'PICO/OS SYSCORE - MILESTONE 20'
+         TITLE 'PICO/OS SYSCORE - MILESTONE 21'
 * ---------------------------------------------------------------------
 *  Original work. ESA/390, 31-bit. Runs on the bare machine.
 *
@@ -442,7 +442,11 @@ RUNCMD   L     1,AUSRCMD           Are they allowed to?
 * ---------------------------------------------------------------------
 *  HELP: list the commands
 *
-CMDHELP  L     4,AHELP
+CMDHELP  LTR   5,5                 HELP LIST is the same as EXPLAIN LIST
+         BZ    HELPALL
+         L     6,AEXPLAIN
+         BR    6
+HELPALL  L     4,AHELP
          LA    5,NHELP
          CLC   CURTERM,ZERO        The last few are for the console
          BE    HELPNEXT
@@ -452,11 +456,7 @@ HELPNEXT LR    2,4
          BAL   10,PRINT
          LA    4,L'HELPTEXT(,4)
          BCT   5,HELPNEXT
-         CLC   CURTERM,ZERO
-         BE    PROMPT
-         LA    2,PFMSG-MSGS
-         LA    3,L'PFMSG
-         B     SAYDONE
+         B     PROMPT
 *
 *  ECHO: repeat what follows
 *
@@ -3227,6 +3227,7 @@ ZERO     DC    F'0'
 ADECKERR DC    A(DECKERR)
 AKEYLOST DC    A(KEYLOST)
 AFAILED  DC    A(FAILED)
+AEXPLAIN DC    A(CMDEXPL)
 AEXPUNKN DC    A(EXPUNKN)
 ASUBSAVE DC    A(SUBSAVE)
 ASUBBACK DC    A(SUBBACK)
@@ -3308,6 +3309,8 @@ AJOBRES  DC    A(JOBRES)
 AJOBLAST DC    A(JOBLAST)
 AUSERADM DC    A(USERADM)
 AINFOADM DC    A(INFOADM)
+ANAMEADM DC    A(NAMEADM)
+AMSGADM  DC    A(MSGADM)
 AUSRLINE DC    A(USRLINE)
 AUSRCMD  DC    A(USRCMD)
 AUSROWN  DC    A(USROWN)
@@ -3422,7 +3425,7 @@ HEXTAB   DC    C'0123456789ABCDEF'
 HELLO    DC    C'PICO/OS  Personal Interactive Control Operating System'
 PROMPTCH DC    C'>'
 BLANKS   DC    CL16' '
-LOADMSG  DC    C'PCR001I MILESTONE 20, LOADED FROM DEVICE '
+LOADMSG  DC    C'PCR001I MILESTONE 21, LOADED FROM DEVICE '
 LOADDEV  DC    CL4' '
 LOADLEN  EQU   *-LOADMSG
 DIGITS   DC    X'4020202020202120'
@@ -3578,6 +3581,11 @@ COMMANDS DC    CL8'HELP',A(CMDHELP)
          DC    CL8'PRINT',A(CMDPRT)
          DC    CL8'DELETE',A(CMDDEL)
          DC    CL8'RENAME',A(CMDREN)
+         DC    CL8'LISTDS',A(CMDLDS)
+         DC    CL8'PERMIT',A(CMDPERM)
+         DC    CL8'SEND',A(CMDSEND)
+         DC    CL8'COPY',A(CMDCOPY)
+         DC    CL8'APPEND',A(CMDAPP)
          DC    CL8'LOAD',A(CMDLOAD)
          DC    CL8'RUN',A(CMDRUN)
          DC    CL8'REXX',A(CMDREXX)
@@ -3604,46 +3612,51 @@ NCOMMAND EQU   (*-COMMANDS)/12
 *  The help text. It is out of reach of R12 and R13, so HELP finds it
 *  through AHELP.
 *
-HELPTEXT DC    CL44'HELP     Show this list'
-         DC    CL44'ECHO     Repeat whatever you type after it'
-         DC    CL44'TIME     Show the day, date and time'
-         DC    CL44'WAIT     Sleep: WAIT seconds (1 to 60)'
-         DC    CL44'LIST     List the files'
-         DC    CL44'SHOW     Print a file: SHOW name'
-         DC    CL44'SAVE     Type in a file: SAVE name'
-         DC    CL44'EDIT     Edit a file on a 3270: EDIT name'
-         DC    CL44'PRINT    Print a file on paper: PRINT name'
-         DC    CL44'DELETE   Delete a file: DELETE name'
-         DC    CL44'RENAME   Rename a file: RENAME old new'
-         DC    CL44'LOAD     Read a file from cards: LOAD name'
-         DC    CL44'RUN      Run a program: RUN name text'
-         DC    CL44'REXX     Run a REXX program: REXX name text'
-         DC    CL44'SUBMIT   Run a job: SUBMIT name'
-         DC    CL44'USER     Show or set the owner of your files'
-         DC    CL44'PROFILE  Show who you are and what you have'
-         DC    CL44'SYSSTAT  Look at the system and its parts'
-         DC    CL44'EXPLAIN  Explain a word: EXPLAIN TOPICS'
-         DC    CL44'DISK     Describe the disk'
-         DC    CL44'PASSWORD Choose another password, on a 3270'
-         DC    CL44'LOGOFF   Leave a 3270: back to the start'
-HELPCON  DC    CL44'These work only on the console:'
-         DC    CL44'ADDUSER  Add a user: ADDUSER name'
-         DC    CL44'DELUSER  Remove a user: DELUSER name'
-         DC    CL44'USERS    Show who may log on, and who is on'
-         DC    CL44'LOG      Show the end of the log: LOG lines'
-         DC    CL44'MEM      Show memory: MEM address length'
-         DC    CL44'READ     Show a disk block: READ block'
-         DC    CL44'WRITE    Fill a block: WRITE block text'
-         DC    CL44'FORMAT   Prepare the disk for files'
-         DC    CL44'INSTALL  Copy the system to disk'
-         DC    CL44'CRASH    Hit a bug, to show the report'
-         DC    CL44'HALT     Stop the system'
-         DC    CL44'These go to Hercules, without the slash:'
-         DC    CL44'ipl 120  Start PICO/OS from its disk'
-         DC    CL44'ipl 00c  Start it from its card deck'
-         DC    CL44'devinit  Fill the reader: EXPLAIN DEVINIT'
-         DC    CL44'ext      Stop a program or a job'
-         DC    CL44'quit     Leave Hercules, after HALT'
+HELPTEXT DC    CL64'APPEND   Add a file to another: APPEND from to'
+         DC    CL64'COPY     Copy a file: COPY old new'
+         DC    CL64'DELETE   Delete a file: DELETE filename'
+         DC    CL64'DISK     Show the disk usage'
+         DC    CL64'ECHO     Repeat the text you type after it'
+         DC    CL64'EDIT     Edit a file in a 3270 session: EDIT filename'
+         DC    CL64'EXPLAIN  Explain a word: EXPLAIN TOPICS'
+         DC    CL64'HELP     HELP for this list, or HELP command'
+         DC    CL64'LIST     List the files: LIST or LIST pattern, i.e. LIST *.TEXT'
+         DC    CL64'LISTDS   Describe a file: LISTDS filename'
+         DC    CL64'LOAD     Read a file from a card deck: LOAD filename'
+         DC    CL64'LOGOFF   Leave the 3270 session. Return to login screen'
+         DC    CL64'PASSWORD Choose a new password'
+         DC    CL64'PERMIT   Share a file: PERMIT filename user READ'
+         DC    CL64'PRINT    Print to the virtual 1403 printer: PRINT filename'
+         DC    CL64'PROFILE  Show your user profile and information'
+         DC    CL64'RENAME   Rename a file: RENAME old new'
+         DC    CL64'REXX     Run a REXX program: REXX filename text'
+         DC    CL64'RUN      Run a program: RUN filename text'
+         DC    CL64'SAVE     Type in a new file: SAVE filename'
+         DC    CL64'SEND     Send a message: SEND user ''text'''
+         DC    CL64'SHOW     Show a file on the screen: SHOW filename'
+         DC    CL64'SUBMIT   Run a job: SUBMIT filename'
+         DC    CL64'SYSSTAT  Show system stats'
+         DC    CL64'TIME     Show the day, date and time'
+         DC    CL64'USER     Show or set the owner of your files'
+         DC    CL64'WAIT     Sleep: WAIT seconds (1 to 60)'
+HELPCON  DC    CL64'These work only on the console:'
+         DC    CL64'ADDUSER  Add a user: ADDUSER name'
+         DC    CL64'CRASH    Hit a bug, to show the report'
+         DC    CL64'DELUSER  Remove a user: DELUSER name'
+         DC    CL64'FORMAT   Prepare the disk for files'
+         DC    CL64'HALT     Stop the system'
+         DC    CL64'INSTALL  Copy the system to disk'
+         DC    CL64'LOG      Show the end of the log: LOG lines'
+         DC    CL64'MEM      Show memory: MEM address length'
+         DC    CL64'READ     Show a disk block: READ block'
+         DC    CL64'USERS    Show who may log on, and who is on'
+         DC    CL64'WRITE    Fill a block: WRITE block text'
+         DC    CL64'These go to Hercules, without the slash:'
+         DC    CL64'ipl 120  Start PICO/OS from its disk'
+         DC    CL64'ipl 00c  Start it from its card deck'
+         DC    CL64'devinit  Fill the reader: EXPLAIN DEVINIT'
+         DC    CL64'ext      Stop a program or a job'
+         DC    CL64'quit     Leave Hercules, after HALT'
 NHELPT   EQU   (HELPCON-HELPTEXT)/L'HELPTEXT
 NHELP    EQU   (*-HELPTEXT)/L'HELPTEXT
 *
@@ -7765,81 +7778,6 @@ PROF3    LA    2,IPFILES
          B     PROMPT
          DROP  5
 *
-*  RENAME old new. The name is all that changes: the text stays where
-*  it is on the disk. The type of the old name is added to a new one
-*  without a type. GETNAME needs R4 and R5, so the base here is R7.
-*
-CMDREN   L     7,AINFOADM
-         USING INFOADM,7
-         MVC   DEFTYPE,TTEXT
-         BAL   11,OPENLIST
-         BAL   11,GETNAME
-         LTR   8,8
-         BZ    RENUSE
-         BM    RENBAD
-         STM   4,5,ISAVE
-         L     9,AUSRWRIT          May they change it?
-         BALR  9,9
-         BAL   11,FINDFILE
-         LTR   9,9
-         BZ    NOFILE
-         USING FILE,9
-         CLC   FNAME,LOGFILE       The system needs that one
-         BE    SYSFILE
-         CLI   FILETYPE,2
-         BNL   SYSFILE
-         ST    9,ISAVE+8
-         MVC   IOWNER(44),FNAME
-         LA    1,FNAME+44          The type is what follows the last
-RENTYPE1 BCTR  1,0                   period
-         CLI   0(1),C'.'
-         BNE   RENTYPE1
-         MVC   DEFTYPE,1(1)
-         LM    4,5,ISAVE
-         BAL   11,GETNAME
-         LTR   8,8
-         BZ    RENUSE
-         BM    RENBAD
-         LTR   5,5                 Anything after it?
-         BNP   RENAME1
-         CLI   0(4),C' '
-         BNE   RENUSE
-         LA    4,1(,4)
-         BCT   5,*-12
-RENAME1  L     9,AUSRWRIT          May they have that name?
-         BALR  9,9
-         L     9,ISAVE+8
-         CLI   FILETYPE,1          Only a program can be called PROG,
-         BE    RENPROG               and it must be
-         CLI   NAMEPROG,0
-         BNE   RENKIND
-         B     RENAME2
-RENPROG  CLI   NAMEPROG,0
-         BE    RENKIND
-RENAME2  BAL   11,FINDFILE
-         LTR   9,9
-         BNZ   RENUSED
-         L     9,ISAVE+8
-         MVC   FILENAME,FNAME
-         BAL   11,WRITLIST
-         LA    2,IMDONE
-         LA    3,L'IMDONE
-         B     RENSAY
-RENUSED  LA    2,IMUSED
-         LA    3,L'IMUSED
-RENSAY   S     2,AMSGS             SAYNAME adds this again
-         B     SAYNAME
-RENUSE   LA    2,IMRENUSE
-         LA    3,L'IMRENUSE
-         B     SAYLINE
-RENBAD   LA    2,NAMEBAD-MSGS
-         LA    3,L'NAMEBAD
-         B     SAYDONE
-RENKIND  LA    2,IMKIND
-         LA    3,L'IMKIND
-         B     SAYLINE
-         DROP  7,9
-*
          DS    0D
 IWORK    DS    XL8
 ICPU     DS    XL8
@@ -7921,10 +7859,6 @@ IPBLOCK  DC    C' block'
 IPSPACE2 DC    C', holding '
 IPSPACE3 DC    C' character'
 IMUSE    DC    C'PCR018E USE SYSSTAT, SYSSTAT DEVICES OR SYSSTAT STORAGE'
-IMRENUSE DC    C'PDS039E USE RENAME LIKE THIS: RENAME OLDNAME NEWNAME'
-IMDONE   DC    C'PDS040I THE NAME IS NOW'
-IMUSED   DC    C'PDS041E THERE IS ALREADY A FILE'
-IMKIND   DC    C'PDS042E THE TYPE PROG IS FOR PROGRAMS, AND ONLY FOR THEM'
 *
 *  The map. The first line ends where the memory ends. Two zeros draw
 *  a line.
@@ -7953,6 +7887,726 @@ IMAP     DC    X'0028000000000000',CL36'Not used ........................'
          DC    X'0000000000001000',CL36'PSWs and work areas .............'
 NIMAP    EQU   (*-IMAP)/44
          DS    0H
+* ---------------------------------------------------------------------
+*  NAMEADM: Name Administration
+*
+*  RENAME, COPY, APPEND, PERMIT and LISTDS: what one can do to a file
+*  as a whole.
+* ---------------------------------------------------------------------
+         DS    0D
+NAMEADM  DS    0H
+*
+*  RENAME old new. The name is all that changes: the text stays where
+*  it is on the disk. The type of the old name is added to a new one
+*  without a type. GETNAME needs R4 and R5, so the base here is R7.
+*
+*  COPY old new. The rules for the new name are the same. For the old
+*  one it is enough if they may read it.
+*
+*  APPEND from to. This adds the first text to the end of the second.
+*  They must be allowed to change the second one, and it must exist.
+*
+         USING NAMEADM,7
+CMDCOPY  L     7,ANAMEADM
+         MVI   ICOPY,1
+         B     RENBOTH
+CMDAPP   L     7,ANAMEADM
+         MVI   ICOPY,2
+         B     RENBOTH
+CMDREN   L     7,ANAMEADM
+         MVI   ICOPY,0
+RENBOTH  DS    0H
+         MVC   DEFTYPE,TTEXT
+         BAL   11,OPENLIST
+         BAL   11,GETNAME
+         LTR   8,8
+         BZ    RENUSE
+         BM    RENBAD
+         STM   4,5,NSAVE
+         CLI   ICOPY,0
+         BNE   RENREAD
+         CLC   FNAME,LOGFILE       The system needs that one
+         BE    SYSFILE
+         L     9,AUSRWRIT          May they change it?
+         BALR  9,9
+RENREAD  BAL   11,FINDFILE
+         LTR   9,9
+         BZ    NOFILE
+         USING FILE,9
+         CLI   FILETYPE,2
+         BNL   SYSFILE
+         ST    9,NSAVE+8
+         LA    1,FNAME+44          The type is what follows the last
+RENTYPE1 BCTR  1,0                   period
+         CLI   0(1),C'.'
+         BNE   RENTYPE1
+         MVC   DEFTYPE,1(1)
+         LM    4,5,NSAVE
+         BAL   11,GETNAME
+         LTR   8,8
+         BZ    RENUSE
+         BM    RENBAD
+         LTR   5,5                 Anything after it?
+         BNP   RENAME1
+         CLI   0(4),C' '
+         BNE   RENUSE
+         LA    4,1(,4)
+         BCT   5,*-12
+RENAME1  L     9,AUSRWRIT          May they have that name?
+         BALR  9,9
+         CLI   ICOPY,2
+         BE    APPENDIT
+         L     9,NSAVE+8
+         CLI   FILETYPE,1          Only a program can be called PROG,
+         BE    RENPROG               and it must be
+         CLI   NAMEPROG,0
+         BNE   RENKIND
+         B     RENAME2
+RENPROG  CLI   NAMEPROG,0
+         BE    RENKIND
+RENAME2  BAL   11,FINDFILE
+         LTR   9,9
+         BNZ   RENUSED
+         L     9,NSAVE+8
+         CLI   ICOPY,1
+         BE    COPYIT
+         MVC   FILENAME,FNAME
+         BAL   11,WRITLIST
+         LA    2,IMDONE
+         LA    3,L'IMDONE
+         B     RENSAY
+APPENDIT CLC   FNAME,LOGFILE
+         BE    SYSFILE
+         BAL   11,FINDFILE
+         LTR   9,9
+         BZ    NOFILE
+         CLI   FILETYPE,0          Two texts?
+         BNE   APPKIND
+         ST    9,OLDENTRY
+         L     8,FILEBYTS          R8 = the length of the second one
+         L     9,NSAVE+8
+         CLI   FILETYPE,0
+         BNE   APPKIND
+         LR    1,8
+         A     1,FILEBYTS
+         C     1,FILEMAX
+         BH    APPBIG
+         MVI   NEWTYPE,0
+         MVI   LOCFILE,X'06'
+         MVI   FMOVE,X'42'
+         BAL   11,FILEIO           Read the first one, and put it aside
+         L     2,APPBUF
+         L     3,FILEBYTS
+         LR    5,3
+         L     4,AFILEBUF
+         MVCL  2,4
+         L     2,APPBUF            How many lines is that?
+         LR    3,2
+         A     3,FILEBYTS
+         SR    4,4
+         SR    1,1
+APPCOUNT CR    2,3
+         BNL   APPREAD
+         IC    1,0(,2)
+         LA    2,1(1,2)
+         BCTR  4,0
+         B     APPCOUNT
+APPREAD  LPR   4,4
+         ST    4,NSAVE
+         L     6,FILEBYTS          Now the second one. Then the first
+         L     9,OLDENTRY            goes behind it.
+         BAL   11,FILEIO
+         L     2,AFILEBUF
+         AR    2,8
+         LR    3,6
+         L     4,APPBUF
+         LR    5,6
+         MVCL  2,4
+         LA    7,0(6,8)            PUTFILE wants the length here
+         BAL   11,PUTFILE
+         L     7,ANAMEADM
+         L     5,AINFOADM
+         USING INFOADM,5           Its routines help with the message
+         MVC   ILINE,BLANKS80      12 LINES ADDED TO
+         MVC   ILINE(8),IMADDED
+         LA    1,ILINE+8
+         L     3,NSAVE
+         BAL   10,INFONUM
+         MVC   0(5,1),IMLINE
+         LA    1,5(,1)
+         CLC   INUMBER,ONE
+         BE    *+12
+         MVI   0(1),C'S'
+         LA    1,1(,1)
+         MVC   0(10,1),IMADDTO
+         MVC   10(44,1),FNAME
+         LA    1,54(,1)
+APPTRIM  BCTR  1,0
+         CLI   0(1),C' '
+         BE    APPTRIM
+         LA    3,1(,1)
+         LA    2,ILINE
+         SR    3,2
+         B     SAYLINE
+         DROP  5
+APPKIND  LA    2,IMTEXTS
+         LA    3,L'IMTEXTS
+         B     SAYLINE
+APPBIG   LA    2,IMTOOBIG
+         LA    3,L'IMTOOBIG
+         B     SAYLINE
+COPYIT   MVC   NEWTYPE,FILETYPE    Read the one, and write the other
+         XC    OLDENTRY,OLDENTRY
+         BAL   11,FINDFREE
+         LTR   9,9
+         BZ    LISTFULL
+         L     9,NSAVE+8
+         MVI   LOCFILE,X'06'
+         MVI   FMOVE,X'42'
+         BAL   11,FILEIO
+         L     7,FILEBYTS          PUTFILE wants the length here
+         BAL   11,PUTFILE
+         L     7,ANAMEADM
+         LA    2,IMCOPIED
+         LA    3,L'IMCOPIED
+         B     RENSAY
+RENUSED  LA    2,IMUSED
+         LA    3,L'IMUSED
+RENSAY   S     2,AMSGS             SAYNAME adds this again
+         B     SAYNAME
+RENUSE   LA    2,IMRENUSE
+         LA    3,L'IMRENUSE
+         CLI   ICOPY,1
+         BNE   *+12
+         LA    2,IMCOPUSE
+         LA    3,L'IMCOPUSE
+         CLI   ICOPY,2
+         BNE   *+12
+         LA    2,IMAPPUSE
+         LA    3,L'IMAPPUSE
+         B     SAYLINE
+RENBAD   LA    2,NAMEBAD-MSGS
+         LA    3,L'NAMEBAD
+         B     SAYDONE
+RENKIND  LA    2,IMKIND
+         LA    3,L'IMKIND
+         B     SAYLINE
+*
+*  PERMIT file user READ: let one other user read a file. With NONE,
+*  it takes that back. The file list has a byte for every user.
+*
+CMDPERM  L     7,ANAMEADM
+         MVC   DEFTYPE,TTEXT
+         BAL   11,OPENLIST
+         BAL   11,GETNAME
+         LTR   8,8
+         BZ    PERMUSE
+         BM    RENBAD
+         MVC   NFILE,FNAME
+         BAL   11,GETNAME          Who?
+         LTR   8,8
+         BNP   PERMUSE
+         CLC   PARTS,ONE
+         BNE   PERMUSE
+         MVC   NUSER(8),NAMEWORK
+         MVI   NRIGHT,1
+         BAL   11,GETNAME          READ, if they do not say
+         LTR   8,8
+         BZ    PERM1
+         BM    PERMUSE
+         CLC   NAMEWORK(9),NREAD
+         BE    PERM0
+         MVI   NRIGHT,0
+         CLC   NAMEWORK(9),NNONE
+         BNE   PERMUSE
+PERM0    BAL   11,GETNAME          And nothing after it
+         LTR   8,8
+         BNZ   PERMUSE
+PERM1    MVC   FNAME,NFILE
+         CLC   FNAME(6),PICO1DOT   Everybody may read those, or nobody
+         BE    SYSFILE
+         L     9,AUSRWRIT          Only the owner decides
+         BALR  9,9
+         BAL   11,FINDFILE
+         LTR   9,9
+         BZ    NOFILE
+         LA    1,FNAME             The owner does not need one
+         LA    2,NUSER
+PERM2    CLC   0(1,1),0(2)
+         BNE   PERM3
+         LA    1,1(,1)
+         LA    2,1(,2)
+         B     PERM2
+PERM3    CLI   0(1),C'.'
+         BNE   PERM4
+         CLI   0(2),C' '
+         BNE   PERM4
+         LA    2,NMOWNER
+         LA    3,L'NMOWNER
+         B     SAYLINE
+PERM4    MVC   NAMEWORK(8),NUSER
+         L     7,AUSERADM          Look for the user
+         LA    1,USRFIND2-USERADM(,7)
+         BALR  10,1
+         L     7,ANAMEADM
+         MVC   NAMEWORK(8),NUSER
+         LTR   8,8
+         BNZ   PERM5
+         L     7,AUSERADM
+         LA    1,CMDDELU3-USERADM(,7)
+         BR    1                   There is none
+PERM5    S     8,AFILEBUF
+         SRL   8,6                 R8 = their number, 0 to 3
+         LA    1,FILEPERM(8)
+         MVC   0(1,1),NRIGHT
+         BAL   11,WRITLIST
+         L     5,AINFOADM
+         USING INFOADM,5
+         MVC   ILINE,BLANKS80
+         LA    1,ILINE
+         LA    2,NMMAY
+         LA    3,L'NMMAY
+         CLI   NRIGHT,1
+         BE    PERM6
+         LA    2,NMNOT
+PERM6    LR    4,2
+         BAL   10,INFOTXT
+         LA    2,NUSER
+         BAL   10,NAMEADD
+         LA    2,NMAYREAD
+         LA    3,L'NMAYREAD
+         CLI   NRIGHT,1
+         BE    PERM7
+         LA    2,NMAYNOT
+         LA    3,L'NMAYNOT
+PERM7    BAL   10,INFOTXT
+         LA    2,NFILE
+         BAL   10,NAMEADD
+         LA    2,ILINE
+         LR    3,1
+         SR    3,2
+         B     SAYLINE
+PERMUSE  LA    2,NMPUSE
+         LA    3,L'NMPUSE
+         B     SAYLINE
+*
+*  NAMEADD: add the name at R2 to the line at R1. It ends at a blank,
+*  and an owner or a type at a period too, if R0 is not zero.
+*     Uses: R2. Returns through R10.
+*
+NAMEADD  SR    0,0
+NAMEADD1 CLI   0(2),C' '
+         BER   10
+         LTR   0,0
+         BZ    *+10
+         CLI   0(2),C'.'
+         BER   10
+         MVC   0(1,1),0(2)
+         LA    1,1(,1)
+         LA    2,1(,2)
+         B     NAMEADD1
+*
+*  LISTDS file: all there is to know about one file
+*
+CMDLDS   L     7,ANAMEADM
+         MVC   DEFTYPE,TTEXT
+         BAL   11,OPENLIST
+         BAL   11,NEEDNAME
+         BAL   11,FINDFILE
+         LTR   9,9
+         BZ    NOFILE
+         ST    9,NSAVE
+         MVC   NFILE,FNAME
+         L     5,AINFOADM
+         MVC   ILINE,BLANKS80
+         LA    1,ILINE
+         MVC   0(NLABEL,1),NLNAME
+         LA    1,NLABEL(,1)
+         LA    2,NFILE
+         BAL   10,NAMEADD
+         BAL   11,INFOPUT
+         MVC   0(NLABEL,1),NLOWNER
+         LA    1,NLABEL(,1)
+         LA    2,NFILE
+         LA    0,1
+         BAL   10,NAMEADD1
+         BAL   11,INFOPUT
+         MVC   0(NLABEL,1),NLTYPE
+         LA    1,NLABEL(,1)
+         LA    2,NFILE+44          The type is after the last period
+LDSTYPE1 BCTR  2,0
+         CLI   0(2),C'.'
+         BNE   LDSTYPE1
+         LA    2,1(,2)
+         BAL   10,NAMEADD
+         SR    4,4
+         IC    4,FILETYPE
+         CH    4,NTHREE
+         BNH   *+8
+         LA    4,3
+         MH    4,NKINDLEN
+         LA    2,NKINDS(4)
+         LA    3,L'NKINDS
+         BAL   10,INFOTXT
+         BAL   11,INFOPUT
+         MVC   0(NLABEL,1),NLSIZE
+         LA    1,NLABEL(,1)
+         L     3,FILEBYTS
+         BAL   10,INFONUM
+         LA    2,NBYTES
+         LA    3,L'NBYTES
+         BAL   10,INFOTXT
+         BAL   10,INFOS
+         CLI   FILETYPE,0          Count the lines of a text
+         BNE   LDSSIZE2
+         ST    1,NSAVE+4
+         MVI   LOCFILE,X'06'
+         MVI   FMOVE,X'42'
+         BAL   11,FILEIO
+         L     2,AFILEBUF
+         LR    4,2
+         A     4,FILEBYTS
+         SR    3,3
+         SR    6,6
+LDSLINES CR    2,4
+         BNL   LDSSIZE1
+         IC    6,0(,2)
+         LA    2,1(6,2)
+         LA    3,1(,3)
+         B     LDSLINES
+LDSSIZE1 L     1,NSAVE+4
+         MVC   0(4,1),NIN
+         LA    1,4(,1)
+         BAL   10,INFONUM
+         MVC   0(5,1),NLINET
+         LA    1,5(,1)
+         BAL   10,INFOS
+LDSSIZE2 BAL   11,INFOPUT
+         MVC   0(NLABEL,1),NLSAVED
+         LA    1,NLABEL(,1)
+         MVC   WORK(4),FILETIME
+         XC    WORK+4(4),WORK+4
+         BAL   11,INFOTIM          This changes R6 to R9
+         L     7,ANAMEADM
+         L     9,NSAVE
+         BAL   11,INFOPUT
+         MVC   0(NLABEL,1),NLDISK
+         LA    1,NLABEL(,1)
+         MVC   0(6,1),VOLUME
+         LA    1,6(,1)
+         LA    2,NBLOCK
+         LA    3,L'NBLOCK
+         BAL   10,INFOTXT
+         LH    8,FILEBLKS          R8 = the last block
+         A     8,FILESTRT
+         BCTR  8,0
+         CLI   FILETYPE,2          The nucleus is in two pieces
+         BNE   *+8
+         LA    8,PART1+1
+         CLC   FILEBLKS,ONE+2
+         BE    LDSDISK1
+         MVI   0(1),C's'
+         LA    1,1(,1)
+LDSDISK1 MVI   0(1),C' '
+         LA    1,1(,1)
+         L     3,FILESTRT
+         BAL   10,INFONUM
+         CLC   FILEBLKS,ONE+2
+         BE    LDSDISK2
+         MVC   0(4,1),NTO
+         LA    1,4(,1)
+         LR    3,8
+         BAL   10,INFONUM
+         CLI   FILETYPE,2
+         BNE   LDSDISK2
+         LA    2,NAND
+         LA    3,L'NAND
+         BAL   10,INFOTXT
+         LA    3,71+PART2
+         BAL   10,INFONUM
+LDSDISK2 BAL   11,INFOPUT
+         MVC   0(NLABEL,1),NLREAD
+         LA    1,NLABEL(,1)
+         LA    2,NREVERY
+         LA    3,L'NREVERY
+         CLC   NFILE,LOGFILE
+         BE    LDSCON
+         CLI   FILETYPE,3
+         BE    LDSCON
+         CLC   NFILE(6),PICO1DOT
+         BE    LDSREAD9
+         LA    2,NRYOU
+         LA    3,L'NRYOU
+         MVC   FNAME,NFILE         Is it theirs?
+         LR    6,1
+         L     1,NUSRMAY
+         ST    9,NSAVE
+         BALR  10,1                It changes R2, R3, R6 and R8
+         C     1,TWO
+         LA    1,ILINE+NLABEL
+         LA    2,NRYOU
+         LA    3,L'NRYOU
+         BNE   LDSREAD9
+         LA    2,NROWNER
+         LA    3,L'NROWNER
+         BAL   10,INFOTXT
+         CLC   FILEPERM,ZERO
+         BE    LDSREAD8
+         ST    1,NSAVE+4           Then who else?
+         MVC   NAMEWORK(8),BLANKS
+         L     7,AUSERADM
+         LA    1,USRFIND2-USERADM(,7)
+         BALR  10,1
+         L     7,ANAMEADM
+         L     1,NSAVE+4
+         L     8,AFILEBUF
+         LA    6,FILEPERM
+         LA    4,MAXUSR
+LDSREAD1 CLI   0(6),1
+         BNE   LDSREAD2
+         MVC   0(2,1),NCOMMA
+         LA    1,2(,1)
+         MVC   NUSER(8),0(8)
+         LA    2,NUSER
+         BAL   10,NAMEADD
+LDSREAD2 LA    6,1(,6)
+         LA    8,USRLEN(,8)
+         BCT   4,LDSREAD1
+LDSREAD8 BAL   11,INFOPUT
+         B     PROMPT
+LDSCON   LA    2,NRCON
+         LA    3,L'NRCON
+LDSREAD9 BAL   10,INFOTXT
+         B     LDSREAD8
+         DROP  5
+         DS    0F
+NUSRMAY  DC    A(USRMAY)
+NTHREE   DC    H'3'
+NKINDLEN DC    AL2(L'NKINDS)
+NFILE    DC    CL44' '
+         DC    C' '                Always a blank
+NUSER    DC    CL9' '
+NRIGHT   DC    X'00'
+NREAD    DC    CL9'READ'
+NNONE    DC    CL9'NONE'
+NMPUSE   DC    C'PUS021E USE PERMIT LIKE THIS: PERMIT NOTES ANNA READ'
+NMOWNER  DC    C'PUS022E THE OWNER DOES NOT NEED A PERMIT'
+NMMAY    DC    C'PUS023I '
+NMNOT    DC    C'PUS024I '
+NMAYREAD DC    C' MAY NOW READ '
+NMAYNOT  DC    C' HAS NO PERMIT FOR '
+NLNAME   DC    CL12'Name'
+NLABEL   EQU   L'NLNAME
+NLOWNER  DC    CL12'Owner'
+NLTYPE   DC    CL12'Type'
+NLSIZE   DC    CL12'Size'
+NLSAVED  DC    CL12'Saved'
+NLDISK   DC    CL12'On disk'
+NLREAD   DC    CL12'Readers'
+NKINDS   DC    CL22': lines of text'
+         DC    CL22': a program'
+         DC    CL22': the nucleus'
+         DC    CL22': a list of the system'
+NBYTES   DC    C' character'
+NIN      DC    C' in '
+NLINET   DC    C' line'
+NBLOCK   DC    C', block'
+NTO      DC    C' to '
+NAND     DC    C', and 72 to '
+NCOMMA   DC    C', '
+NRCON    DC    C'only the console'
+NREVERY  DC    C'everybody'
+NRYOU    DC    C'the owner, and you'
+NROWNER  DC    C'the owner'
+         DS    0F
+APPBUF   DC    X'00018000'         32 KB, just after FILEBUF
+NSAVE    DC    4F'0'
+IMRENUSE DC    C'PDS039E USE RENAME LIKE THIS: RENAME OLDNAME NEWNAME'
+IMCOPUSE DC    C'PDS043E USE COPY LIKE THIS: COPY NOTES NEWNOTES'
+IMCOPIED DC    C'PDS044I COPIED. THE NEW FILE IS'
+IMAPPUSE DC    C'PDS045E USE APPEND LIKE THIS: APPEND NOTES DIARY'
+IMTEXTS  DC    C'PDS046E APPEND IS ONLY FOR TEXTS'
+IMTOOBIG DC    C'PDS047E TOGETHER THEY ARE TOO LONG. NOTHING WAS ADDED'
+IMADDED  DC    C'PDS048I '
+IMLINE   DC    C' LINE'
+IMADDTO  DC    C' ADDED TO '
+IMDONE   DC    C'PDS040I THE NAME IS NOW'
+IMUSED   DC    C'PDS041E THERE IS ALREADY A FILE'
+IMKIND   DC    C'PDS042E THE TYPE PROG IS FOR PROGRAMS, AND ONLY FOR THEM'
+ICOPY    DC    X'00'               0 RENAME, 1 COPY, 2 APPEND
+         DS    0H
+         DROP  7,9
+* ---------------------------------------------------------------------
+*  MSGADM: Message Administration
+*
+*  SEND user text: put a line on the screen of someone else. SEND
+*  OPERATOR is for the console, and SEND ALL for everybody.
+*
+*  Only one command runs at a time, so everyone else is sitting at the
+*  prompt, perhaps halfway through typing a command. We write only the
+*  lines of text above that, and leave what they typed alone.
+*
+*  The base is R11, because TERMADM's routines use the others.
+* ---------------------------------------------------------------------
+         DS    0D
+MSGADM   DS    0H
+         USING MSGADM,11
+         USING TERMADM,5
+         USING TERM,9
+CMDSEND  MVC   DEFTYPE,TTEXT
+         BAL   11,OPENLIST
+         BAL   11,GETNAME          Who?
+         L     11,AMSGADM
+         LTR   8,8
+         BNP   SENDUSE
+         CLC   PARTS,ONE
+         BNE   SENDUSE
+         MVC   MUSER(8),NAMEWORK
+         MVC   MLINE,BLANKS80      FROM DAVE:
+         MVC   MLINE(5),MFROM
+         LA    1,MLINE+5
+         LA    2,MOPER
+         L     9,CURTERM
+         LTR   9,9
+         BZ    *+8
+         LA    2,TUSER
+         LA    3,8
+SENDFROM CLI   0(2),C' '
+         BE    SENDFRO2
+         MVC   0(1,1),0(2)
+         LA    1,1(,1)
+         LA    2,1(,2)
+         BCT   3,SENDFROM
+SENDFRO2 MVI   0(1),C':'
+         LA    1,2(,1)
+SENDSKIP LTR   5,5                 The text, without the blanks in
+         BNP   SENDUSE               front of it
+         CLI   0(4),C' '
+         BNE   SENDTRIM
+         LA    4,1(,4)
+         BCT   5,SENDSKIP
+         B     SENDUSE
+SENDTRIM LA    2,0(4,5)            R2 = just after its end
+         BCTR  2,0
+         CLI   0(2),C' '
+         BNE   SENDQUOT
+         BCT   5,SENDTRIM
+SENDQUOT CLI   0(4),C''''          Quotes around it are not part of it
+         BNE   SENDCOPY
+         CLI   0(2),C''''
+         BNE   SENDCOPY
+         LA    4,1(,4)
+         S     5,TWO
+         BNP   SENDUSE
+SENDCOPY C     5,MMOST
+         BH    SENDLONG
+         BCTR  5,0
+         EX    5,SENDMVC
+         LA    1,1(5,1)
+         LA    2,MLINE
+         SR    1,2
+         ST    1,MLENGTH
+         XC    MCOUNT,MCOUNT
+         L     5,ATERMADM
+         CLC   MUSER(8),MOPER
+         BE    SENDCON
+         L     9,ATERMTAB          Look at each of the terminals
+         LA    1,MAXTERM
+SENDTERM ST    1,MTERMS
+         CLI   TON,1
+         BNE   SENDNEXT
+         CLI   TCONN,1
+         BNE   SENDNEXT
+         CLC   TUSER(8),MUSER
+         BE    SENDTHIS
+         CLC   MUSER(8),MALL
+         BNE   SENDNEXT
+         C     9,CURTERM           ALL means all the others
+         BE    SENDNEXT
+SENDTHIS MVC   MTLINES,TLINES      A message does not count for MORE
+         MVI   ATTR,BRIGHT
+         LA    7,MLINE
+         L     3,MLENGTH
+         BAL   10,ADDROW
+         MVC   TLINES,MTLINES
+         CLI   TATTN,0             If they have just pressed a key, they
+         BNE   SENDDONE              get a new screen soon
+         L     6,ATERMOUT
+         MVI   0(6),BEEP
+         LA    6,1(,6)
+         LA    1,160               The third line of the screen
+         BAL   10,GOTO
+         LA    4,TROWS
+         LH    1,TNROWS
+SENDROWS MVI   0(6),X'1D'
+         MVC   1(80,6),0(4)
+         LA    6,81(,6)
+         LA    4,80(,4)
+         BCT   1,SENDROWS
+         MVI   OUTCCW,X'01'        Write, and leave the rest alone
+         BAL   10,SEND
+         CLI   TCONN,1
+         BNE   SENDNEXT            They have left
+SENDDONE L     1,MCOUNT
+         LA    1,1(,1)
+         ST    1,MCOUNT
+SENDNEXT LA    9,TERMLEN(,9)
+         L     1,MTERMS
+         BCT   1,SENDTERM
+         CLC   MUSER(8),MALL
+         BNE   SENDEND
+SENDCON  L     9,CURTERM           The console
+         LTR   9,9
+         BNZ   SENDCON2
+         CLC   MUSER(8),MALL
+         BE    SENDEND
+SENDCON2 XC    CURTERM,CURTERM
+         LA    2,MLINE
+         L     3,MLENGTH
+         BAL   10,PRINT
+         ST    9,CURTERM
+         MVC   MCOUNT,ONE
+SENDEND  MVC   FNAME,BLANKS80
+         MVC   FNAME(8),MUSER
+         LA    2,MSENT
+         LA    3,L'MSENT
+         CLC   MCOUNT,ZERO
+         BNE   SENDSAY
+         LA    2,MNOTON
+         LA    3,L'MNOTON
+         CLC   MUSER(8),MALL
+         BNE   SENDSAY
+         LA    2,MNOBODY
+         LA    3,L'MNOBODY
+         B     SAYLINE
+SENDSAY  S     2,AMSGS             SAYNAME adds this again
+         B     SAYNAME
+SENDUSE  LA    2,MSGUSE
+         LA    3,L'MSGUSE
+         B     SAYLINE
+SENDLONG LA    2,MSGLONG
+         LA    3,L'MSGLONG
+         B     SAYLINE
+SENDMVC  MVC   0(0,1),0(4)
+         DS    0F
+MMOST    DC    F'63'
+MLENGTH  DC    F'0'
+MCOUNT   DC    F'0'                How many have seen it
+MTERMS   DC    F'0'
+MTLINES  DC    H'0'
+MUSER    DC    CL8' '
+MFROM    DC    C'FROM '
+MOPER    DC    CL8'OPERATOR'
+MALL     DC    CL8'ALL'
+MLINE    DC    CL80' '
+BEEP     EQU   X'C5'               Leave the keyboard, sound the alarm
+MSGUSE   DC    C'PTM007E USE SEND LIKE THIS: SEND ANNA LUNCH?'
+MSGLONG  DC    C'PTM008E THAT IS TOO LONG. USE AT MOST 63 LETTERS'
+MSENT    DC    C'PTM009I SENT TO'
+MNOBODY  DC    C'PTM011E NOBODY ELSE IS LOGGED ON'
+MNOTON   DC    C'PTM010E NOT LOGGED ON:'
+         DS    0H
+         DROP  5,9,11
 * ---------------------------------------------------------------------
 *  USERADM: User Administration
 *
@@ -8068,6 +8722,10 @@ USRIN    MVI   TLOG,0
          MVC   TBEFORE,ULAST       Keep the time, for PROFILE
          STCK  TSINCE
          MVC   ULAST,TSINCE
+         LR    1,8                 Which of the users is this?
+         S     1,AFILEBUF
+         SRL   1,6
+         STC   1,TSLOT
          BAL   10,USRKEEP
          MVC   OWNER,TUSER
          CLI   EDLEFT,2            Were they editing when they left?
@@ -8179,6 +8837,10 @@ CMDADDU  L     7,AUSERADM
          BAL   10,USRGET
          CLC   NAMEWORK(8),SYSOWNER
          BE    USRBADNM
+         CLC   NAMEWORK(8),USRALL  These two mean something to SEND
+         BE    USRBADNM
+         CLC   NAMEWORK(8),USROPER
+         BE    USRBADNM
          BAL   10,USRFIND2
          CLC   USRENT,ZERO
          BNE   CMDADDU1
@@ -8225,8 +8887,18 @@ CMDDELU  L     7,AUSERADM
          BAL   10,USRFIND2
          LTR   8,8
          BZ    CMDDELU3
+         LR    2,8                 Their permits go too, or the next user
+         S     2,AFILEBUF            in this place would have them
+         SRL   2,6
+         L     1,ALIST
+         LA    4,NFILES
+CMDDELU0 LA    1,FILELEN(,1)
+         LA    3,FILEPERM-FILE(2,1)
+         MVI   0(3),0
+         BCT   4,CMDDELU0
          XC    0(USRLEN,8),0(8)
          BAL   10,USRKEEP
+         BAL   11,WRITLIST
          L     9,ATERMTAB          If they are here now, they are out:
          LA    4,MAXTERM             IDLE will greet that terminal as
 CMDDELU1 CLC   TUSER(8),NAMEWORK     if it were new
@@ -8546,6 +9218,8 @@ USRMHAVE DC    C'PUS009E THERE ALREADY IS A USER'
 USRMADD  DC    C'PUS010I ADDED. NEXT, LOG ON AT A 3270 AS'
 USRMFRST DC    C'PUS019I NO USERS YET. ADD YOURSELF, LIKE:  /ADDUSER ANNA'
 USRMDEL  DC    C'PUS011I REMOVED USER'
+USRALL   DC    CL8'ALL'
+USROPER  DC    CL8'OPERATOR'
 USRMNOT  DC    C'PUS012E THERE IS NO USER'
 USRMNAME DC    C'PUS013E GIVE A NAME OF 1 TO 8 LETTERS OR DIGITS'
 USRMFULL DC    C'PUS014E THERE ARE 4 USERS ALREADY'
@@ -8620,6 +9294,10 @@ USRWRITE STM   0,15,CONVREGS
          BZ    SAYLINE
          LA    2,USRMSYS
          LA    3,L'USRMSYS
+         CLC   FNAME(6),PICO1DOT
+         BE    SAYLINE
+         LA    2,USRMREAD
+         LA    3,L'USRMREAD
          B     SAYLINE
          DROP  5
 USROKAY  LM    0,15,CONVREGS
@@ -8639,7 +9317,7 @@ USRDD    STM   0,15,CONVREGS
 *
 *  USRMAY: what may they do with the file FNAME?
 *     Out:  R1 = 0 nothing, 1 read it, 2 anything
-*     Uses: R2, R3. Returns through R10.
+*     Uses: R2, R3, R6, R8. Returns through R10.
 *
 USRMAY   BALR  1,0
          USING *,1
@@ -8667,7 +9345,21 @@ USRMAY3  CLC   FNAME(6),PICO1DOT
          BE    USRMAY4
          LA    1,1
          BR    10
-USRMAY4  SR    1,1
+USRMAY4  L     6,ALIST             Someone else's. Is there a permit?
+         LA    8,NFILES
+USRMAY6  LA    6,FILELEN(,6)
+         CLC   FILENAME-FILE(44,6),FNAME
+         BE    USRMAY7
+         BCT   8,USRMAY6
+USRMAY8  SR    1,1
+         BR    10
+USRMAY7  L     2,CURTERM
+         SR    3,3
+         IC    3,TSLOT-TERM(,2)
+         AR    3,6
+         CLI   FILEPERM-FILE(3),1
+         BNE   USRMAY8
+         LA    1,1
          BR    10
 USRMAY5  LA    1,2
          BR    10
@@ -8675,6 +9367,7 @@ USRNFILE DC    CL12'PICO1.USERS'
          DROP  1
 USRMPRIV DC    C'PUS015E THAT FILE BELONGS TO SOMEONE ELSE'
 USRMSYS  DC    C'PUS016E ONLY THE CONSOLE CAN CHANGE PICO1 FILES'
+USRMREAD DC    C'PUS020E YOU MAY READ THAT FILE, BUT NOT CHANGE IT'
 USRMONLY DC    C'PUS018E THAT COMMAND WORKS ONLY ON THE CONSOLE'
 *
 * ---------------------------------------------------------------------
@@ -8708,12 +9401,43 @@ USERBAD  LA    2,USERUSE-MSGS
          B     SAYDONE
          DROP  7
 *
-*  LIST: show the files, then the totals. At a 3270 one sees only one's
-*  own files and those of the system.
+*  LIST pattern: show the files, then the totals. At a 3270 one sees
+*  only one's own files and those of the system. In the pattern, an
+*  asterisk stands for any characters, or none. Without an asterisk, it
+*  can be anywhere in the name.
 *
-CMDLIST  LR    5,6
+CMDLIST  LR    7,5                 R7 = how much was typed
+         LR    5,6
          USING CMDLIST,5
-         BAL   11,OPENLIST
+         MVC   LISTPAT,BLANKS80
+         MVI   LISTPAT,C'*'
+         LA    2,LISTPAT+1         R2 = where the next letter goes
+         SR    3,3                 R3 = 1 once there was an asterisk
+LISTPAT1 LTR   7,7
+         BNP   LISTPAT4
+         CLI   0(4),C' '
+         BNE   LISTPAT2
+         C     2,LISTPATA          Blanks in front do not count, and a
+         BNE   LISTPAT4              blank after it is the end
+         B     LISTPAT3
+LISTPAT2 C     2,LISTPATZ          Longer than any name?
+         BNL   LISTPAT3
+         MVC   0(1,2),0(4)
+         OI    0(2),X'40'          Capitals
+         CLI   0(2),C'*'
+         BNE   *+8
+         LA    3,1
+         LA    2,1(,2)
+LISTPAT3 LA    4,1(,4)
+         BCT   7,LISTPAT1
+LISTPAT4 C     2,LISTPATA          Nothing: all files, so just the *
+         BE    LISTPAT5
+         MVI   0(2),C'*'
+         LTR   3,3
+         BZ    LISTPAT5
+         MVI   0(2),C' '           It has its own, so take ours away
+         MVC   LISTPAT(LISTPATL-1),LISTPAT+1
+LISTPAT5 BAL   11,OPENLIST
          MVC   VOLNAME,VOLUME
          LA    2,VOLMSG
          LA    3,VOLMSGL
@@ -8737,6 +9461,39 @@ LISTCORE MVC   FNAME,FILENAME
          BALR  10,10
          LTR   1,1
          BZ    LISTSKIP
+*
+*  Does it match? R2 moves along the pattern, and R3 along the name. At
+*  an asterisk, first let it stand for nothing. If that does not work
+*  out, come back, and let it stand for one character more.
+*
+         LA    2,LISTPAT
+         LA    3,FNAME
+         SR    6,6                 R6 = the last asterisk, R7 = how far
+LISTMAT1 CLI   0(3),C' '             in the name it reaches
+         BE    LISTMAT4
+         CLI   0(2),C'*'
+         BE    LISTMAT3
+         CLC   0(1,2),0(3)
+         BNE   LISTMAT2
+         LA    2,1(,2)
+         LA    3,1(,3)
+         B     LISTMAT1
+LISTMAT2 LTR   6,6                 Is there an asterisk to go back to?
+         BZ    LISTSKIP
+         LA    7,1(,7)
+         LR    3,7
+         LA    2,1(,6)
+         B     LISTMAT1
+LISTMAT3 LR    6,2
+         LR    7,3
+         LA    2,1(,2)
+         B     LISTMAT1
+LISTMAT4 CLI   0(2),C'*'           The name is at its end. Is the
+         BNE   LISTMAT5              pattern?
+         LA    2,1(,2)
+         B     LISTMAT4
+LISTMAT5 CLI   0(2),C' '
+         BNE   LISTSKIP
          L     7,LISTREGS
          LA    7,1(,7)
          ST    7,LISTREGS
@@ -8769,6 +9526,11 @@ LISTSKIP BCT   4,LISTNEXT
          BAL   10,PRINT
          B     PROMPT
 LISTMAY  DC    A(USRMAY)
+LISTPATA DC    A(LISTPAT+1)
+LISTPATZ DC    A(LISTPAT+45)
+LISTPAT  DC    CL48' '
+LISTPATL EQU   L'LISTPAT
+         DS    0F
          DROP  5
 * ---------------------------------------------------------------------
 *  PJL: the parts that are outside the first 12 KB. The rest of PJL
@@ -10131,7 +10893,8 @@ FILETYPE DS    X                   0 text, 1 a program, 2 the core,
 FILEBLKS DS    H                   How many blocks it has
 FILEBYTS DS    F                   How many bytes are used
 FILETIME DS    XL4                 When it was saved
-         DS    XL4
+FILEPERM DS    XL4                 1 for each user who has a permit to
+*                                    read it, in the order of the users
 FILELEN  EQU   *-FILE
 NFILES   EQU   8192/FILELEN-1
 *
@@ -10162,7 +10925,7 @@ TATTN    DS    X                   1 if a key was pressed
 TREADY   DS    X                   1 if someone just connected
 TSKIP    DS    X                   1 to drop the rest of the output
 TFILL    DS    X                   1 to fill in the last command
-         DS    X
+TSLOT    DS    X                   Which user, 0 to 3: see FILEPERM
 THINT    DS    H                   On the logon screen, the line that
 *                                    says what to type. Zero elsewhere.
 TLAST    DS    CL80                The last command

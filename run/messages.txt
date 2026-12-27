@@ -267,6 +267,29 @@ PDS039E  USE RENAME LIKE THIS: RENAME OLDNAME NEWNAME
 It takes two names: first the one that the file has now, then the one that
 it should get. Put a blank between them, and nothing after them.
 
+PDS043E  USE COPY LIKE THIS: COPY NOTES NEWNOTES
+It takes two names: first the file to copy, then the name for the copy. Put
+a blank between them, and nothing after them.
+
+PDS044I  COPIED. THE NEW FILE IS
+There are two files now, with the same text. Changing one does not change
+the other.
+
+PDS045E  USE APPEND LIKE THIS: APPEND NOTES DIARY
+It takes two names: first the text to add, then the file that it is added
+to. Put a blank between them, and nothing after them.
+
+PDS046E  APPEND IS ONLY FOR TEXTS
+One of the two is a program or a file of the system. Nothing was changed.
+
+PDS047E  TOGETHER THEY ARE TOO LONG
+A text file has at most 32768 characters, and these two have more. Nothing
+was added. PROFILE and LIST show how long your files are.
+
+PDS048I  LINES ADDED TO
+The first text now also stands at the end of the second file. The first
+file has not changed.
+
 PDS040I  THE NAME IS NOW
 The file has another name. Nothing else about it has changed.
 
@@ -697,6 +720,40 @@ those that begin with PICO1. Only the console can use all of them.
 PUS016E  ONLY THE CONSOLE CAN CHANGE PICO1 FILES
 They belong to the system. You can read them, but if you want to change
 one, save it under a name of your own.
+
+PUS020E  YOU MAY READ THAT FILE, BUT NOT CHANGE IT
+Its owner gave you a permit to read it. Copy it, and change your own copy.
+
+PUS021E  USE PERMIT LIKE THIS: PERMIT NOTES ANNA READ
+First your file, then a user, and then READ. To take a permit back, say NONE
+in place of READ.
+
+PUS022E  THE OWNER DOES NOT NEED A PERMIT
+Owners can always read and change their own files.
+
+PUS023I  MAY NOW READ
+That user can read the file, but not change it. PERMIT with NONE takes it
+back. LISTDS shows who may read a file.
+
+PUS024I  HAS NO PERMIT FOR
+That user cannot read the file, or not any more.
+
+PTM007E  USE SEND LIKE THIS: SEND ANNA LUNCH?
+First the name of a user, or OPERATOR, or ALL. Then what you want to say.
+
+PTM008E  THAT IS TOO LONG
+A message has to fit on one line. Send it in two parts.
+
+PTM009I  SENT TO
+It is on their screen now. With ALL, it went to everyone who is logged on,
+and to the console.
+
+PTM010E  NOT LOGGED ON
+There is nobody with that name at a terminal now. The message is not kept.
+Try again later, or look with SYSSTAT who is there.
+
+PTM011E  NOBODY ELSE IS LOGGED ON
+So there was no one to send the message to.
 
 PUS017W  SOMEONE ELSE HAS UNSAVED TEXT HERE
 There is one editor for everybody. Someone was cut off while they were
