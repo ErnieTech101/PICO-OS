@@ -58,6 +58,10 @@ UPGRADE: from an older PICO/OS, and keep all your files
 If something is wrong
   pico-os.bat cannot find Hercules  Drag hercules.exe into its open Windows
                                     terminal. It remembers the place.
+  The terminal says that the        PICO/OS is not running yet. Start
+  machine refused the connection    pico-os.bat first, then the terminal.
+  The terminal window is too tall   Open terminal.wc3270 with Notepad, and
+  or too small                      change the number after model: to 2, 3 or 4
   The terminal does not connect     Is the console window open? Look there
                                     for a message about port 3270: another
                                     Hercules may be using it.
