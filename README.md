@@ -53,7 +53,7 @@ Now try these on the terminal:
 
 To stop, type `/halt` in the console window, and then `quit`.
 
-Everything else is in [run/README.txt](run/README.txt): the editor, the printer, jobs, REXX, users and passwords.
+The [guide to the run folder](run/README.md) tells you what to try next and what each file is for. For looking things up, [run/README.txt](run/README.txt) covers the editor, the printer, jobs, REXX, users and passwords.
 
 **Note:** PICO/OS is for learning and not for secrets. Do not use a password that you also use elsewhere, and do not open port 3270 to the internet.
 
