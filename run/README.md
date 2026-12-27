@@ -28,6 +28,8 @@ The next time, you need only steps 1 and 3. Then type your name and password.
 |---|---|
 | `help` | Lists the commands |
 | `list` | Shows the files |
+| `sysstat` | Shows how the system is doing |
+| `profile` | Shows who you are, and your files |
 | `run guess` | Plays a guessing game |
 | `edit notes` | Opens the editor. Type something, then press F3 to save it. |
 | `show notes` | Shows what you wrote |
@@ -55,7 +57,7 @@ quit
 | `pico-os.bat`, `pico-os.sh` | Start PICO/OS, on Windows or on Linux and macOS |
 | `terminal.wc3270` | Opens a terminal on Windows |
 | `upgrade.bat`, `upgrade.sh` | Bring your files over from an older PICO/OS |
-| `printer.txt` | Everything you printed. It appears when you start PICO/OS, and **Hercules empties it at each start**, so copy it first if you want to keep it. |
+| `printer.txt` | Everything you printed. It appears once you print something, and **Hercules empties it at each start**, so copy it first if you want to keep it. |
 
 **The one to look after**
 

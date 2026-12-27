@@ -5,9 +5,10 @@ one. You may add words of your own.
 TOPICS   What EXPLAIN knows. Type for example  EXPLAIN IPL
  Starting and stopping   START  IPL  BOOT24  PSW  HALT  CODES  UPGRADE
  The machine             MEMORY  REGISTER  HEX  INTERRUPT  DEVICES  DASD
-                         EBCDIC  KEYS
+                         EBCDIC  KEYS  UCB  NUCLEUS  ADDRESS
  Files                   FILES  VOLUME  PICO1  TYPES  CORE
- Terminals               CONSOLE  SLASH  HERCULES  3270  PFKEYS  LOCKED
+ Terminals               PIE  CONSOLE  SLASH  HERCULES  3270  PFKEYS
+                         LOCKED
  Getting work done       JOBS  DD  RC  PROGRAM  SVC  CARDS  PRINTER
  Messages                MESSAGE, or a number such as  EXPLAIN PCR002
  Any command             its name, such as  EXPLAIN LIST
@@ -170,6 +171,38 @@ PICO1.CORE is PICO/OS itself: the part that is always in memory. Others say
 kernel or nucleus. Memory was once made of tiny magnetic rings, called
 cores, and many people still say core for memory.
 
+PIE      The PICO Interactive Environment
+PIE is what you use at a 3270: you log on, edit files, run programs, and
+see the answer at once. The console is another world. There, the operator
+runs the machine: IPL, HALT, ADDUSER. Nobody at a 3270 can do that.
+Large mainframes have the same two worlds. They were built to run jobs,
+one after the other. Working at a terminal came later, as an extra to
+order: the Time Sharing Option, or TSO. It soon became the usual way to
+work, but the name stayed. Ours is friendlier: have a slice of PIE.
+
+UCB      Unit Control Block
+The nucleus keeps a note about each device: its number, what it is, and
+who uses it. On large systems such a note is called a Unit Control Block.
+SYSSTAT DEVICES shows ours. The machine finds a device through its
+subchannel, and those are numbered from 0. The device itself says what
+type it is, but a card reader and a 1403 are too old to know that.
+
+NUCLEUS  The part that is always in memory
+A nucleus is a core, as in a cherry. It is the part of the system that
+the IPL brings into memory, and that stays there until the next one. Here
+it is the file PICO1.CORE. SYSSTAT STORAGE shows where it is, and how much
+room it has left.
+
+ADDRESS  Address space: whose memory is it?
+In PICO/OS, all users share one memory. Only one program runs at a time,
+in the program area, and a lock keeps it out of the rest: see KEYS.
+Early mainframes worked like that, too. But with many users, the memory
+was cut into ever smaller pieces, and one large program could keep out
+all others. So the system MVS gave each user an address space: a whole
+memory of one's own, from address 0 up. Its name says it: Multiple
+Virtual Storage. The hardware translates each address to a real place,
+and what does not fit waits on disk. PICO/OS is small enough without it.
+
 CONSOLE  Where the operator sits
 The Hercules window is the console. It can do everything, also stop the
 system, so it needs no password: whoever sits there is trusted. The 3270
@@ -330,13 +363,33 @@ SUBMIT   Command: SUBMIT name
 Runs a job. SUBMIT name CHECK only looks for mistakes, and SUBMIT name
 EXPLAIN tells you what each step does. See JOBS.
 
+RENAME   Command: RENAME oldname newname
+Gives a file another name. What is in it stays where it is on the disk. If
+you leave out the type of the new name, it keeps the old one. You can only
+rename your own files, and not to a name that is already taken.
+  RENAME NOTES IDEAS           DAVE.NOTES.TEXT becomes DAVE.IDEAS.TEXT
+  RENAME NOTES IDEAS.JOB       and now it is a job
+
+PROFILE  Command: PROFILE
+Shows who you are: your name, your terminal, how many files you have, the
+space they take, and when you last logged on. Look at that last one. If you
+were not there at that time, somebody else knows your password.
+
+SYSSTAT  Command: SYSSTAT, or SYSSTAT DEVICES, or SYSSTAT STORAGE
+A look at the system itself. It only looks, so you cannot break anything.
+  SYSSTAT            the IPL, the machine, the disk, who is logged on
+  SYSSTAT DEVICES    every device: see UCB
+  SYSSTAT STORAGE    what is where in memory, with the highest address on
+                     top. Key is the lock on that part: see KEYS.
+
 USER     Command: USER
 Shows whose files you are using. On the console,  /user anna  changes it.
 
 EXPLAIN  Command: EXPLAIN word
 With a word, explains that word. With the number of a message, explains the
 message. With PSW and 16 digits, explains a PSW. And with nothing at all,
-it explains the last message that was not just information.
+it explains your last warning or error since you logged on. If there was
+none, it lists the topics.
 
 DISK     Command: DISK
 Shows how large the disk is, and which blocks are kept for the system.
@@ -413,6 +466,12 @@ Type  EXPLAIN JOBS
 
 FILE     See FILES
 Type  EXPLAIN FILES
+
+STORAGE  See MEMORY
+Type  EXPLAIN MEMORY  or  SYSSTAT STORAGE
+
+TSO      See PIE
+Type  EXPLAIN PIE
 
 SYS1     See PICO1
 Type  EXPLAIN PICO1

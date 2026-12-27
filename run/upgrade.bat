@@ -25,6 +25,9 @@ for %%F in ("%OLD%") do set "OLD=%%~fF"
 if /i "%OLD%"=="%CD%\system.disk" goto same
 if not exist "%OLD%" goto nodisk
 for %%F in ("%OLD%") do if not "%%~zF"=="2097152" goto nodisk
+rem  Does the old folder already know where Hercules is?
+for %%F in ("%OLD%") do set "WAS=%%~dpFhercules-path.txt"
+if not exist hercules-path.txt if exist "%WAS%" copy /y "%WAS%" hercules-path.txt >nul
 call find-hercules.bat
 if not defined HERCEXE goto end
 
@@ -53,7 +56,7 @@ echo   %OLD%
 goto stop
 :nocopy
 echo.
-echo I could not copy the disk. Is PICO/OS still running somewhere? Type
+echo The disk could not be copied. Is PICO/OS still running somewhere? Type
 echo /halt  and  quit  in its window, and run this again.
 :stop
 echo.

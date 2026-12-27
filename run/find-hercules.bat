@@ -10,7 +10,15 @@ call :try "%TRY%"
 if defined HERCEXE goto zone
 
 :search
+rem  First this folder and the ones it is in: C:\PICO-OS\devel\milestone-20,
+rem  then C:\PICO-OS\devel, then C:\PICO-OS, and so on
+set "LOOK=:near"
+call :climb "%CD%"
+if defined HERCEXE goto zone
 for /f "delims=" %%P in ('where hercules.exe 2^>nul') do call :try "%%P"
+if defined HERCEXE goto zone
+set "LOOK=:look"
+call :climb "%CD%"
 if defined HERCEXE goto zone
 for %%F in ("%ProgramFiles%" "%ProgramFiles(x86)%" "%SystemDrive%" "%USERPROFILE%" "%USERPROFILE%\Downloads" "%USERPROFILE%\Documents" "%USERPROFILE%\Desktop") do call :look "%%~F"
 if defined HERCEXE goto zone
@@ -38,6 +46,22 @@ goto :eof
 echo.
 echo That is not hercules.exe. Please run this again.
 pause
+goto :eof
+
+:climb
+rem  Look in a folder, and then in the one it is in, up to the drive
+set "UP=%~1"
+if "%UP:~-1%"=="\" set "UP=%UP:~0,-1%"
+call %LOOK% "%UP%"
+if defined HERCEXE goto :eof
+for %%F in ("%UP%\..") do set "NEXT=%%~fF"
+if "%NEXT:~-1%"=="\" set "NEXT=%NEXT:~0,-1%"
+if /i "%NEXT%"=="%UP%" goto :eof
+call :climb "%NEXT%"
+goto :eof
+
+:near
+call :try "%~1\hercules.exe"
 goto :eof
 
 :look

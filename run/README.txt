@@ -1,14 +1,18 @@
-PICO/OS MILESTONE 19: easier on the eyes and the fingers
+PICO/OS MILESTONE 20: a look around, and a slice of PIE
 
 To begin, or to upgrade from an older milestone, read START-HERE.txt. It is
 one page. This file is the place to look things up.
 
 New in this milestone
-  Only the keys F1 to F12: PF4 clears the screen, PF3 stops a program.
-  White and cyan are the only colors on the 3270.
-  PICO/OS no longer says "I" in its messages.
-  The terminal session has 32 lines. The first remarks in terminal.wc3270
-  say how to change that.
+  SYSSTAT shows the system, its devices, and what is where in memory.
+  PROFILE shows who you are, your files, and when you last logged on.
+  RENAME gives a file another name.
+  PIE, the PICO Interactive Environment, is now the name of the part that
+  you use at a 3270. EXPLAIN PIE tells why it has one.
+  EXPLAIN alone is about what went wrong at your own terminal, since you
+  logged on.
+  pico-os.bat also finds Hercules in the folders above this one.
+  Typing at the console no longer makes a terminal lose what is typed there.
 
 How it starts
   pico-os.bat and pico-os.sh start Hercules with the file hercules.cnf, which
@@ -21,9 +25,10 @@ How it starts
   In that case, look at TZOFFSET in hercules.cnf if the time is wrong:
   pico-os.bat and pico-os.sh take your time zone from your PC.
 
-  pico-os.bat looks for Hercules on the PATH, and in folders with Hercules in
-  their name. To use another one, put the full name of its hercules.exe in
-  a file called hercules-path.txt here.
+  pico-os.bat looks for hercules.exe in this folder and in the ones it is
+  in, then on the PATH, and then in folders with Hercules in their name.
+  To use another one, put the full name of its hercules.exe in a file
+  called hercules-path.txt here.
 
 How the upgrade works
   upgrade.bat and upgrade.sh copy your old system.disk into this folder.
@@ -44,8 +49,8 @@ EXPLAIN
   EXPLAIN 600D                      a halt code
   EXPLAIN PSW 000A0000 0000600D     the 16 digits that Hercules shows,
                                     read out for you
-  EXPLAIN                           the last warning or error you saw. If
-                                    there was none, the list of topics.
+  EXPLAIN                           your last warning or error since you
+                                    logged on, or else the list of topics.
   It works on the console, at a 3270, and as a command in REXX and jobs.
   The texts are in PICO1.TOPICS.TEXT. You can add words of your own: change
   topics.txt on your PC and load it again. Keep an empty line before each
@@ -212,7 +217,8 @@ Users
 
   At a 3270
      PASSWORD          choose another password
-     USER              show who you are
+     PROFILE           who you are, your files, and your last logon
+     RENAME old new    give one of your files another name
      LOGOFF            the next person has to log on again. The same
                        happens if you just close the emulator.
 

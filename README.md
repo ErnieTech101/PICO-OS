@@ -10,7 +10,7 @@ PICO/OS lets you try your hand at mainframe operations in a friendly and unintim
 
 ![The PICO/OS welcome screen on a 3270 terminal](docs/images/welcome-screen.png)
 
-> **Work in progress.** This is Milestone 19. PICO/OS is a hobby project that moves forward via milestones. It is not connected with any maker of computers or software.
+> **Work in progress.** This is Milestone 20. PICO/OS is a hobby project that moves forward via milestones. It is not connected with any maker of computers or software.
 
 ## What you can do with it
 
@@ -44,6 +44,7 @@ Now try these on the terminal:
 |---|---|
 | `help` | Lists the commands |
 | `list` | Shows the files |
+| `sysstat` | Shows how the system is doing |
 | `run hello` | Runs a small program |
 | `run guess` | Plays a guessing game |
 | `rexx primes` | Runs a REXX program that finds prime numbers |
@@ -91,5 +92,6 @@ PICO/OS was built one small step at a time, and each step is saved in the [histo
 | 17 | `explain` for words, halt codes and the PSW |
 | 18 | An easy start, and an easy upgrade |
 | 19 | Only the keys F1 to F12, two calm colors, and plainer messages |
+| 20 | `sysstat`, to look inside the machine, and PIE, the name of the 3270 side |
 
 Next comes a first release that anyone can try.

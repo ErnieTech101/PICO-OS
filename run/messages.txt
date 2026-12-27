@@ -66,6 +66,9 @@ PCR016E  THE FILE IS TOO BIG FOR THIS PROGRAM
 The program has no room for all of it. A REXX program can have at most
 16384 characters. Try a shorter file.
 
+PCR018E  USE SYSSTAT, SYSSTAT DEVICES OR SYSSTAT STORAGE
+SYSSTAT knows only these three. EXPLAIN SYSSTAT says what they show.
+
 PCR017E  A PSW HAS 16 DIGITS
 Type the two groups of eight that Hercules shows, for example
   EXPLAIN PSW 000A0000 0000600D
@@ -259,6 +262,21 @@ They hold the core and the file list. Your files come after them.
 PDS037I  SYSTEM FILES ARE NOW PICO1
 The disk came from milestone 9. Files that began with SYS now begin with
 PICO1, and the volume is called PICRES. Your own files are as they were.
+
+PDS039E  USE RENAME LIKE THIS: RENAME OLDNAME NEWNAME
+It takes two names: first the one that the file has now, then the one that
+it should get. Put a blank between them, and nothing after them.
+
+PDS040I  THE NAME IS NOW
+The file has another name. Nothing else about it has changed.
+
+PDS041E  THERE IS ALREADY A FILE
+Two files cannot have the same name, so nothing was changed. Choose another
+name, or first DELETE or RENAME the file that has it.
+
+PDS042E  THE TYPE PROG IS FOR PROGRAMS, AND ONLY FOR THEM
+RUN takes a name that ends in .PROG to be a program. So a program must keep
+that type, and a text cannot get it.
 
 PDS038E  A LINE HAS MORE THAN 80 CHARACTERS
 The file on your PC has a line that is too long for a punched card, so
