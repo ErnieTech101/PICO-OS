@@ -1,27 +1,40 @@
 # PICO/OS
 
-**A tiny mainframe operating system, written from scratch to be understood.**
+**A small IBM ESA/390 mainframe system for your PC**
 
-PICO/OS (Personal Interactive Control Operating System) is a hobby project for curious people. It runs on your own PC under [Hercules](https://github.com/SDL-Hercules-390/hyperion), a free program that imitates a mainframe. You start it up, log on at a 3270 terminal, edit files, run programs, submit jobs and print the results. It is small enough that you can follow what is going on.
+*Written from scratch, to be understood by the curious*
+
+PICO/OS stands for Personal Interactive Control Operating System. It runs in Windows or Linux on a freely available IBM mainframe emulator called [Hercules](https://github.com/SDL-Hercules-390/hyperion). It is actively being built as a labor of love by long time ‘Big Iron’ aficionado ErnieTech hand in hand with Claude Opus 5.6 Medium working the deep code and system integration.
+
+PICO/OS lets you try your hand at mainframe operations in a friendly and unintimidating way. It is complete with all the important features but simple enough that you can have a real usable system that can tell you exactly what is going on simply by asking it to explain.
 
 ![The PICO/OS welcome screen on a 3270 terminal](docs/images/welcome-screen.png)
 
-> **Work in progress.** This is milestone 18, not a finished release.
+> **Work in progress.** This is Milestone 18. PICO/OS is a hobby project that moves forward via milestones. It is not connected with any maker of computers or software.
 
-## Try it
+## What you can do with it
 
-You need two free programs:
+- Start (or ‘boot’) a mainframe, which is called an IPL - Initial Program Load
+- Log on from your PC via an emulated 3270 terminal, with your user ID and password
+- Write and change files in a full-screen editor
+- Run jobs that explain each step as they go
+- Write programs of your own in a small REXX programming environment
+- Virtually print to an output file on your PC
+- Ask PICO/OS to explain a word, a message or a code - and it will!
 
-- **[Hercules](https://sdl-hercules-390.github.io/html/)**, which plays the part of the mainframe
-- **A 3270 terminal emulator**, such as [wc3270](https://sourceforge.net/projects/x3270/) on Windows
+## Getting started
 
-Then:
+You need two free programs. Install these first. You only need to do this once.
 
-1. Get a copy of this repository: choose **Code**, then **Download ZIP**, and unpack it.
-2. In the `run` folder, double-click `pico-os.bat`. On Linux and macOS, type `sh pico-os.sh`. Hercules opens and starts PICO/OS by itself. This window is the console.
-3. In the console, add yourself as a user, for example `/adduser anna`. The slash sends the line to PICO/OS instead of to Hercules.
-4. Double-click `terminal.wc3270`. With another emulator, connect to `localhost`, port `3270`.
-5. Type your user name, press Enter, and choose a password.
+- **[Hercules](https://sdl-hercules-390.github.io/html/)**, the free program that plays the mainframe
+- **A 3270 terminal program.** On Windows, [wc3270](https://sourceforge.net/projects/x3270/) is a good free one. On Linux and macOS, the same page has c3270 and x3270.
+
+Then choose **Code** on this page, then **Download ZIP**, and unpack it into the same directory where you put Hercules.
+
+1. In the PICO/OS folder, open the folder **run** and double-click `pico-os.bat`. Hercules opens, and starts PICO/OS by itself. This window is the console of the machine. Leave it open. (On Linux and macOS, type `sh pico-os.sh`.)
+2. In the console window, add yourself. Choose a name of at most 8 letters or digits: `/adduser myname`
+3. On the PC, double-click `terminal.wc3270`. (With another terminal program, connect to `localhost`, port `3270`.)
+4. Type your name and press Enter. Choose a password, and type it twice. It does not show.
 
 [run/START-HERE.txt](run/START-HERE.txt) has the same steps in more detail, and says how to upgrade and what to do when something goes wrong.
 
@@ -38,11 +51,11 @@ Now try these on the terminal:
 | `edit notes` | Opens the full-screen editor on a new file |
 | `explain topics` | Lists everything you can ask about, in plain words |
 
-To stop, type `/halt` in the console, then `quit`.
+To stop, type `/halt` in the console window, and then `quit`.
 
 Everything else is in [run/README.txt](run/README.txt): the editor, the printer, jobs, REXX, users and passwords.
 
-**Keep it private.** PICO/OS is a learning system, not a secure one. Don't reuse a password you use elsewhere, and don't open port 3270 to the internet.
+**Note:** PICO/OS is for learning and not for secrets. Do not use a password that you also use elsewhere, and do not open port 3270 to the internet.
 
 ## What is here
 
@@ -59,7 +72,7 @@ PICO/OS was built one small step at a time, and each step is saved in the [histo
 
 | Milestone | What it added |
 |---|---|
-| 1 | Start the machine, run our own code, and stop |
+| 1 | Start the machine, run a first program, and stop |
 | 2 | Load a larger system and greet the operator |
 | 3 | Handle interrupts and report errors |
 | 4 | A prompt that answers commands |

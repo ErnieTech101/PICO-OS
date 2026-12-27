@@ -80,7 +80,7 @@ pre { margin: 0; font: 15px/1.35 var(--mono); }
 .psw span { display: block; margin: 8px 8px 0; }
 .psw span::before { content: ""; display: block; height: 9px; border: 2px solid; border-top: 0; margin-bottom: 4px; }
 .devices { margin-top: 28px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 40px; }
-.devices h3 { margin: 0; text-transform: uppercase; font-size: 17px; }
+.devices h3 { margin: 0; text-transform: uppercase; font-size: 17px; min-height: 2.5em; }
 .devices img { width: 100%; max-width: 270px; margin: 8px 0 12px; }
 .job { margin-top: 20px; }
 .job, .job div { border: 2px solid; padding: 14px; }
@@ -107,6 +107,7 @@ footer p { margin: 0; }
 @media (max-width: 520px) {
   h2 { font-size: 26px; }
   .devices { grid-template-columns: minmax(0, 1fr); }
+  .devices h3 { min-height: 0; }
   .job p { grid-template-columns: minmax(0, 1fr); }
   .job { margin-top: 20px; }
 .job, .job div { padding: 10px; }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PICO/OS: a small mainframe for your PC</title>
 <meta name="claude:search" content="The website of PICO/OS, a tiny mainframe operating system for curious people. It explains what the system is, how to start it under Hercules, what each machine does, and how files, jobs and REXX work. It looks like a black and white 1970s computer manual, with line drawings and thumb-index tabs.">
-<meta name="description" content="PICO/OS is a tiny mainframe operating system, written from scratch to be understood. It runs on your own PC.">
+<meta name="description" content="PICO/OS is a small IBM ESA/390 mainframe system for your PC, written from scratch, to be understood by the curious.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;700&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -50,7 +50,7 @@
       <li><a href="#start"><b>Getting started</b><i></i>2</a></li>
       <li class="sub"><a href="#need"><span>What you need</span><i></i>2</a></li>
       <li class="sub"><a href="#first"><span>The first time</span><i></i>2</a></li>
-      <li class="sub"><a href="#slash"><span>Who gets what I type?</span><i></i>2</a></li>
+      <li class="sub"><a href="#slash"><span>Who gets what you type?</span><i></i>2</a></li>
       <li><a href="#machine"><b>The machine and its many numbers</b><i></i>3</a></li>
       <li><a href="#explain"><b>Just ask: EXPLAIN</b><i></i>4</a></li>
       <li><a href="#jobs"><b>Jobs</b><i></i>5</a></li>
@@ -66,7 +66,7 @@
     <p>A mainframe is a large computer built to serve many people at once. Banks, airlines and governments have run on them since the 1960s. Few people ever get to sit at a terminal connected to a mainframe let alone be in a big humming air-conditioned room with one.</p>
     <p>While mainframe computers can run many different <button type="button" class="tip" data-tip="system">operating systems</button>, even Linux, traditionally in the business world they ran a version of an IBM OS called <button type="button" class="tip" data-tip="mvs">MVS</button> - Multiple Virtual Storage, contemporarily known as z/OS. If you have ever caught a glimpse of this, you know it looks cryptic and even undecipherable to the uninitiated.</p>
     <p>PICO/OS lets you try your hand at mainframe operations in a friendly and unintimidating way. It is complete with all the important features but simple enough that you can have a real usable system that can tell you exactly what is going on simply by asking it to explain.</p>
-    <p>A free program called Hercules that runs on your PC plays the part of an Enterprise Systems Architecture/390 (ESA/390) mainframe computer. This was a very powerful machine introduced by IBM in 1990 and forms the platform we&rsquo;ll run PICO/OS on.</p>
+    <p>A free program called Hercules that runs on your PC plays the part of an Enterprise Systems Architecture/390 (ESA/390) mainframe computer. This was a very powerful machine introduced by IBM in 1990 and forms the platform that PICO/OS runs on.</p>
     <h3>What you can do with it</h3>
     <ul>
       <li>Start (or &lsquo;boot&rsquo;) a mainframe, which is called an <button type="button" class="tip" data-tip="ipl">IPL</button> - Initial Program Load</li>
@@ -132,7 +132,7 @@
       <p>To stop, type <kbd>/halt</kbd> in the console window, and then <kbd>quit</kbd>.</p>
     </div>
   </div>
-  <h3 id="slash">Who gets what I type, Hercules or PICO/OS? There is a difference!</h3>
+  <h3 id="slash">Who gets what you type, Hercules or PICO/OS? There is a difference!</h3>
   <p class="wide">In the Hercules console window you can talk to both at a time: Hercules, which is the machine, and PICO/OS, which is the system that runs on it. The forward slash decides. At a terminal you only talk to PICO/OS, and never need a slash.</p>
   <p class="wide">That is intentional. Users use the 3270 terminals and administrators/operators use the Console.</p>
   <div class="fork">
@@ -144,14 +144,14 @@
 
 <section id="machine">
   <h2>3. The machine and its many numbers</h2>
-  <p class="wide">Unlike PCs, a mainframe knows its devices by number, not by name. These are the ones that PICO/OS uses. Hercules works with all of them.</p>
+  <p class="wide">Unlike PCs, a mainframe knows its IBM devices by ID number, not by name. Not to be confused with the model names, these are the numbers, in <button type="button" class="tip" data-tip="hex">hexadecimal</button>, that a mainframe uses to know what devices it is talking to. Hercules works with all of them.</p>
   <div class="devices">
-    <article><h3>Console, 0009</h3><img src="images/console.svg" alt="Drawing of a typewriter on a desk"><p>Where the operator sits. The console can do everything, even stop the system. Once it was a typewriter on a desk. Here, it is in the Hercules window.</p></article>
-    <article><h3>Card reader, 000C</h3><img src="images/reader.svg" alt="Drawing of a card reader with a deck of cards"><p>One <button type="button" class="tip" data-tip="card">punched card</button> holds one line of text, 80 characters. The reader brings files from your PC into PICO/OS. Hercules makes the cards for you.</p></article>
-    <article><h3>Printer, 000E</h3><img src="images/printer.svg" alt="Drawing of a line printer with paper"><p>A <button type="button" class="tip" data-tip="printer">line printer</button>, with 132 characters in a line. Its paper is the file <kbd>printer.txt</kbd> on your PC.</p><p><b>Note:</b> Hercules empties that file at each start. Copy it first if you want to keep it.</p></article>
-    <article><h3>Disk, 0120</h3><img src="images/disk.svg" alt="Drawing of a disk unit"><p>PICO/OS and all your files live here. Mainframe people call a disk DASD, and say &ldquo;dazdee&rdquo;. Yours is the file <kbd>system.disk</kbd>.</p></article>
-    <article><h3>Terminals, 0200 and up</h3><img src="images/terminal.svg" alt="Drawing of a display terminal and keyboard"><p>A 3270 sends a whole screen at a time, when you press Enter or a PF key. PF1 is F1 on your keyboard, PF2 is F2, and so on.</p></article>
-    <article><h3>Processor</h3><img src="images/processor.svg" alt="Drawing of a processor cabinet"><p>It does the work, one instruction after another. Yours has 16 million characters of memory and follows a design called <button type="button" class="tip" data-tip="esa">ESA/390</button>.</p></article>
+    <article><h3>Model 3215 Console-Printer, 0009</h3><img src="images/console.svg" alt="Drawing of a typewriter on a desk"><p>Where the operator sits. The console can do everything, even stop the system. Once it was a typewriter on a desk. Here, it is in the Hercules window.</p></article>
+    <article><h3>Model 3505 Card reader, 000C</h3><img src="images/reader.svg" alt="Drawing of a card reader with a deck of cards"><p>One <button type="button" class="tip" data-tip="card">punched card</button> holds one line of text, 80 characters. The reader brings files from your PC into PICO/OS. Hercules makes the cards for you.</p></article>
+    <article><h3>Model 1403-N1 Printer, 000E</h3><img src="images/printer.svg" alt="Drawing of a line printer with paper"><p>A <button type="button" class="tip" data-tip="printer">line printer</button>, with 132 characters in a line. Its paper is the file <kbd>printer.txt</kbd> on your PC.</p><p><b>Note:</b> Hercules empties that file at each start. Copy it first if you want to keep it.</p></article>
+    <article><h3>Model 3370 Disk, 0120</h3><img src="images/disk.svg" alt="Drawing of a disk unit"><p>PICO/OS and all your files live here. Mainframe people call a disk DASD, and say &ldquo;dazdee&rdquo;. Yours is the file <kbd>system.disk</kbd>. PICO/OS uses a very small disk - around 2 to 10 megabytes depending on the configuration.</p></article>
+    <article><h3>Emulated 3270 Terminals, 0200 and up</h3><img src="images/terminal.svg" alt="Drawing of a display terminal and keyboard"><p>A 3270 terminal sends a whole screen at a time, when you press Enter or a PF key. PF1 is F1 on your keyboard, PF2 is F2, and so on. These virtual terminals live on your PC.</p></article>
+    <article><h3>The Central Processor</h3><img src="images/processor.svg" alt="Drawing of a processor cabinet"><p>Peripherals have ID numbers which the central processor uses to facilitate its work. The one emulated here has 16 million characters of memory and follows a design called <button type="button" class="tip" data-tip="esa">ESA/390</button>.</p></article>
   </div>
 </section>
 
@@ -162,7 +162,7 @@
       <p>Mainframes are famous for strange words and stranger numbers. In PICO/OS you can ask about them, right where you see them.</p>
       <table>
         <tr><td><kbd>explain topics</kbd></td><td>what you can ask about</td></tr>
-        <tr><td><kbd>explain ipl</kbd></td><td>a word</td></tr>
+        <tr><td><kbd>explain ipl</kbd></td><td>an acronym</td></tr>
         <tr><td><kbd>explain pcr002</kbd></td><td>a message</td></tr>
         <tr><td><kbd>explain 600d</kbd></td><td>a <button type="button" class="tip" data-tip="halt">halt code</button></td></tr>
         <tr><td><kbd>explain</kbd></td><td>the last warning or error you saw</td></tr>
@@ -170,7 +170,7 @@
     </div>
     <div>
       <h3>A bookmark with a sticky note</h3>
-      <p>Hercules shows 16 digits called the PSW. The last 8 are a bookmark: the place in memory where the machine is. The first 8 are a sticky note that says what it is doing.</p>
+      <p>Hercules shows 16 digits called the PSW - Program Status Word. This display contains both the CPU&rsquo;s status and control information. The last 8 digits are akin to a bookmark: the place in memory where the machine currently is, and the first 8 are like a changeable sticky note that says what it is doing. More on that later.</p>
       <div class="psw">
         <p><b>000A0000</b><span>sticky note</span></p>
         <p><b>0000600D</b><span>bookmark</span></p>
@@ -179,10 +179,10 @@
   </div>
   <p>Example:</p>
   <figure class="crt" role="img" aria-label="EXPLAIN reads a PSW" tabindex="0"><pre>&gt; explain psw 000A0000 0000600D
-THE STICKY NOTE SAYS:     I AM WAITING
-  DEVICES                 MAY NOT INTERRUPT ME
-  CLOCK AND OPERATOR KEY  MAY NOT INTERRUPT ME
-  I AM THE SYSTEM         AND MAY DO ANYTHING
+THE STICKY NOTE SAYS:     THE MACHINE IS WAITING
+  DEVICES                 MAY NOT INTERRUPT
+  CLOCK AND OPERATOR KEY  MAY NOT INTERRUPT
+  SYSTEM MODE             ANYTHING IS ALLOWED
 THE BOOKMARK IS AT:       ADDRESS 0000600D
 ALL TOGETHER: IT HAS HALTED. THE ADDRESS IS JUST A CODE:
 600D     Good: PICO/OS was halted
@@ -193,7 +193,7 @@ again, type  ipl 120  or type  quit  to leave Hercules.</pre></figure>
 
 <section id="jobs">
   <h2>5. Jobs</h2>
-  <p class="wide">A job is a note to someone who cannot ask you questions. It is a list of steps that PICO/OS does one after the other. So it must say everything in advance: which program, which files, and where the result goes.</p>
+  <p class="wide">A job is a text file with a list of steps that PICO/OS does one after the other. It specifies which program to run, which files are to be read or written, and where the result of any actions goes, like to the printer. In IBM parlance, it&rsquo;s called JCL - Job Control Language and these instructions are processed by a subsystem called JES - Job Entry Subsystem. In PICO/OS this task language is called PJL - PICO Job Language and is handled by PICO/OS itself.</p>
   <div class="job">
     <p><b>Job</b><kbd>HELLO JOB</kbd><span>The first line gives the job a name.</span></p>
     <div>
@@ -211,14 +211,14 @@ Good evening, Dave.
   <p class="caption">Figure 3. A job, with a step inside it, and the input and output inside the step</p>
   <p>Example:</p>
   <figure class="crt" role="img" aria-label="The job HELLO explains itself" tabindex="0"><pre>&gt; submit hello explain
--- I have read the whole job. It is correct, so I start.
+-- The whole job has been read. It is correct, so it starts now.
 -- It has 1 step.
 PJL001I JOB HELLO    STARTED  2026-12-26  13:51:41
 PJL003I STEP STEP1    RUNS COPY
 -- SYSIN stands for the lines that follow it in the job.
 -- SYSOUT stands for your screen.
--- I found PICO1.COPY.PROG on the disk: 368 bytes.
--- I copy it into memory, and let it run until it ends.
+-- PICO1.COPY.PROG was found on the disk: 368 bytes.
+-- It is copied into memory, and runs until it ends.
 Good evening, Dave.
 PTL001I COPY: LINES COPIED       1
 -- COPY ended with return code 0. That means all went well.
@@ -232,8 +232,8 @@ PJL010I STEP1     COPY      RETURN CODE     0</pre></figure>
   <h2>6. Programs in REXX</h2>
   <div class="two">
     <div>
-      <p>REXX is a programming language that reads almost like English. PICO/OS has a small one. To write a program, type <kbd>edit hello2.rexx</kbd>. To run it, type <kbd>rexx hello2</kbd>.</p>
-<pre class="code">/* My first program */
+      <p>REXX is a programming language that reads almost like English. It has a similarity to BASIC, so it is a good utility language for PICO/OS. PICO/OS has a subset version of REXX, meaning that it has all the language elements to create interesting and useful programs to run on the mainframe. To create and edit a program, type <kbd>edit hello2.rexx</kbd>. To run it, type <kbd>rexx hello2</kbd>.</p>
+<pre class="code">/* A first program */
 SAY 'What is your name?'
 PULL name
 DO 3
@@ -273,7 +273,7 @@ The first 25 prime numbers:
     <div><dt>IPL.</dt> <dd>Initial program load: what a PC calls booting.</dd></div>
     <div><dt>job.</dt> <dd>A list of steps that the system does without asking you anything.</dd></div>
     <div><dt>PF key.</dt> <dd>Program function key. PF1 is F1 on a PC keyboard.</dd></div>
-    <div><dt>PJL.</dt> <dd>Pico Job Language, in which you write jobs.</dd></div>
+    <div><dt>PJL.</dt> <dd>PICO Job Language, in which you write jobs.</dd></div>
     <div><dt>PSW.</dt> <dd>Program status word: a bookmark, with a sticky note that says what the machine is doing.</dd></div>
     <div><dt>return code.</dt> <dd>The number a program ends with. 0 means that all went well.</dd></div>
     <div><dt>3270.</dt> <dd>A terminal that sends a whole screen at a time.</dd></div>
@@ -299,6 +299,7 @@ The first 25 prime numbers:
 <template id="tip-console"><b>Console</b> The place where the operator sits: the person who starts, watches and stops the machine.</template>
 <template id="tip-localhost"><b>localhost</b> The name every PC has for itself. The terminal and the mainframe are both on your PC, so they connect to each other there.</template>
 <template id="tip-card"><img src="images/card.svg" alt="A punched card with HELLO WORLD in its holes"><b>Punched card</b> A stiff paper card with 80 columns. The holes in a column stand for one letter or digit. This one says HELLO WORLD.</template>
+<template id="tip-hex"><b>Hexadecimal</b> Counting with 16 digits instead of 10: after 9 come A, B, C, D, E and F. So 000C is 12.</template>
 <template id="tip-printer"><b>Line printer</b> A printer that prints a whole line at once, instead of one letter after another.</template>
 <template id="tip-esa"><b>ESA/390</b> Enterprise Systems Architecture/390, a mainframe design that IBM introduced in 1990.</template>
 <template id="tip-halt"><b>Halt code</b> When PICO/OS has stopped, it cannot write messages any more. So it leaves four digits behind that say why, such as 600D for &ldquo;good&rdquo;.</template>
