@@ -15,7 +15,7 @@ if defined HERCEXE goto zone
 for %%F in ("%ProgramFiles%" "%ProgramFiles(x86)%" "%SystemDrive%" "%USERPROFILE%" "%USERPROFILE%\Downloads" "%USERPROFILE%\Documents" "%USERPROFILE%\Desktop") do call :look "%%~F"
 if defined HERCEXE goto zone
 
-echo I cannot find Hercules on this PC. It is the program that plays the
+echo Hercules was not found on this PC. It is the program that plays the
 echo mainframe. START-HERE.txt says where to get it.
 echo.
 echo If you have it, drag the file hercules.exe into this window and press

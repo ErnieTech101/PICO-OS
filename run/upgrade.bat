@@ -44,11 +44,11 @@ goto end
 
 :same
 echo.
-echo That is this folder. I need the one that you used before.
+echo That is this folder. Give the one that you used before.
 goto stop
 :nodisk
 echo.
-echo I cannot find a PICO/OS disk there. I looked for:
+echo There is no PICO/OS disk there. This file is missing:
 echo   %OLD%
 goto stop
 :nocopy

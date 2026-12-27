@@ -32,8 +32,8 @@ LOOP     LA    1,LOOPING
 FOREVER  B     FOREVER
 *
 ZEROS    DC    XL8'00'
-TRYING   DC    C'I am about to overwrite PICO/OS.'
-OHNO     DC    C'It let me!'
-LOOPING  DC    C'I will now run for ever. Stop me (EXT, or PA1 on a 3270).'
+TRYING   DC    C'This program now tries to overwrite PICO/OS.'
+OHNO     DC    C'It worked, and it should not have!'
+LOOPING  DC    C'This runs for ever. To stop it: PF3, or ext at Hercules.'
 FINISH   DS    0D
          END   OOPS

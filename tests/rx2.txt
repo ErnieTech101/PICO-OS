@@ -1,0 +1,192 @@
+=====
+rexx @
+-----
+say 'a
+-----
+PRX010E LINE   1: A QUOTE HAS NO PARTNER
+PCR008I RETURN CODE       8
+=====
+rexx @
+-----
+say 1 /* oops
+say 2
+-----
+PRX011E LINE   1: A COMMENT HAS NO END
+PCR008I RETURN CODE       8
+=====
+rexx @
+-----
+if 1=1
+ say 2
+-----
+PRX012E LINE   1: THIS NEEDS A THEN
+--    1: if 1=1
+PCR008I RETURN CODE       8
+=====
+rexx @
+-----
+say 1
+else say 2
+-----
+PRX013E LINE   2: THIS THEN OR ELSE HAS NO IF
+--    2: else
+PCR008I RETURN CODE       8
+=====
+rexx @
+-----
+do 3
+ say 1
+-----
+PRX015E LINE   1: THIS HAS NO END
+--    1: do 3
+PCR008I RETURN CODE       8
+=====
+rexx @
+-----
+say 5
+end
+-----
+PRX014E LINE   2: THIS END HAS NO DO OR SELECT
+--    2: end
+PCR008I RETURN CODE       8
+=====
+rexx @
+-----
+say 1
+say 5/0
+-----
+1
+PRX022E LINE   2: YOU CANNOT DIVIDE BY ZERO
+--    2: say 5/0
+PCR008I RETURN CODE       8
+=====
+rexx @
+-----
+say 5 + 'x'
+-----
+PRX020E LINE   1: THIS NEEDS A NUMBER
+--    1: say 5 + 'x'
+PCR008I RETURN CODE       8
+=====
+rexx @
+-----
+if 7 then say 'x'
+-----
+PRX024E LINE   1: THIS NEEDS 1 OR 0: TRUE OR FALSE
+--    1: if 7
+PCR008I RETURN CODE       8
+=====
+rexx @
+-----
+say foo(3)
+-----
+PRX025E LINE   1: THERE IS NO SUCH FUNCTION
+--    1: say foo(3)
+PCR008I RETURN CODE       8
+=====
+rexx @
+-----
+say (3+4
+-----
+PRX017E LINE   1: A ) IS MISSING
+--    1: say (3+4
+PCR008I RETURN CODE       8
+=====
+rexx @
+explain
+rexx
+rexx nothere
+-----
+say 3 +
+-----
+PRX018E LINE   1: A VALUE IS MISSING
+--    1: say 3 +
+PCR008I RETURN CODE       8
+PDS010E THERE IS NO FILE PICO1.MESSAGES.TEXT
+PRX001E USE REXX LIKE THIS: REXX HELLO
+PCR008I RETURN CODE       8
+PDS010E THERE IS NO FILE DAVE.NOTHERE.REXX
+=====
+rexx @
+-----
+x=1
+do i=1 to 2000
+ x=x||'a long piece of text'
+end
+-----
+PRX035E LINE   3: THERE IS NO MEMORY LEFT
+--    3: x=x||'a long piece of text'
+PCR008I RETURN CODE       8
+=====
+rexx @
+-----
+do i=1 to 3000
+ x.7=i*i
+ y=y||'a'
+ if i//100=0 then y=''
+end
+say x.7 length(y)
+call a
+a: call a
+-----
+9000000 0
+PRX034E LINE   8: TOO MANY THINGS INSIDE EACH OTHER
+--    8: call a
+PCR008I RETURN CODE       8
+=====
+rexx @
+-----
+leave
+-----
+PRX028E LINE   1: LEAVE AND ITERATE ONLY WORK IN A LOOP
+--    1: leave
+PCR008I RETURN CODE       8
+=====
+rexx @
+-----
+call nosuch
+-----
+PRX029E LINE   1: THERE IS NO SUCH LABEL
+--    1: call nosuch
+PCR008I RETURN CODE       8
+=====
+rexx @
+-----
+say 999999999999999*9999
+-----
+PRX023E LINE   1: THE NUMBER IS TOO LONG
+--    1: say 999999999999999*9999
+PCR008I RETURN CODE       8
+=====
+rexx @
+-----
+say substr('abc')
+-----
+PRX026E LINE   1: THESE VALUES DO NOT FIT THE FUNCTION
+--    1: say substr('abc')
+PCR008I RETURN CODE       8
+=====
+rexx @
+rexx @ 5
+-----
+arg n
+if n='' then n=0
+if n<5 then do
+ say 'level' n
+ 'rexx T18' n+1
+ say 'back in' n 'rc' rc
+end
+else exit 7
+-----
+level 0
+level 1
+level 2
+level 3
+level 4
+PCR014E TOO MANY PROGRAMS INSIDE EACH OTHER
+back in 4 rc 8
+back in 3 rc 8
+back in 2 rc 8
+back in 1 rc 8
+back in 0 rc 8
+PCR008I RETURN CODE       7

@@ -85,6 +85,7 @@ JOBBUF   EQU   X'30000'            The job being run, 32768 bytes
 TERMTAB  EQU   X'90000'            One TERM entry for each 3270
 TERMOUT  EQU   X'98000'            What we send to a 3270
 TERMIN   EQU   X'99000'            What a 3270 sends to us
+TERMCOL  EQU   X'94000'            TERMOUT again, with colors added
 EDLINES  EQU   X'100000'           The editor: its lines,
 EDTAB    EQU   X'200000'             their order,
 EDFREE   EQU   X'210000'             the free ones,
@@ -451,7 +452,11 @@ HELPNEXT LR    2,4
          BAL   10,PRINT
          LA    4,L'HELPTEXT(,4)
          BCT   5,HELPNEXT
-         B     PROMPT
+         CLC   CURTERM,ZERO
+         BE    PROMPT
+         LA    2,PFMSG-MSGS
+         LA    3,L'PFMSG
+         B     SAYDONE
 *
 *  ECHO: repeat what follows
 *
@@ -1311,17 +1316,29 @@ RUNGOT   CLI   FILETYPE,1
          LCTL  0,0,CR0KEY
          SSM   KEYON
          SSM   DISABLED
-RESUME   L     9,CURTERM           Did its terminal ask us to stop it
+RESUME   LCTL  0,0,CR0PROG
+         L     9,CURTERM           Did its terminal ask us to stop it
          LTR   9,9                   while we were busy?
          BZ    RESUME2
          CLI   TATTN-TERM(9),0
-         BNE   EXTATTN
+         BNE   PROGKEY
 RESUME2  LM    0,15,USERREGS       Hand over to the program
          LPSW  USERPSW
 MOVEARGS MVC   ARGTEXT(0),0(4)
 NOTPROG2 LA    2,ISTEXT-MSGS
          LA    3,L'ISTEXT
          B     SAYDONE
+*
+*  A key was pressed at the terminal of a program that is running, or it
+*  is a second since the last one. USERREGS and USERPSW hold the program.
+*
+PROGKEY  LA    1,TERMSTOP-TERMADM
+         B     PROGTERM
+PROGTIME LA    1,TERMOPEN-TERMADM
+PROGTERM BAL   14,TERMGO           R3 = 1 to stop the program
+         LTR   3,3
+         BNZ   EXTSTOP
+         B     RESUME
 *
 * ---------------------------------------------------------------------
 *  SYSCORE: the services. SVCINT comes here with R0 and R1 as the program set
@@ -2932,8 +2949,11 @@ IOTERM2  TM    IRB+8,X'80'
 IOTERM3  MVI   TATTN,1
          TM    IOOLD+1,X'01'       Is a program running?
          BZ    IOMORE
-         C     9,CURTERM           From this terminal? Then stop it.
-         BE    EXTATTN
+         C     9,CURTERM           From this terminal? Then see which
+         BNE   IOMORE
+         MVC   USERREGS(64),IOSAVE
+         MVC   USERPSW,IOOLD
+         B     PROGKEY
          DROP  9
 IOMORE   C     1,IOSID             Was there an answer for us, too?
          BNE   IORET
@@ -3019,7 +3039,12 @@ EXTINT   STM   0,15,REGSAVE
          BE    EXTKEY
          CLC   EXTCODE,TIMERINT    Is it our alarm?
          BNE   EXTBAD
-         MVI   ALARM,1
+         TM    EXTOLD+1,X'01'      During a program?
+         BZ    EXTALARM
+         MVC   USERREGS(64),REGSAVE
+         MVC   USERPSW,EXTOLD
+         B     PROGTIME
+EXTALARM MVI   ALARM,1
          NI    EXTOLD,X'FE'        Go back with external interrupts off
          NI    EXTOLD+1,X'FD'        and no longer waiting
          LM    0,15,REGSAVE
@@ -3029,7 +3054,6 @@ EXTKEY   TM    EXTOLD+1,X'03'      Is a program running, or are we
          NI    EXTOLD,X'FE'        No: ignore it
          LM    0,15,REGSAVE
          LPSW  EXTOLD
-EXTATTN  MVI   TATTN-TERM(9),0
 EXTSTOP  LCTL  0,0,CR0NONE
          MVI   STEPRES,3
          LA    2,STOPMSG-MSGS
@@ -3175,6 +3199,7 @@ READCCW  DC    X'0A',AL3(INBUF),X'20000050'   Read up to 80 characters
 CR0TIMER DC    X'00000800'         Only the alarm may interrupt
 CR0NONE  DC    F'0'
 CR0KEY   DC    X'00000040'         Only the interrupt key may interrupt
+CR0PROG  DC    X'00000840'         That key, or the alarm
 PROGPSW  DC    X'03890000'         Key 8, problem state, interrupts on
 USERLOW  DC    A(USERMEM)
 USERHIGH DC    A(USERMEM+65536)
@@ -3394,7 +3419,7 @@ HEXTAB   DC    C'0123456789ABCDEF'
 HELLO    DC    C'PICO/OS  Personal Interactive Control Operating System'
 PROMPTCH DC    C'>'
 BLANKS   DC    CL16' '
-LOADMSG  DC    C'PCR001I MILESTONE 18, LOADED FROM DEVICE '
+LOADMSG  DC    C'PCR001I MILESTONE 19, LOADED FROM DEVICE '
 LOADDEV  DC    CL4' '
 LOADLEN  EQU   *-LOADMSG
 DIGITS   DC    X'4020202020202120'
@@ -3452,7 +3477,7 @@ LOGLEN   EQU   *-LOGLINE
 RESULTS  DC    CL28'011WSKIPPED'
          DC    CL28'010IRETURN CODE'
          DC    CL28'012ESTOPPED BY AN ERROR'
-         DC    CL28'013WSTOPPED BY THE OPERATOR'
+         DC    CL28'013WSTOPPED ON REQUEST'
          DC    CL28'014ECOULD NOT START'
          DC    CL28'015EITS OUTPUT WAS NOT SAVED'
 JERRMSG  DC    C'PJL'
@@ -3630,7 +3655,7 @@ TIMEUP   DC    C'PCR004I TIME IS UP'
 WAITUSE  DC    C'PCR005E USE WAIT WITH 1 TO 60 SECONDS, LIKE /WAIT 5'
 INSTMSG  DC    C'PCR006I THE CORE IS ON THE DISK. YOU CAN IPL 120'
 ISTEXT   DC    C'PCR007E THAT FILE IS NOT A PROGRAM'
-STOPMSG  DC    C'PCR009W THE OPERATOR STOPPED THE PROGRAM'
+STOPMSG  DC    C'PCR009W THE PROGRAM WAS STOPPED'
 DEADMSG  DC    C'PCR010E PROGRAM STOPPED. PICO/OS IS STILL RUNNING'
 LOGMSG   DC    C'PCR011W THE SYSTEM LOG IS NOT BEING KEPT'
 FAILED   DC    C'PCR901S PICO/OS FAILED, AND STOPS WITH CODE 0BAD. IPL AGAIN'
@@ -3687,6 +3712,7 @@ MMANY    DC    C'PED023E A TEXT CAN HAVE AT MOST 10000 LINES'
 MNOMEM   DC    C'PED024E EDIT NEEDS A MACHINE WITH 4 MB OF MEMORY'
 OFFMSG   DC    C'PTM004I LOGGED OFF. YOU CAN CLOSE THE TERMINAL NOW'
 OFFUSE   DC    C'PTM005E LOGOFF IS FOR A 3270. HERE, USE /HALT'
+PFMSG    DC    C'PTM006I PF1 TO PF12 ARE THE KEYS F1 TO F12 ON YOUR PC'
 NOTRUN   DC    C'PJL004E NOTHING WAS RUN'
 NODDMSG  DC    C'PJL005E THERE IS NO DD STATEMENT CALLED'
 DDUSEMSG DC    C'PJL006E THE PROGRAM CANNOT USE THIS DD THAT WAY:'
@@ -3696,7 +3722,7 @@ DDBIGMSG DC    C'PJL007E THE FILE IS FULL AT 32768 BYTES FOR DD'
 *  these through AJERRS.
 *
 JERRS    DS    0C                  Each has a number, then the text
-MBADOP   DC    CL55'021I EXPECTED A JOB, EXEC OR DD STATEMENT'
+MBADOP   DC    CL55'021THIS IS NOT A JOB, EXEC OR DD STATEMENT'
 MBADNAME DC    CL55'022THE NAME CAN HAVE AT MOST 8 CHARACTERS'
 MNONAME  DC    CL55'023THIS STATEMENT NEEDS A NAME'
 MTWOJOBS DC    CL55'024THERE CAN BE ONLY ONE JOB STATEMENT'
@@ -3706,7 +3732,7 @@ MEMPTY   DC    CL55'027THIS JOB HAS NO EXEC STATEMENT'
 MMANYST  DC    CL55'028A JOB CAN HAVE AT MOST 50 STEPS'
 MMANYDDS DC    CL55'029A STEP CAN HAVE AT MOST 8 DD STATEMENTS'
 MTWODDS  DC    CL55'030THIS STEP ALREADY HAS A DD OF THAT NAME'
-MBADOPER DC    CL55'031I DO NOT KNOW WHAT COMES AFTER EXEC OR DD'
+MBADOPER DC    CL55'031WHAT COMES AFTER EXEC OR DD IS NOT VALID'
 MBADPGM  DC    CL55'032EXEC NEEDS PGM= OR CMD=, AND A NAME'
 MNOQUOTE DC    CL55'033THE QUOTE AFTER PARM= OR CMD= HAS NO PARTNER'
 MBADDSN  DC    CL55'034THAT IS NOT A VALID FILE NAME'
@@ -3911,8 +3937,11 @@ CMDLOG3  ST    3,TERMREGS+12
          BAL   10,WELCOME          Without any earlier message
 CMDEXIT  L     14,TERMRET
          BR    14
-CMDCLEAR CLI   KEY,KEYCLEAR
+CMDCLEAR CLI   KEY,KEYPF4
+         BE    CMDWIPE
+         CLI   KEY,KEYCLEAR        Some keyboards have this one, too
          BNE   CMDPF1
+CMDWIPE  DS    0H
          BAL   10,WIPE
          B     CMDGOT
 CMDPF1   CLI   KEY,KEYPF1
@@ -3960,8 +3989,11 @@ GETAGAIN L     9,CURTERM
          MVI   INBUF,C'.'
          LA    3,1
          B     GETGOT
-GETCLEAR CLI   KEY,KEYCLEAR
+GETCLEAR CLI   KEY,KEYPF4
+         BE    GETWIPE
+         CLI   KEY,KEYCLEAR
          BNE   GETENTER
+GETWIPE  DS    0H
          BAL   10,WIPE
          B     GETAGAIN
 GETENTER CLI   KEY,KEYENTER
@@ -4271,10 +4303,43 @@ GOTO     MVI   0(6),X'11'
 *     Out:  TCONN = 1 if there was someone to see it
 *     Uses: R1, R2, R6, R14
 *
+*  The orders in TERMOUT say only where a field starts, and if one can
+*  type in it. If the terminal has colors, SEND makes a copy in TERMCOL
+*  that also gives each field its color: white if it is bright or one
+*  can type in it, and cyan for the rest.
+*
 SEND     CLI   TREADY,0            Someone else may be there now
          BNE   SENDNONE
-         S     6,ATERMOUT
+         L     1,ATERMOUT
+         LR    2,1
+         CLI   TCOLOR,0
+         BE    SENDPLAI
+         L     2,ATERMCOL
+SENDCOL1 CR    1,6
+         BNL   SENDCOL4
+         CLI   0(1),X'1D'          Does a field start here?
+         BE    SENDCOL2
+         MVC   0(1,2),0(1)
+         LA    1,1(,1)
+         LA    2,1(,2)
+         B     SENDCOL1
+SENDCOL2 MVC   0(6,2),CYAN         The same field, but with a color
+         MVC   3(1,2),1(1)
+         CLI   1(1),NUMHERE        The editor's line numbers
+         BE    SENDCOL3
+         TM    1(1),X'20'
+         BZ    *+12                One can type here
+         TM    1(1),X'08'
+         BZ    *+8
+         MVI   5(2),X'F7'          White
+SENDCOL3 LA    1,2(,1)
+         LA    2,6(,2)
+         B     SENDCOL1
+SENDCOL4 LR    6,2
+         L     2,ATERMCOL
+SENDPLAI SR    6,2
          STH   6,OUTCCW+6
+         STCM  2,7,OUTCCW+1
          LA    2,OUTCCW
          L     1,TSID
          BAL   14,STARTIO
@@ -4318,6 +4383,11 @@ KEYLOST  XC    CURTERM,CURTERM
          LA    3,L'LOSTMSG
          B     SAYDONE
 KEYREAD  MVI   TATTN,0
+         STCK  STOPWORK            Pressing a key locks the keyboard. See
+         L     1,STOPWORK            TERMOPEN for what happens then.
+         LA    1,1(,1)
+         ST    1,STOPWORK
+         SCKC  STOPWORK
          L     1,ATERMIN
          XC    0(256,1),0(1)
          LA    2,INCCW
@@ -4339,6 +4409,36 @@ KEYNONE  MVI   KEY,X'60'
 KEYEXIT  L     10,KEYRET
          BR    10
 *
+*  TERMSTOP: a key was pressed while a program is running
+*     Out:  R3 = 1 if it says stop, and otherwise 0
+*  TERMOPEN: a program has been running for a second. Unlock the keyboard,
+*  so that there is a way to stop it.
+*     Out:  R3 = 0
+*
+TERMSTOP ST    14,TERMRET
+         BAL   10,GETKEY
+         LA    3,1
+         ST    3,TERMREGS+12
+         CLI   KEY,KEYPF3
+         BE    STOPEXIT
+         CLI   KEY,KEYPA1
+         BE    STOPEXIT
+         B     STOPOPEN
+TERMOPEN ST    14,TERMRET
+STOPOPEN SR    3,3
+         ST    3,TERMREGS+12
+         SCKC  NEVER               No more alarms until the next key
+         L     9,CURTERM
+         LTR   9,9
+         BZ    STOPEXIT            The console needs no unlocking
+         L     6,ATERMOUT
+         MVI   0(6),UNLOCK
+         MVI   OUTCCW,X'01'        Write nothing but that
+         LA    6,1(,6)
+         BAL   10,SEND
+STOPEXIT L     14,TERMRET
+         BR    14
+*
 *  TERMFULL: show a screen that the editor has made in TERMOUT, and
 *  wait for a key
 *     In:   R6 = just past the end of it
@@ -4359,12 +4459,14 @@ TERMFULL ST    14,TERMRET
          L     14,TERMRET
          BR    14
 *
-*  SIZE: ask the terminal how many lines it can show
-*     Out:  TNROWS
+*  SIZE: ask the terminal how many lines it can show, and if it has
+*  colors
+*     Out:  TNROWS, TCOLOR
 *     Uses: R0 to R3, R14
 *
 SIZE     ST    10,SIZERET
          MVC   TNROWS,HNROWS
+         MVI   TCOLOR,0
          MVI   TATTN,0
          LA    2,ASKCCW
          L     1,TSID
@@ -4398,13 +4500,17 @@ SIZEREAD MVI   TATTN,0
          BCTR  3,0
 *
 *  The answer has several parts. Each begins with its length, then 81
-*  and what it is about. 81 again is the size of the screen.
+*  and what it is about. 81 again is the size of the screen, and 86 is
+*  about colors.
 *
 SIZEPART C     3,TWELVE
          BL    SIZEEXIT
          CLC   2(2,1),SIZEMARK
          BE    SIZEGOT
-         MVC   HALFWORK,0(1)
+         CLC   2(2,1),COLRMARK
+         BNE   SIZENEXT
+         MVI   TCOLOR,1
+SIZENEXT MVC   HALFWORK,0(1)
          LH    0,HALFWORK
          LTR   0,0
          BNP   SIZEEXIT
@@ -4413,16 +4519,17 @@ SIZEPART C     3,TWELVE
          B     SIZEPART
 SIZEGOT  MVC   HALFWORK,6(1)       Characters in a line
          CLC   HALFWORK,H80
-         BNE   SIZEEXIT
+         BNE   SIZENEXT
          MVC   HALFWORK,8(1)       Lines
-         LH    1,HALFWORK
-         S     1,FOUR
-         CH    1,HNROWS
-         BNH   SIZEEXIT
-         CH    1,HMAXROWS
+         LH    2,HALFWORK
+         S     2,FOUR
+         CH    2,HNROWS
+         BNH   SIZENEXT
+         CH    2,HMAXROWS
          BNH   SIZESET
-         LH    1,HMAXROWS
-SIZESET  STH   1,TNROWS
+         LH    2,HMAXROWS
+SIZESET  STH   2,TNROWS
+         B     SIZENEXT
 SIZEEXIT CLC   TROW,TNROWS
          BNH   SIZEOVER
          BAL   10,WIPE             There is less room now
@@ -4485,7 +4592,7 @@ WELCOME  ST    10,WELRET
          SRL   1,1
          STH   1,TROW
          MVI   THINT+1,1           This is the logon screen
-         LA    7,LOGO
+         L     7,ALOGO
          LA    8,NLOGO
 WELNEXT  STM   7,8,PUTREGS
          LA    3,L'LOGO
@@ -4528,6 +4635,8 @@ KEYENTER EQU   X'7D'               What the keys send
 KEYCLEAR EQU   X'6D'
 KEYPF1   EQU   X'F1'
 KEYPF3   EQU   X'F3'
+KEYPF4   EQU   X'F4'
+KEYPA1   EQU   X'6C'
 KEYPF12  EQU   X'7C'
 PLAIN    EQU   X'F0'               Attributes: no typing here,
 BRIGHT   EQU   X'F8'                 and the same but bright
@@ -4541,10 +4650,14 @@ INCCW    DC    X'06',AL3(TERMIN),X'20001000'   Read what was typed
 ALLCCW   DC    X'02',AL3(TERMIN),X'20001000'   Read the whole screen
 ASKCCW   DC    X'11',AL3(ASKSIZE),X'20000005'  Ask about it
 ASKSIZE  DC    X'000501FF02'
+CYAN     DC    X'2902C0F042F5'     Start a field, with two properties
 SIZEMARK DC    X'8181'
+COLRMARK DC    X'8186'
 FULL     DC    X'00'               1 if the editor has the screen
          DS    0D
 ASKTIME  DC    XL8'00'
+STOPWORK DC    XL8'00'
+NEVER    DC    8X'FF'
 SIZERET  DC    F'0'
 AEDLOST  DC    A(EDLOST)
 AEDMSG   DC    A(EDMSG)
@@ -4561,6 +4674,8 @@ KEYRET   DC    F'0'
 NAMERET  DC    F'0'
 WELRET   DC    F'0'
 ATERMOUT DC    A(TERMOUT)
+ATERMCOL DC    A(TERMCOL)
+ALOGO    DC    A(LOGO)
 ATERMIN  DC    A(TERMIN)
 INLEN    DC    F'0'
 ROWTEXT  DC    F'79'
@@ -4595,7 +4710,7 @@ HEADUSER DC    CL8' '
 HEADTIME DC    CL17' '
          ORG   HEAD+80
 LEGASK   DC    CL31' Enter = Run it   PF1 = Help'
-         DC    CL48'PF12 = Last command   Clear = Wipe screen'
+         DC    CL48'PF4 = Clear screen   PF12 = Last command'
 LEGNAME  DC    CL79' Type your user name, then press Enter'
 LEGPASS  DC    CL79' Type your password. It does not show.    PF3 = Cancel'
          DC    CL79' Type a new password. It does not show.    PF3 = Cancel'
@@ -4604,7 +4719,7 @@ LEGPASS  DC    CL79' Type your password. It does not show.    PF3 = Cancel'
 LEGTEXT  DC    CL79' Enter = Send this line    PF3 = End'
 LEGMORE  DC    CL79' MORE...    Enter = Go on    PF3 = Skip the rest'
 LEGHALT  DC    CL79' PICO/OS has stopped. IPL it again to go on.'
-LEGRUN   DC    CL79' Running.   To stop a program: Reset, then PA1'
+LEGRUN   DC    CL79' Running.   PF3 = Stop the program'
 LOGO     DS    0CL61
          DC    CL61'        PPPP   III   CCC   OOO      /   OOO    SSSS'
          DC    CL61'        P   P   I   C   C O   O    /   O   O  S'
@@ -6297,7 +6412,7 @@ EDDRAW6  CLI   LMARK,0             A line command that is still waiting
          BL    *-16
          DROP  2
 EDDRAW7  MVI   0(6),X'1D'
-         MVI   1(6),TYPEHERE
+         MVI   1(6),NUMHERE
          MVC   2(6,6),0(9)
          MVI   8(6),X'1D'
          MVC   9(1,6),EDATTR
@@ -6399,6 +6514,7 @@ EDGOTO   MVI   0(6),X'11'
 *  The editor's data
 *
 TYPEHERE EQU   X'40'               Attribute: one can type here
+NUMHERE  EQU   X'C0'               The same, but SEND makes it cyan
          DS    0D
 EDDEC    DC    D'0'
 ZERO8    DC    XL8'00'
@@ -7211,7 +7327,12 @@ USRAGAI2 BAL   10,USRFIND
          LA    2,USRMSET
          LA    3,L'USRMSET
          BAL   10,TELLABS
-         LTR   4,4                 They only wanted another password?
+         LTR   4,4
+         BNZ   USRAGAI3
+         LA    2,PFMSG-MSGS        The first time here
+         LA    3,L'PFMSG
+         BAL   10,TELL
+USRAGAI3 LTR   4,4                 They only wanted another password?
          BZ    USRIN
          MVI   TLOG,0
          B     PROMPT
@@ -8179,9 +8300,6 @@ JOBFOUND STM   0,15,JOBREGS-JOBFOUND(1)
          CLI   JOBMODE,2
          BNE   JOBBACK
          BAL   11,XBEGIN
-         LA    2,X6
-         LA    3,L'X6
-         BAL   11,XTEXT
          LA    2,FILENAME
          BAL   11,XNAME
          LA    2,X6A
@@ -8340,34 +8458,33 @@ XNOTJOB  DC    CL8'SUBMIT'
          DC    CL8'PASSWORD'
          DC    CL8'HALT'
 NNOTJOB  EQU   (*-XNOTJOB)/8
-XMOPT    DC    C'PJL040E AFTER THE NAME I KNOW ONLY CHECK AND EXPLAIN'
+XMOPT    DC    C'PJL040E AFTER THE NAME, USE ONLY CHECK OR EXPLAIN'
 XMCHECK  DC    C'PJL041I THE STATEMENTS ARE CORRECT. NOTHING WAS RUN'
 XMNOPGM  DC    C'PJL042W THERE IS NO PROGRAM CALLED '
 XNOPGM   DC    CL8' '
 XMNOPGML EQU   *-XMNOPGM
-X1       DC    C'I have read the whole job. It is correct, so I start.'
+X1       DC    C'The whole job has been read. It is correct, so it starts now.'
 X2       DC    C'It has '
 X2A      DC    C' step.'
-X2B      DC    C' steps. I do them one after the other.'
-X3       DC    C'I skip the step '
-X3A      DC    C', because something went wrong before it.'
-X3B      DC    C'. It is only for when something has gone wrong.'
+X2B      DC    C' steps. They run one after the other.'
+X3       DC    C'Step '
+X3A      DC    C' is skipped, because something went wrong before it.'
+X3B      DC    C' is skipped. It is only for when something has gone wrong.'
 X4SCREEN DC    C' stands for your screen.'
 X4LINES  DC    C' stands for the lines that follow it in the job.'
 X4PAPER  DC    C' stands for the printer.'
 X4FILE   DC    C' stands for the file '
 X4ADD    DC    C' adds to the end of the file '
 X5       DC    C'This step is a command, as you could type it yourself.'
-X6       DC    C'I found '
-X6A      DC    C' on the disk: '
+X6A      DC    C' was found on the disk: '
 X6B      DC    C' bytes.'
-X7       DC    C'I copy it into memory, and let it run until it ends.'
+X7       DC    C'It is copied into memory, and runs until it ends.'
 X8       DC    C' ended with return code '
 X8GOOD   DC    C'. That means all went well.'
-X8WARN   DC    C'. That is a warning, but I can go on.'
+X8WARN   DC    C'. That is a warning, but the job can go on.'
 X8BAD    DC    C'. 8 or more means that it failed.'
-X9       DC    C'This step was cut short, so I count it as failed.'
-X10      DC    C'Now I run only steps with WHEN=FAILED or WHEN=ALWAYS.'
+X9       DC    C'This step was cut short, so it counts as failed.'
+X10      DC    C'Only steps with WHEN=FAILED or WHEN=ALWAYS run from here on.'
 X11      DC    C'That was the job. Here is the result of each step:'
 *
 *  What the console can print, for MEM
@@ -8988,10 +9105,10 @@ EXPDEC1  SR    1,1
          EX    2,EXPTM
          LA    2,2(,6)             What it says if the bit is 0
          BZ    *+8
-         LA    2,48(,6)            and if it is 1
-         LA    3,46
+         LA    2,50(,6)            and if it is 1
+         LA    3,48
          BAL   10,PRINT
-         LA    6,94(,6)
+         LA    6,98(,6)
          BCT   7,EXPDEC1
          UNPK  HEXWORK(9),EXPBYTES+4(5)
          TR    HEXWORK(8),HEXTAB-240
@@ -9093,24 +9210,24 @@ EXPPSW   DC    CL4'PSW'
 EXPZEROS DC    C'0000'
 EXPTOPIC DC    CL8'TOPICS'
 EXPTFILE DC    CL44'PICO1.TOPICS.TEXT'
-EXPMORE  DC    C'TYPE  EXPLAIN TOPICS  TO SEE WHAT I CAN EXPLAIN'
+EXPMORE  DC    C'TYPE  EXPLAIN TOPICS  FOR A LIST OF WORDS'
 EXPUSE   DC    C'PCR017E A PSW HAS 16 DIGITS, LIKE 000A0000 0000600D'
 *
 *  Each entry: the byte, the bit, what to say if it is 0, and if it is 1
 *
 EXPTAB   DC    AL1(1,X'02')
-         DC    CL46'THE STICKY NOTE SAYS:     I AM WORKING'
-         DC    CL46'THE STICKY NOTE SAYS:     I AM WAITING'
+         DC    CL48'THE STICKY NOTE SAYS:     THE MACHINE IS WORKING'
+         DC    CL48'THE STICKY NOTE SAYS:     THE MACHINE IS WAITING'
          DC    AL1(0,X'02')
-         DC    CL46'  DEVICES                 MAY NOT INTERRUPT ME'
-         DC    CL46'  DEVICES                 MAY INTERRUPT ME'
+         DC    CL48'  DEVICES                 MAY NOT INTERRUPT'
+         DC    CL48'  DEVICES                 MAY INTERRUPT'
          DC    AL1(0,X'01')
-         DC    CL46'  CLOCK AND OPERATOR KEY  MAY NOT INTERRUPT ME'
-         DC    CL46'  CLOCK AND OPERATOR KEY  MAY INTERRUPT ME'
+         DC    CL48'  CLOCK AND OPERATOR KEY  MAY NOT INTERRUPT'
+         DC    CL48'  CLOCK AND OPERATOR KEY  MAY INTERRUPT'
          DC    AL1(1,X'01')
-         DC    CL46'  I AM THE SYSTEM         AND MAY DO ANYTHING'
-         DC    CL46'  I AM A PROGRAM          AND MAY DO LESS'
-NEXPTAB  EQU   (*-EXPTAB)/94
+         DC    CL48'  SYSTEM MODE             ANYTHING IS ALLOWED'
+         DC    CL48'  PROGRAM MODE            LESS IS ALLOWED'
+NEXPTAB  EQU   (*-EXPTAB)/98
 EXPMARK  DC    C'THE BOOKMARK IS AT:       ADDRESS '
 EXPADDR  DC    CL9' '
 EXPMARKL EQU   *-EXPMARK
@@ -9221,6 +9338,7 @@ TUSER    DS    CL8                 Who is logged on
 TON      DS    X                   1 if someone is logged on
 TLOG     DS    X                   What we are asking for: see USERADM
 TNEW     DS    XL40                A new password, not yet confirmed
+TCOLOR   DS    X                   1 if it can show colors
          DS    0D
 TROWS    DS    39CL80
          ORG   TERM+3584

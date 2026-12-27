@@ -7,6 +7,8 @@ MAINSIZE  16
 # The hours between your clock and Greenwich. pico-os.bat and pico-os.sh fill
 # this in. If you start Hercules by yourself, change -0500 if you must.
 TZOFFSET  ${PICOTZ:=-0500}
+# Terminals connect to port 3270. For another one, remove the # below.
+#CNSLPORT 3271
 
 # Number  Device  What it is
 0009      3215-C  noprompt /
@@ -21,4 +23,4 @@ TZOFFSET  ${PICOTZ:=-0500}
 # 000E  the printer. Its paper is printer.txt, empty at each start.
 # 0120  the disk
 # 0200  and up: 3270 terminals, on localhost, port 3270. You may add 0202
-#       and 0203. For another port, add a line such as  CNSLPORT 3271
+#       and 0203

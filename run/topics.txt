@@ -2,7 +2,7 @@ How this file works: EXPLAIN looks for the word at the start of a line
 that comes after an empty line, and shows all lines up to the next empty
 one. You may add words of your own.
 
-TOPICS   What I can explain. Type for example  EXPLAIN IPL
+TOPICS   What EXPLAIN knows. Type for example  EXPLAIN IPL
  Starting and stopping   START  IPL  BOOT24  PSW  HALT  CODES  UPGRADE
  The machine             MEMORY  REGISTER  HEX  INTERRUPT  DEVICES  DASD
                          EBCDIC  KEYS
@@ -32,18 +32,19 @@ is up to the program that came in.
 PSW      A bookmark with a sticky note
 The Program Status Word is how the machine remembers what it is doing.
 Hercules shows it as 16 digits. The last 8 are the bookmark: the address
-of the next instruction. The first 8 are the sticky note: may anyone
-interrupt me, am I waiting, and am I the system or just a program?
+of the next instruction. The first 8 are the sticky note: may anything
+interrupt the machine, is it waiting, and is it the system that runs, or
+just a program?
 When something interrupts, the machine puts its PSW away and takes another
 one. Afterwards it takes the first one back, and goes on where it was.
-Let me read one for you, with the digits that Hercules shows:
+EXPLAIN can read one for you. Type the digits that Hercules shows:
   EXPLAIN PSW 020A0000 800011DE      asleep, waiting for you
   EXPLAIN PSW 000A0000 0000600D      halted
 
 HALT     Stopping PICO/OS (on the console: /halt)
 HALT writes the log to the disk and then stops the machine. A mainframe
 has no OFF instruction. To stop, a program loads a PSW that says: wait, and
-let nobody interrupt me. Nothing can wake it then, except another IPL.
+let nothing interrupt. Nothing can wake it then, except another IPL.
 The address in that PSW is not needed any more, so PICO/OS puts a code
 there. After HALT it is 600D, which reads as "good". See CODES.
 
@@ -174,7 +175,7 @@ The Hercules window is the console. It can do everything, also stop the
 system, so it needs no password: whoever sits there is trusted. The 3270
 terminals are for the users. HELP shows more there than at a terminal.
 
-SLASH    Who gets what I type?
+SLASH    Who gets what you type?
 In the Hercules window you talk to two at a time:
   /list       with a slash: to PICO/OS
   ipl 120     without: to Hercules, which plays the hardware
@@ -203,20 +204,25 @@ Reading uses the cards up, so do it again for each LOAD.
 A 3270 is a terminal that sends a whole screen at a time. While you type,
 the mainframe knows nothing of it: the terminal keeps it all until you
 press Enter or a PF key. That is how one machine could serve hundreds of
-people. Yours is a program on the PC, called an emulator.
+people. Yours is a program on the PC, called an emulator. Many real ones
+showed only green. PICO/OS uses white and cyan.
 
 PFKEYS   Program function keys
-PF1 is F1 on a PC keyboard, PF2 is F2, and so on. Old terminals had up to
-24, and there Shift and F1 is often PF13. The last line of the screen says
-what they do now. PA1, Clear and Reset had keys of their own. Look for
-them in the menus of the emulator, often under Keypad.
+PF1 to PF12 are the keys F1 to F12 on your PC keyboard. PICO/OS needs no
+other special keys. The last line of the screen says what they do now:
+  PF1   help                       PF4   clear the screen
+  PF3   end, or stop a program     PF12  bring back your last command
+Real terminals had more keys, called Clear, Reset, PA1 and so on. Your
+emulator has them in its Keypad menu, but you can do without them.
 
 LOCKED   The keyboard does not react
 The last line of the emulator shows an X and a word:
-  X Protected   you typed where one cannot type. Press Reset, and move the
-                cursor to the place after the >
-  X Wait        PICO/OS is busy with your last command, or X SYSTEM
-No Reset key? Look for it in the emulator's Keypad menu.
+  X Protected   you typed where one cannot type. In wc3270, press Alt and R.
+                Elsewhere, look for Reset in the menus. Then press Tab: the
+                cursor jumps to the place after the >
+  X Wait        PICO/OS is busy with your last command, or X SYSTEM. If it
+                is a program, PF3 stops it after a second or so.
+The session terminal.wc3270 does not lock when you type in a wrong place.
 
 JOBS     A note to someone who cannot ask you questions
 A job is a list of steps that PICO/OS does one after the other, without

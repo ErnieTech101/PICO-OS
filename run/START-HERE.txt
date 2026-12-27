@@ -8,7 +8,7 @@ What you need to install first (You only need to do these once)
   2. A 3270 terminal program. On Windows, wc3270 is a good free one:
         https://sourceforge.net/projects/x3270/
      On Linux and macOS, the same page has c3270 and x3270.
-  3. This zip file, unpacked in a folder of its own. I suggest
+  3. This zip file, unpacked in a folder of its own. A good place is
      C:\PICO-OS
 
 Do you already have files in an older PICO/OS install? Then go to UPGRADE below.
@@ -26,7 +26,9 @@ The first time -
      port 3270.) The screen shows the PICO/OS logo.
   4. Type your name and press Enter. Choose a password, and type it
      twice. For security, the password does not show.
-  5. Look around - Try these commands:
+  5. PICO/OS uses PF keys. PF1 to PF12 are simply the keys F1 to F12 on
+     your PC keyboard.
+  6. Look around - Try these commands:
         explain topics        what you can ask about
         list                  the files
         rexx hello            run a program
@@ -65,8 +67,8 @@ If something is wrong
   The terminal does not connect     Is the console window open? Look there
                                     for a message about port 3270: another
                                     Hercules may be using it.
-  The keyboard is locked            Press Reset. Look for it in the Keypad
-                                    menu.
+  You type, but nothing appears     Press the Tab key. It takes you to the
+                                    place where you can type, after the >
   A message is not clear            Type  explain , and nothing else.
 
 README.txt describes everything else.

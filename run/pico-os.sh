@@ -2,7 +2,7 @@
 # pico-os.sh: start Hercules, which then starts PICO/OS (Linux, macOS)
 cd "$(dirname "$0")" || exit 1
 if ! command -v hercules >/dev/null; then
-    echo "I cannot find Hercules. START-HERE.txt says where to get it."
+    echo "Hercules was not found. START-HERE.txt says where to get it."
     exit 1
 fi
 # The hours between your clock and Greenwich

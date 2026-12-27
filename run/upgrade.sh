@@ -9,12 +9,12 @@ fi
 old=$1
 [ -d "$old" ] && old=$old/system.disk
 if [ ! -f "$old" ] || [ "$(wc -c <"$old")" -ne 2097152 ]; then
-    echo "I cannot find a PICO/OS disk there. I looked for: $old"
+    echo "There is no PICO/OS disk there. This file is missing: $old"
     exit 1
 fi
 here=$(cd "$(dirname "$0")" && pwd) || exit 1
 if [ "$old" -ef "$here/system.disk" ]; then
-    echo "That is this folder. I need the one that you used before."
+    echo "That is this folder. Give the one that you used before."
     exit 1
 fi
 [ -f "$here/system.disk" ] && [ ! -f "$here/fresh.disk" ] &&

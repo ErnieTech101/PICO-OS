@@ -1,7 +1,14 @@
-PICO/OS MILESTONE 18: easy to start
+PICO/OS MILESTONE 19: easier on the eyes and the fingers
 
 To begin, or to upgrade from an older milestone, read START-HERE.txt. It is
 one page. This file is the place to look things up.
+
+New in this milestone
+  Only the keys F1 to F12: PF4 clears the screen, PF3 stops a program.
+  White and cyan are the only colors on the 3270.
+  PICO/OS no longer says "I" in its messages.
+  The terminal session has 32 lines. The first remarks in terminal.wc3270
+  say how to change that.
 
 How it starts
   pico-os.bat and pico-os.sh start Hercules with the file hercules.cnf, which
@@ -44,7 +51,7 @@ EXPLAIN
   topics.txt on your PC and load it again. Keep an empty line before each
   word, and begin the word in the first column. It has at most 8 letters.
 
-Who gets what I type: Hercules or PICO/OS?
+Who gets what you type: Hercules or PICO/OS?
   The Hercules window serves both. The slash decides.
      /list  /help  /halt            with a slash: to PICO/OS, the system
      ipl 120                        without: to Hercules, the machine
@@ -147,8 +154,8 @@ REXX, for programs of your own
      TRACE ON shows each line just before it is done. TRACE OFF ends it.
      If something is wrong, you see the line and a message such as
      PRX022E. EXPLAIN tells you more about it.
-     Does it go on for ever? Press Reset, then PA1. On the console, type
-     ext  at the Hercules prompt.
+     Does it go on for ever? Wait a second, then press PF3. On the
+     console, type  ext  at the Hercules prompt.
 
   In a job
      //STEP1 EXEC PGM=REXX,PARM='PRIMES 25'
@@ -300,18 +307,18 @@ The screen
   Lines 3 on    what you typed and what PICO/OS answered. Warnings and
                 errors are bright.
   Next to last  where you type
+  The colors are cyan, and white for headings and for what you type.
   Last line     the keys you can use now
 
-The keys (PF1 is F1 on most emulators, and so on)
+The keys: PF1 to PF12 are F1 to F12 on your PC
   Enter         run the command, or send the line to a program
   PF1           help
   PF3           end the text you are typing with SAVE, give up in GUESS,
-                or skip the rest at MORE...
+                skip the rest at MORE... , or stop a program that is
+                running. PICO/OS listens for that after a second.
+  PF4           clear the screen
   PF12          bring back your last command, so that you can change it
-  Clear         wipe the screen
-  Reset, PA1    stop a program that is running (press one, then the
-                other). If your keyboard has no such keys, look for a
-                keypad in the emulator's menus.
+  The old keys Clear and PA1 still work, if your emulator has them.
 
 More than one terminal
   The configuration has two 3270s, 0200 and 0201. PICO/OS can use four:

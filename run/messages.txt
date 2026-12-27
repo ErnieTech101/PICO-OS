@@ -35,9 +35,9 @@ PCR008I  RETURN CODE
 The program finished and gave this number. Its meaning is up to the
 program. By custom, 0 is good, 4 a warning, 8 an error and 12 severe.
 
-PCR009W  THE OPERATOR STOPPED THE PROGRAM
-The operator typed  ext , the interrupt key, or someone pressed Reset
-and then PA1 at the 3270 that ran it. The program did not get to finish.
+PCR009W  THE PROGRAM WAS STOPPED
+Someone pressed PF3 at the 3270 that ran it, or the operator typed  ext ,
+the interrupt key. The program did not get to finish.
 If it was part of a job, the rest of the job is skipped.
 
 PCR010E  PROGRAM STOPPED. PICO/OS IS STILL RUNNING
@@ -50,7 +50,7 @@ Often the disk or the file list is full. Delete a file or two, then
 start PICO/OS again. Everything else still works.
 
 PCR013E  THERE IS NO EXPLANATION OF
-I do not know that word or that number. EXPLAIN TOPICS shows the words. If
+There is no such word or message number. EXPLAIN TOPICS shows the words. If
 a program of your own sent the message, you can add it to the file
 PICO1.MESSAGES.TEXT, and a word to PICO1.TOPICS.TEXT.
 
@@ -126,6 +126,10 @@ or type a new command.
 
 PTM005E  LOGOFF IS FOR A 3270
 The console stays connected. HALT stops PICO/OS.
+
+PTM006I  PF1 TO PF12 ARE THE KEYS F1 TO F12 ON YOUR PC
+Mainframe terminals have PF keys, for "program function". On your PC, use
+the F keys. EXPLAIN PFKEYS says what they do.
 
 PDS001I  THE DISK IS READY
 PICO/OS found the disk and its file list. The volume is the name of the
@@ -396,9 +400,9 @@ why, use SUBMIT name EXPLAIN.
 PJL012E  STOPPED BY AN ERROR
 The program failed. The report is further up, or in /show pico1.log
 
-PJL013W  STOPPED BY THE OPERATOR
-The operator typed  ext , or someone pressed Reset and then PA1 at the
-3270, while this step was running. That cancels the job.
+PJL013W  STOPPED ON REQUEST
+Someone pressed PF3 at the 3270, or the operator typed  ext , while this
+step was running. That cancels the job.
 
 PJL014E  COULD NOT START
 There is no such program. PICO/OS looks for your own program first, and
@@ -409,7 +413,7 @@ The program finished, but its file did not fit on the disk or in the
 file list, or its output could not be printed. The message before this
 one says which.
 
-PJL021E  I EXPECTED A JOB, EXEC OR DD STATEMENT
+PJL021E  THIS IS NOT A JOB, EXEC OR DD STATEMENT
 A statement is a name, then one of those three words. Data for a program
 belongs between a line with DD * and a line with just /*
 
@@ -440,7 +444,7 @@ Remove those that the program does not use.
 PJL030E  THIS STEP ALREADY HAS A DD OF THAT NAME
 Each DD name can appear once in a step.
 
-PJL031E  I DO NOT KNOW WHAT COMES AFTER EXEC OR DD
+PJL031E  WHAT COMES AFTER EXEC OR DD IS NOT VALID
 EXEC takes PGM=, PARM=, CMD= and WHEN=. WHEN= is OK, FAILED or ALWAYS.
 CMD= goes without PGM= and PARM=. DD takes DSN=, SYSOUT= or an asterisk.
 After DSN=name you may add ,APPEND. Put commas between them, not blanks.
@@ -473,7 +477,7 @@ PJL039E  THAT COMMAND CANNOT BE USED IN A JOB
 SUBMIT, EDIT, LOGOFF, PASSWORD and HALT are for people. The other
 commands work with CMD=.
 
-PJL040E  AFTER THE NAME I KNOW ONLY CHECK AND EXPLAIN
+PJL040E  AFTER THE NAME, USE ONLY CHECK OR EXPLAIN
 SUBMIT DEMO CHECK looks for mistakes, but runs nothing. SUBMIT DEMO
 EXPLAIN runs the job, and tells you what happens on the way.
 
@@ -545,16 +549,16 @@ PRX018E  A VALUE IS MISSING
 Something should follow, such as a number, a text in quotes or the name
 of a variable. It can also be a sign that REXX does not know.
 
-PRX019E  I DO NOT UNDERSTAND THE LAST PART
+PRX019E  THE LAST PART MAKES NO SENSE HERE
 The first part of the line is fine, but then comes something that does
 not fit. Is a quote, a comma or an operator missing? This REXX is a small
 one: a book may show things that it cannot do.
 
-PRX020E  I NEED A NUMBER HERE
+PRX020E  THIS NEEDS A NUMBER
 You cannot calculate with a text. A variable that has no value yet is a
 text too: its own name. DATATYPE(x) tells you what x is.
 
-PRX021E  I NEED A WHOLE NUMBER HERE
+PRX021E  THIS NEEDS A WHOLE NUMBER
 This only works with a number like 3, not with 3.5. TRUNC(x) takes the
 digits after the point away.
 
@@ -564,11 +568,11 @@ Not even a mainframe can. Look at the value after / or % or //
 PRX023E  THE NUMBER IS TOO LONG
 Numbers can have 15 digits here.
 
-PRX024E  I NEED 1 OR 0 HERE: TRUE OR FALSE
+PRX024E  THIS NEEDS 1 OR 0: TRUE OR FALSE
 IF, WHEN, WHILE and UNTIL need a comparison, like  x > 3  whose result is
 1 if it is true and 0 if it is false.
 
-PRX025E  I DO NOT KNOW THIS FUNCTION
+PRX025E  THERE IS NO SUCH FUNCTION
 A name with a ( right after it is a function. The ones that this REXX
 knows are: ABS COPIES DATATYPE DATE LEFT LENGTH MAX MIN POS RANDOM REVERSE
 RIGHT STRIP SUBSTR TIME TRANSLATE TRUNC UPPER WORD WORDS
@@ -589,7 +593,7 @@ CALL needs the name of a label: a name with a colon after it, such as
   sub:   on a line of its own. The part of the program after it ends with
 RETURN.
 
-PRX030E  I NEED THE NAME OF A VARIABLE HERE
+PRX030E  THIS NEEDS THE NAME OF A VARIABLE
 A name begins with a letter. It cannot begin with a digit or a period.
 
 PRX031E  USE PARSE PULL, ARG OR VAR
@@ -608,7 +612,7 @@ PRX034E  TOO MANY THINGS INSIDE EACH OTHER
 REXX has room for 20 levels of DO, IF, SELECT or CALL. Does a part of the
 program CALL itself without an end? Or is a LEAVE missing?
 
-PRX035E  I HAVE RUN OUT OF MEMORY
+PRX035E  THERE IS NO MEMORY LEFT
 The variables have about 11000 characters together, and a single line can
 work with 6000.
 
