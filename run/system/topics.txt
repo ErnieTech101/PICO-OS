@@ -8,7 +8,7 @@ TOPICS   What EXPLAIN knows. Type for example  EXPLAIN IPL
                          EBCDIC  KEYS  UCB  NUCLEUS  ADDRESS
  Files                   FILES  VOLUME  PICO1  TYPES  CORE
  Terminals               PIE  CONSOLE  SLASH  HERCULES  3270  PFKEYS
-                         LOCKED
+                         LOCKED  LOGON  GUEST
  Getting work done       JOBS  DD  RC  PROGRAM  SVC  CARDS  PRINTER
  Messages                MESSAGE, or a number such as  EXPLAIN PCR002
  Any command             its name, such as  EXPLAIN LIST
@@ -459,8 +459,17 @@ LOGOFF   Command: LOGOFF
 Says goodbye at a 3270. The next person has to log on again.
 
 LOGON    Saying who you are
-At a 3270, type your name, press Enter, and type your password. The
-operator adds your name first, on the console:  /adduser anna
+At a 3270, type your name, press Enter, and type your password. New here?
+Log on as guest, with the password guest. When you want a user of your own,
+the operator adds your name on the console:  /adduser anna
+
+GUEST    The user for newcomers
+A new PICO/OS comes with one user, so that you can look around at once: the
+name is guest, and the password is guest. For files of your own, add
+yourself in the Hercules window:  /adduser myname
+Then LOGOFF, and log on with that name. The guest is a user like any other,
+and one of the four. When you do not need it any more:  /deluser guest
+Do that too if others can reach your PICO/OS: everybody knows the password.
 
 ADDUSER  Command, on the console: /adduser name
 Lets one more person log on. There can be four. They choose a password
@@ -501,10 +510,11 @@ Type  EXPLAIN HALT  or  EXPLAIN CODES
 
 START    The first steps
  1  Start Hercules with pico-os.bat, or pico-os.sh. It IPLs by itself.
- 2  In its window, add yourself:   /adduser dave
- 3  Open a 3270 terminal: host localhost, port 3270.
- 4  Type your name, and choose a password.
- 5  Look around:  HELP  LIST  EXPLAIN TOPICS
+ 2  Open a 3270 terminal: host localhost, port 3270.
+ 3  Log on as guest, with the password guest.
+ 4  Look around:  HELP  LIST  EXPLAIN TOPICS
+ 5  For files of your own, type  /adduser myname  in the Hercules window.
+    Then type LOGOFF at the terminal, and log on with that name.
  6  To stop, type  /halt  and then  quit  in the Hercules window.
 
 UPGRADE  Going to a new version

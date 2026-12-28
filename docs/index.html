@@ -80,7 +80,7 @@
       <li>Ask PICO/OS to explain a word, a message or a code - and it will!</li>
     </ul>
   </div>
-  <figure class="crt" role="img" aria-label="The welcome screen of PICO/OS" tabindex="0"><pre> PICO/OS     Terminal 0200     Volume PICRES                 2026-12-27  11:23
+  <figure class="crt" role="img" aria-label="The welcome screen of PICO/OS" tabindex="0"><pre> PICO/OS     Terminal 0200     Volume PICRES                 2026-12-28  13:30
 -------------------------------------------------------------------------------
 
 
@@ -97,7 +97,7 @@
 
                         PTM001I THIS IS TERMINAL 0200
               PTM002I TO LOG ON, TYPE YOUR NAME AND PRESS ENTER
-
+              PTM012I NEW HERE? LOG ON AS guest, PASSWORD guest
 
 
 
@@ -126,9 +126,9 @@
       <h3 id="first">The first time</h3>
       <ol class="steps">
         <li>In the PICO/OS folder, double-click <kbd>pico-os.bat</kbd>. Hercules opens, and starts PICO/OS by itself. This window is the <button type="button" class="tip" data-tip="console">console</button> of the machine. Leave it open. A few seconds later, the terminal opens in a second window.<br><small>On Linux and macOS, type <kbd>sh tools/pico-os.sh</kbd>, and connect your terminal program to <button type="button" class="tip" data-tip="localhost">localhost</button>, port 3270.</small></li>
-        <li>In the console window, add yourself. Choose a name of at most 8 letters or digits.<br><kbd>/adduser myname</kbd></li>
-        <li>In the terminal window, type your name and press Enter. Choose a password, and type it twice. It does not show.</li>
+        <li>In the terminal window, log on as the guest: type <kbd>guest</kbd> and press Enter, and then the password, <kbd>guest</kbd>, in small letters. It does not show.</li>
         <li>Look around:<br><kbd>explain topics</kbd><br><kbd>list</kbd><br><kbd>run guess</kbd></li>
+        <li>For files of your own, add yourself. In the console window, type <kbd>/adduser</kbd> and a name of at most 8 letters or digits.<br><kbd>/adduser myname</kbd><br>Then type <kbd>logoff</kbd> at the terminal, and log on with your name. You choose a password then, and type it twice.</li>
       </ol>
       <p>To stop, type <kbd>/halt</kbd> in the console window, and then <kbd>quit</kbd>.</p>
     </div>

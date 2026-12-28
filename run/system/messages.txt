@@ -119,6 +119,11 @@ A 3270 asks who you are before it does anything else. The operator adds
 your name on the console, with /adduser. The next line asks for your
 password, or lets you choose one if you are new.
 
+PTM012I  NEW HERE? LOG ON AS GUEST
+Type guest and press Enter. Then type guest again, in small letters: that is
+the password. This line is there only while PICO/OS has the guest it came
+with, and nobody has changed that password.
+
 PTM003W  TERMINAL LEFT, SO ITS WORK WAS STOPPED
 Someone closed a 3270 while a command or program was waiting for them.
 PICO/OS stopped it, so that the console could be used again.
@@ -711,7 +716,8 @@ PUS013E  GIVE A NAME OF 1 TO 8 LETTERS OR DIGITS
 Use for example  /adduser dave  The name PICO1 is taken by the system.
 
 PUS014E  THERE ARE 4 USERS ALREADY
-PICO/OS has room for four. DELUSER removes one.
+PICO/OS has room for four. DELUSER removes one. If you do not need the guest
+any more, type  /deluser guest
 
 PUS015E  THAT FILE BELONGS TO SOMEONE ELSE
 You can use the files that begin with your own name, and read most of
@@ -763,6 +769,13 @@ that text is gone, so ask them first.
 PUS018E  THAT COMMAND WORKS ONLY ON THE CONSOLE
 It could stop PICO/OS, harm the disk, or show what belongs to others. The
 console is the Hercules window, where each line starts with a slash.
+
+PUS025I  TO GET YOUR OWN USER
+You are the guest now, and everybody can be that. For files of your own, type
+this in the Hercules window, with your name, of at most 8 letters:
+  /adduser myname
+Then type LOGOFF at the terminal, and log on with that name. PICO/OS asks you
+to choose a password.
 
 PUS019I  NO USERS YET. ADD YOURSELF
 A 3270 lets in only people that the console has added. Type this in the

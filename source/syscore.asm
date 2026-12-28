@@ -3356,6 +3356,7 @@ LOGHAVE  DC    X'00'               1 if there is a log on the disk
 ENDHOOK  DC    X'00'               1 if PROMPT must go to SUBBACK
 SUBLEVEL DC    X'00'               Programs waiting for a command
 HALTING  DC    X'00'               1 after HALT
+GUESTON  DC    X'00'               1 if there is a guest: see USRGST
 LOGCMD   DC    C'> '
 LOGFILE  DC    CL44'PICO1.LOG'
 CORENAME DC    CL44'PICO1.CORE'
@@ -3723,6 +3724,7 @@ FILBLMSG DC    C'PDS034E THAT BLOCK BELONGS TO A FILE'
 DISKMSG2 DC    C'PDS036I BLOCKS 0 TO 129 ARE KEPT FOR THE SYSTEM'
 CONV2MSG DC    C'PDS037I SYSTEM FILES ARE NOW PICO1, VOLUME PICRES'
 TERMMSG  DC    C'PTM001I THIS IS TERMINAL'
+GUESTMSG DC    C'PTM012I NEW HERE? LOG ON AS guest, PASSWORD guest'
 TERMHINT DC    C'PTM002I TO LOG ON, TYPE YOUR NAME AND PRESS ENTER'
 LOSTMSG  DC    C'PTM003W TERMINAL LEFT, SO ITS WORK WAS STOPPED'
 MUSE     DC    C'PED001E USE EDIT LIKE THIS: EDIT NOTES'
@@ -3909,8 +3911,16 @@ TASKSHOW LH    1,THINT             Is this the logon screen? Then say
          LA    7,TERMHINT-MSGS(,7)
          LA    3,L'TERMHINT
          CLI   TLOG,0
-         BE    TASKHINT
-         LA    7,ECHO              A password: say whose
+         BNE   TASKPASS
+         BAL   10,ADDROW
+         CLI   GUESTON,0           Newcomers can be a guest
+         BE    TASKDONE
+         L     7,AMSGS
+         LA    7,GUESTMSG-MSGS(,7)
+         LA    3,L'GUESTMSG
+         BAL   10,ADDROW
+         B     TASKDONE
+TASKPASS LA    7,ECHO              A password: say whose
          MVC   ECHO(6),TASKUSER
          MVC   ECHO+6(9),TUSER     A blank comes after it
          LA    1,ECHO+6
@@ -3921,7 +3931,7 @@ TASKLEN  CLI   0(1),C' '
          LA    3,1(,3)
          B     TASKLEN
 TASKHINT BAL   10,ADDROW
-         STH   6,TROW
+TASKDONE STH   6,TROW
 TASKASK  BAL   10,SHOWASK
          L     14,TERMRET
          BR    14
@@ -4613,7 +4623,7 @@ WELCOME  ST    10,WELRET
          BAL   10,WIPE
          MVI   ATTR,PLAIN
          LH    1,TNROWS            Leave half of the free lines above
-         LA    0,NLOGO+2
+         LA    0,NLOGO+3
          SR    1,0
          SRL   1,1
          STH   1,TROW
@@ -4630,8 +4640,8 @@ WELNEXT  STM   7,8,PUTREGS
          LR    7,2
          BAL   10,ADDROW
          LH    1,TROW              TASKSHOW fills this line. Messages
-         STH   1,THINT               come below it, after an empty one.
-         LA    1,2(,1)
+         STH   1,THINT               come below it, after a line for
+         LA    1,3(,1)             the guest and an empty one.
          STH   1,TROW
          L     10,WELRET
          BR    10
@@ -8727,6 +8737,7 @@ USRIN    MVI   TLOG,0
          S     1,AFILEBUF
          SRL   1,6
          STC   1,TSLOT
+         MVC   USRISGST,UGUEST
          BAL   10,USRKEEP
          MVC   OWNER,TUSER
          CLI   EDLEFT,2            Were they editing when they left?
@@ -8738,7 +8749,16 @@ USRIN    MVI   TLOG,0
          BAL   10,TELLABS
 USRIN2   LA    2,USRMHI
          LA    3,L'USRMHI
-         B     USRTELLN
+         CLI   USRISGST,1
+         BNE   USRTELLN
+         MVC   FNAME,BLANKS80
+         MVC   FNAME(8),TUSER
+         S     2,AMSGS             ADDNAME adds this again
+         BAL   11,ADDNAME
+         BAL   10,TELLABS
+         LA    2,USRMGST           How to stop being a guest
+         LA    3,L'USRMGST
+         B     SAYLINE
 *
 *  0: the name. The word LOGON in front of it does no harm.
 *
@@ -8801,6 +8821,7 @@ USRAGAI2 BAL   10,USRFIND
          BZ    USRWRONG
          MVC   USALT(40),TNEW
          MVI   UHAS,1
+         MVI   UGUEST,0            It is no longer the known password
          XC    TNEW,TNEW
          BAL   10,USRKEEP
          SR    4,4
@@ -8897,14 +8918,21 @@ CMDDELU0 LA    1,FILELEN(,1)
          LA    3,FILEPERM-FILE(2,1)
          MVI   0(3),0
          BCT   4,CMDDELU0
+         MVC   USRISGST,UGUEST-USR(8)
          XC    0(USRLEN,8),0(8)
          BAL   10,USRKEEP
          BAL   11,WRITLIST
          L     9,ATERMTAB          If they are here now, they are out:
          LA    4,MAXTERM             IDLE will greet that terminal as
 CMDDELU1 CLC   TUSER(8),NAMEWORK     if it were new
+         BE    CMDDELU4
+         CLI   USRISGST,1          Without the guest, the logon screens
+         BNE   CMDDELU2              change
+         CLI   TON,0
          BNE   CMDDELU2
-         MVI   TREADY,1
+         CLI   TCONN,1
+         BNE   CMDDELU2
+CMDDELU4 MVI   TREADY,1
 CMDDELU2 LA    9,TERMLEN(,9)
          BCT   4,CMDDELU1
          LA    2,USRMDEL
@@ -8997,6 +9025,7 @@ USRFIRS2 L     14,USRRET
 USRFIND  MVC   NAMEWORK(8),TUSER
 USRFIND2 ST    10,USRRET2
          ST    9,USRTERM
+         MVI   GUESTON,0
          BAL   11,OPENLIST
          MVC   FNAME,USRFILE
          BAL   11,FINDFIL0
@@ -9007,6 +9036,7 @@ USRFIND2 ST    10,USRRET2
          MVI   LOCFILE,X'06'
          MVI   FMOVE,X'42'
          BAL   11,FILEIO
+         BAL   14,USRGST
          L     8,AFILEBUF
          LA    4,MAXUSR
          USING USR,8
@@ -9024,6 +9054,7 @@ USRFIND5 L     9,USRTERM
 *
 USRKEEP  ST    10,USRRET2
          ST    9,USRTERM
+         BAL   14,USRGST
          L     9,USRENT
          MVI   LOCFILE,X'01'
          MVI   FMOVE,X'41'
@@ -9032,6 +9063,18 @@ USRKEEP  ST    10,USRRET2
          L     10,USRRET2
          BR    10
          DROP  8,9
+*
+*  USRGST: is one of the users in FILEBUF the guest that came with the
+*  disk, with a password that everybody knows? Then the logon screen
+*  says so. Uses R1, R2. Returns through R14.
+*
+USRGST   MVI   GUESTON,0
+         L     1,AFILEBUF
+         LA    2,MAXUSR
+USRGST1  OC    GUESTON,UGUEST-USR(1)
+         LA    1,USRLEN(,1)
+         BCT   2,USRGST1
+         BR    14
 *
 *  USRHASH: work out the number for the password in INBUF
 *     In:   R1 = the salt, R3 = the length of the password
@@ -9217,6 +9260,8 @@ USRMSET  DC    C'PUS007I YOUR NEW PASSWORD IS SET'
 USRMCON  DC    C'PUS008E THE CONSOLE NEEDS NO PASSWORD'
 USRMHAVE DC    C'PUS009E THERE ALREADY IS A USER'
 USRMADD  DC    C'PUS010I ADDED. NEXT, LOG ON AT A 3270 AS'
+USRISGST DC    X'00'               1 if this is the guest
+USRMGST  DC    C'PUS025I TO GET YOUR OWN USER, TYPE  /adduser myname  IN THE HERCULES WINDOW'
 USRMFRST DC    C'PUS019I NO USERS YET. ADD YOURSELF, LIKE:  /ADDUSER ANNA'
 USRMDEL  DC    C'PUS011I REMOVED USER'
 USRALL   DC    CL8'ALL'
@@ -10952,7 +10997,8 @@ MAXROWS  EQU   39                  With 43 lines, a model 4
 USR      DSECT
 UNAME    DS    CL8                 Zeros if this place is free
 UHAS     DS    X                   1 if there is a password
-         DS    XL7
+UGUEST   DS    X                   1 for GUEST with the password guest
+         DS    XL6
 USALT    DS    XL8                 When it was set
 UHASH    DS    XL32                What SHA-256 made of it
 ULAST    DS    XL8                 When they last logged on

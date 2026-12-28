@@ -11,11 +11,11 @@ On Windows, the easy way is the [release](../../../releases/latest): its `PICO-O
 To run the copy in this folder instead, you need [Hercules](https://sdl-hercules-390.github.io/html/), which plays the mainframe, and a 3270 terminal program such as [wc3270](https://sourceforge.net/projects/x3270/).
 
 1. Double-click `pico-os.bat`. Hercules opens, and starts PICO/OS by itself. This window is the console of the machine. Leave it open. (On Linux and macOS, type `sh tools/pico-os.sh`.)
-2. In the console window, add yourself. Choose a name of at most 8 letters or digits: `/adduser myname`
-3. Go to the terminal window. With the release, it opens by itself after a few seconds. Otherwise, connect your terminal program to `localhost`, port `3270`.
-4. Type your name and press Enter. Choose a password, and type it twice. It does not show.
+2. Go to the terminal window. With the release, it opens by itself after a few seconds. Otherwise, connect your terminal program to `localhost`, port `3270`.
+3. Log on as the guest: type `guest` and press Enter, and then the password, `guest`, in small letters. It does not show. Now look around. There are things to try further down.
+4. For files of your own, add yourself. In the console window, type `/adduser` and a name of at most 8 letters or digits, such as `/adduser myname`. Then type `logoff` at the terminal, and log on with your name. You choose a password then, and type it twice.
 
-The next time, you need only steps 1 and 3. Then type your name and password.
+The next time, you need only steps 1 and 2. Then type your name and password.
 
 ## Two windows
 

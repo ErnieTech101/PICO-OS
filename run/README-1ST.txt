@@ -24,21 +24,30 @@ The first time -
      then Run anyway. This new Hercules window is the console of the
      machine. Leave it open. A few seconds later a second window opens: the
      terminal, with the PICO/OS logo.
-  2. In that console window, type a forward slash, the word adduser, and
-     your new user name:   /adduser myname
-     A user name has at most 8 letters or digits.
-  3. Go to the terminal window. (On Linux and macOS, connect your terminal
+  2. Go to the terminal window. (On Linux and macOS, connect your terminal
      program to localhost, port 3270.)
-  4. Type your name and press Enter. Choose a password, and type it
-     twice. For security, the password does not show.
-  5. PICO/OS uses PF keys. PF1 to PF12 are simply the keys F1 to F12 on
+  3. Log on as the guest. Type  guest  and press Enter. Then type the
+     password, which is also  guest , in small letters, and press Enter.
+     For security, the password does not show.
+  4. PICO/OS uses PF keys. PF1 to PF12 are simply the keys F1 to F12 on
      your PC keyboard.
-  6. Look around - Try these commands:
+  5. Look around - Try these commands:
         explain topics        what you can ask about
         list                  the files
         rexx hello            run a program
         submit diary explain  run a job, and have each step explained
         edit notes            write something. PF3 saves it.
+
+Add yourself, to have files of your own
+  1. In the console window, type a forward slash, the word adduser, and
+     your new user name:   /adduser myname
+     A user name has at most 8 letters or digits.
+  2. At the terminal, type  logoff .
+  3. Type your new name and press Enter. Choose a password, and type it
+     twice.
+  Everybody knows the password of the guest, so keep nothing there that
+  matters to you. Remove the guest if other people can reach your PICO/OS:
+  type  /deluser guest  in the console window.
 
 The next time, you need only to double-click pico-os.bat, and enter your name
 and password. For one more terminal, double-click  terminal.bat .

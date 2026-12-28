@@ -220,6 +220,10 @@ Users
      /deluser anna     Anna is out at once. The files stay.
      /users            Who may log on, who has a password, who is on
   Somebody forgot the password? DELUSER, then ADDUSER again.
+  A new PICO/OS has one user already: GUEST, with the password guest, for a
+  first look. GUEST is one of the four. Everybody knows that password, so
+  type  /deluser guest  if other people can reach your PICO/OS. An upgrade
+  keeps the users that you have, and does not bring the guest.
 
   At a 3270
      PASSWORD          choose another password

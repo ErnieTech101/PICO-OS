@@ -29,8 +29,9 @@ On Windows, one download holds everything: PICO/OS, [Hercules](https://www.hercu
 1. Go to the [release page](../../releases/latest) and download `PICO-OS.zip`.
 2. Unpack it in a folder of its own, such as `C:\PICO-OS`.
 3. Double-click `pico-os.bat`. Hercules opens, and starts PICO/OS by itself. This window is the console of the machine. Leave it open. A few seconds later, the terminal opens in a second window.
-4. In the console window, add yourself. Choose a name of at most 8 letters or digits: `/adduser myname`
-5. In the terminal window, type your name and press Enter. Choose a password, and type it twice. It does not show.
+4. In the terminal window, log on as the guest: type `guest` and press Enter, and then the password, `guest`, in small letters. It does not show.
+5. Look around with the commands below.
+6. For files of your own, add yourself. In the console window, type `/adduser` and a name of at most 8 letters or digits, such as `/adduser myname`. Then type `logoff` at the terminal, and log on with your name. You choose a password then, and type it twice.
 
 Hercules needs a small free package from Microsoft. If your PC does not have it yet, `pico-os.bat` tells you so and offers to get it.
 

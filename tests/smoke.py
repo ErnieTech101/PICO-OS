@@ -20,6 +20,9 @@ CONFIG = "hercules.cnf"
 
 # What to type at the terminal, and what the screen must then show
 STEPS = [
+    ("guest", "Type your password"),
+    ("guest", "PUS025I"),
+    ("logoff", "PTM012I"),
     ("anna", "PASSWORD"),
     ("tiger", None),
     ("tiger", "ANNA"),
@@ -90,7 +93,7 @@ def main():
         changed = "CNSLPORT %d\n" % port + changed
         (work / CONFIG).write_text(changed)
         (work / "start.rc").write_text(
-            "ipl 120\npause 3\n/adduser anna\npause 50\n"
+            "ipl 120\npause 3\n/adduser anna\npause 56\n"
             "/halt\npause 2\nquit\n")
         with open(work / "console.log", "w") as log:
             hercules = subprocess.Popen(
