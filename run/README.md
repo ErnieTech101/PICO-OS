@@ -72,7 +72,7 @@ quit
 
 ## Where to read more
 
-- **[START-HERE.txt](START-HERE.txt)** has the first steps in more detail, how to upgrade, and what to do when something is wrong.
+- **[README-1ST.txt](README-1ST.txt)** has the first steps in more detail, how to upgrade, and what to do when something is wrong.
 - **[README.txt](README.txt)** is the reference: every editor key, all of REXX, the job language, users and halt codes. Use it to look things up. You don't have to read it through.
 
 **Note:** PICO/OS is for learning and not for secrets. Do not use a password that you also use elsewhere, and do not open port 3270 to the internet.

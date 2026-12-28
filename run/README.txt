@@ -1,6 +1,6 @@
 PICO/OS MILESTONE 21
 
-To begin, or to upgrade from an older milestone, read START-HERE.txt. It is
+To begin, or to upgrade from an older milestone, read README-1ST.txt. It is
 one page. This file is the place to look things up.
 
 New in this milestone
@@ -366,7 +366,7 @@ Halt codes: the last four digits of the PSW when the machine stops
 Files
   syscore.deck                the core, as an IPL deck
   system.disk                 a ready-to-run disk
-  START-HERE.txt              the first steps, and how to upgrade
+  README-1ST.txt              the first steps, and how to upgrade
   pico-os.bat, pico-os.sh     start PICO/OS, on Windows or elsewhere
   upgrade.bat, upgrade.sh     bring your files from an older milestone
   find-hercules.bat           used by the two .bat files

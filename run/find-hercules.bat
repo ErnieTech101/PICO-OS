@@ -24,7 +24,7 @@ for %%F in ("%ProgramFiles%" "%ProgramFiles(x86)%" "%SystemDrive%" "%USERPROFILE
 if defined HERCEXE goto zone
 
 echo Hercules was not found on this PC. It is the program that plays the
-echo mainframe. START-HERE.txt says where to get it.
+echo mainframe. README-1ST.txt says where to get it.
 echo.
 echo If you have it, drag the file hercules.exe into this window and press
 echo Enter. If not, just press Enter.

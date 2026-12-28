@@ -36,7 +36,7 @@ Hercules needs a small free package from Microsoft. If your PC does not have it 
 
 **On Linux and macOS**, download the same zip. Install [Hercules](https://sdl-hercules-390.github.io/html/) and a 3270 terminal program yourself, such as [c3270 or x3270](https://sourceforge.net/projects/x3270/). Start PICO/OS with `sh tools/pico-os.sh`, and connect your terminal program to `localhost`, port `3270`.
 
-`START-HERE.txt` in the zip has the same steps in more detail, and says how to upgrade and what to do when something goes wrong.
+`README-1ST.txt` in the zip has the same steps in more detail, and says how to upgrade and what to do when something goes wrong.
 
 > The green **Code** button on this page is for people who want to read or change the source. Its zip does not bring Hercules and wc3270.
 
