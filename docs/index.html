@@ -19,8 +19,9 @@
   <a href="#machine">3 Machine</a>
   <a href="#explain">4 Explain</a>
   <a href="#jobs">5 Jobs</a>
-  <a href="#rexx">6 REXX</a>
-  <a href="#glossary">7 Glossary</a>
+  <a href="#editor">6 Editor</a>
+  <a href="#rexx">7 REXX</a>
+  <a href="#glossary">8 Glossary</a>
 </nav>
 
 <header id="cover">
@@ -54,8 +55,9 @@
       <li><a href="#machine"><b>The machine and its many numbers</b><i></i>3</a></li>
       <li><a href="#explain"><b>Just ask: EXPLAIN</b><i></i>4</a></li>
       <li><a href="#jobs"><b>Jobs</b><i></i>5</a></li>
-      <li><a href="#rexx"><b>Programs in REXX</b><i></i>6</a></li>
-      <li><a href="#glossary"><b>Glossary</b><i></i>7</a></li>
+      <li><a href="#editor"><b>The editor</b><i></i>6</a></li>
+      <li><a href="#rexx"><b>Programs in REXX</b><i></i>7</a></li>
+      <li><a href="#glossary"><b>Glossary</b><i></i>8</a></li>
     </ol>
   </div>
 </section>
@@ -228,8 +230,58 @@ PJL010I STEP1     COPY      RETURN CODE     0</pre></figure>
   <p class="caption">Figure 4. With the word EXPLAIN, the job says what it is doing</p>
 </section>
 
+<section id="editor">
+  <h2>6. The editor</h2>
+  <p class="wide">To write a text, a job or a program, you use the editor. It fills the whole screen, in the style of <button type="button" class="tip" data-tip="ispf">ISPF</button>, which many mainframe people use all day. To start it, type <kbd>edit notes</kbd> at a terminal. If you have no file called NOTES yet, the editor begins a new one.</p>
+  <p class="wide">Type a line and press Enter, and the next line opens. When you are done, press Enter on an empty line.</p>
+  <h3>The two sides of the screen</h3>
+  <table>
+    <tr><td><b>Left:</b> the line numbers</td><td>Type a command over a number, and press Enter.</td></tr>
+    <tr><td><b>Right:</b> your text</td><td>Type over the text to change it.</td></tr>
+  </table>
+  <div class="two">
+    <div>
+      <h3>Insert a line</h3>
+      <ol class="steps">
+        <li>Move the cursor to the number of a line, and type <kbd>i</kbd> over it.</li>
+        <li>Press Enter. An empty line opens below that line.</li>
+        <li>Type your text and press Enter. To stop, press Enter on an empty line.</li>
+      </ol>
+    </div>
+    <div>
+      <h3>Delete a line</h3>
+      <ol class="steps">
+        <li>Type <kbd>d</kbd> over the number of the line.</li>
+        <li>Press Enter. The line is gone, and the lines below it move up.</li>
+      </ol>
+      <p>A number after the letter means so many lines: <kbd>i5</kbd> opens five, and <kbd>d3</kbd> deletes three.</p>
+    </div>
+  </div>
+  <div class="two">
+    <div>
+      <figure class="crt" role="img" aria-label="The editor, with the letter i typed over line number 2" tabindex="0"><pre>****** ********** Top of text **********
+     1 Milk
+i    2 Bread
+     3 Coffee
+****** ********** End of text **********</pre></figure>
+      <p class="caption">Figure 5. An I over line 2, before you press Enter</p>
+    </div>
+    <div>
+      <figure class="crt" role="img" aria-label="The editor, with an empty line open below line 2" tabindex="0"><pre>****** ********** Top of text **********
+     1 Milk
+     2 Bread
+......
+     4 Coffee
+****** ********** End of text **********</pre></figure>
+      <p class="caption">Figure 6. After Enter, the dots mark the new line</p>
+    </div>
+  </div>
+  <h3>Save your file</h3>
+  <p class="wide">Press F3. The editor saves the file and ends. To leave without saving, type <kbd>cancel</kbd> on the line that begins with &gt;, and press Enter. F1 shows everything else that the editor can do.</p>
+</section>
+
 <section id="rexx">
-  <h2>6. Programs in REXX</h2>
+  <h2>7. Programs in REXX</h2>
   <div class="two">
     <div>
       <p>REXX is a programming language that reads almost like English. It has a similarity to BASIC, so it is a good utility language for PICO/OS. PICO/OS has a subset version of REXX, meaning that it has all the language elements to create interesting and useful programs to run on the mainframe. To create and edit a program, type <kbd>edit hello2.rexx</kbd>. To run it, type <kbd>rexx hello2</kbd>.</p>
@@ -254,13 +306,13 @@ The first 25 prime numbers:
    8       19
    9       23
   10       29</pre></figure>
-      <p class="caption">Figure 5. The start of what PRIMES shows</p>
+      <p class="caption">Figure 7. The start of what PRIMES shows</p>
     </div>
   </div>
 </section>
 
 <section id="glossary">
-  <h2>7. Glossary</h2>
+  <h2>8. Glossary</h2>
   <dl class="cols gloss">
     <div><dt>console.</dt> <dd>The place where the operator sits. In PICO/OS, the Hercules window.</dd></div>
     <div><dt>DASD.</dt> <dd>Direct access storage device: a disk.</dd></div>
@@ -300,6 +352,7 @@ The first 25 prime numbers:
 <template id="tip-localhost"><b>localhost</b> The name every PC has for itself. The terminal and the mainframe are both on your PC, so they connect to each other there.</template>
 <template id="tip-card"><img src="images/card.svg" alt="A punched card with HELLO WORLD in its holes"><b>Punched card</b> A stiff paper card with 80 columns. The holes in a column stand for one letter or digit. This one says HELLO WORLD.</template>
 <template id="tip-hex"><b>Hexadecimal</b> Counting with 16 digits instead of 10: after 9 come A, B, C, D, E and F. So 000C is 12.</template>
+<template id="tip-ispf"><b>ISPF</b> The full-screen menus and editor that IBM made for people who work at mainframe terminals.</template>
 <template id="tip-printer"><b>Line printer</b> A printer that prints a whole line at once, instead of one letter after another.</template>
 <template id="tip-esa"><b>ESA/390</b> Enterprise Systems Architecture/390, a mainframe design that IBM introduced in 1990.</template>
 <template id="tip-halt"><b>Halt code</b> When PICO/OS has stopped, it cannot write messages any more. So it leaves four digits behind that say why, such as 600D for &ldquo;good&rdquo;.</template>
