@@ -3,9 +3,9 @@ How to read a message number, such as PDS010E:
   010   its number
   E     how serious it is: I information, W warning, E error, S severe
 
-PCR001I  WHICH MILESTONE, AND WHERE IT WAS LOADED FROM
-PICO/OS has started. The milestone is its version. Please give that number
-if you report a problem. The other number is the device it was IPLed
+PCR001I  WHICH VERSION, AND WHERE IT WAS LOADED FROM
+PICO/OS has started. Please give the number of the version if you report a
+problem. The other number is the device it was IPLed
 from: 000C is the card reader, and 0120 is the disk.
 
 PCR002E  THAT IS NOT A COMMAND
@@ -233,7 +233,7 @@ PDS027E  USE USER WITH ONE NAME
 The owner is a single part, of 1 to 8 letters or digits.
 
 PDS028I  FILES NOW HAVE FULL NAMES
-The disk came from milestone 7 or 8. NOTES is now DAVE.NOTES.TEXT.
+The disk came from a very early version. NOTES is now DAVE.NOTES.TEXT.
 
 PDS029I  BLOCK WRITTEN
 The block now holds your text, filled up with blanks.
@@ -260,8 +260,8 @@ PDS036I  BLOCKS 0 TO 129 ARE KEPT FOR THE SYSTEM
 They hold the core and the file list. Your files come after them.
 
 PDS037I  SYSTEM FILES ARE NOW PICO1
-The disk came from milestone 9. Files that began with SYS now begin with
-PICO1, and the volume is called PICRES. Your own files are as they were.
+The disk came from an early version. Files that began with SYS now begin
+with PICO1, and the volume is called PICRES. Your own files are as they were.
 
 PDS039E  USE RENAME LIKE THIS: RENAME OLDNAME NEWNAME
 It takes two names: first the one that the file has now, then the one that
@@ -393,12 +393,12 @@ PED025E  THE HELP IS MISSING: PICO1.EDIT.TEXT
 Load it from the cards in edithelp.txt. The editor works without it.
 
 PPR001I  PRINTED. PAGES:
-The paper is the file printer.txt, in the folder where Hercules runs. The
+The paper is the file printer.txt, in the folder called printer. The
 number does not count the page with the big letters.
 
 PPR002E  THERE IS NO PRINTER AT 000E
 The Hercules configuration needs a line like this one:
-000E  1403  printer.txt crlf
+000E  1403  ../printer/printer.txt crlf
 
 PPR003E  THE PRINTER IS NOT READY
 Hercules could not write to the paper. Look for its messages above this

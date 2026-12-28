@@ -508,10 +508,9 @@ START    The first steps
  6  To stop, type  /halt  and then  quit  in the Hercules window.
 
 UPGRADE  Going to a new version
-Unpack it in a folder of its own, and run upgrade.bat or upgrade.sh there.
-It asks for your old folder, copies your disk from it, and puts the new
-version on the copy. Your files, users and passwords come along. The old
-folder does not change.
+The file README-1ST.txt, in the PICO-OS folder on your PC, tells how. The
+program upgrade.bat, or upgrade.sh, makes a copy of your disk before it puts
+the new version on it. Your files, users and passwords come along.
 
 BOOT     See IPL
 Type  EXPLAIN IPL  or  EXPLAIN BOOT24

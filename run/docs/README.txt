@@ -1,15 +1,15 @@
-PICO/OS MILESTONE 21
+PICO/OS VERSION 1.0
 
-To begin, or to upgrade from an older milestone, read README-1ST.txt. It is
-one page. This file is the place to look things up.
+To begin, or to upgrade from an older PICO/OS, read README-1ST.txt. It is
+short. This file is the place to look things up.
 
-New in this milestone
+The commands for files, in short. HELP lists all commands.
   APPEND adds one text to the end of another: APPEND TODAY DIARY
   COPY makes a copy of a file: COPY NOTES OLDNOTES
   LISTDS tells all about one file: LISTDS NOTES
   PERMIT lets another user read one of your files: PERMIT NOTES ANNA READ
   SEND puts a message on the screen of someone else: SEND ANNA 'Lunch?'
-  HELP has a new list, and HELP LIST tells more about one command
+  HELP LIST tells more about the command LIST, and so on
   LIST takes a pattern, such as  LIST DAVE.*  or  LIST *.TEXT
 
 How it starts
@@ -41,7 +41,8 @@ How the upgrade works
   the new core on the disk with /install, IPLs from the disk, and loads
   the new messages, topics, programs and samples. You could type all of
   it yourself. The disk that came in the zip stays as fresh.disk.
-  It works from milestone 8 and later.
+  It works with every PICO/OS disk since milestone 8, from before the first
+  release.
 
   If you changed a file whose name begins with PICO1, the new one takes
   its place. Your own files, users and passwords stay.
@@ -352,14 +353,13 @@ The console
   front of each line.
   A serious failure of PICO/OS itself is reported on the console only.
 
-Messages, names and system files work as in milestone 10, jobs and
-programs as in milestone 9. Their READMEs describe them.
-  New here: PUS019I, at an IPL when nobody can log on yet. PCR001I now also
-  tells you which milestone you have.
-  The sample jobs belong to PICO1 now, so that everyone can run them. Like
+Good to know about the system
+  At each IPL, message PCR001I tells you which version you have, and PUS019I
+  tells you if nobody can log on yet.
+  The sample jobs belong to PICO1, so that everyone can run them. Like
   RUN and REXX, SUBMIT first looks for a job of your own. To change a
   sample, look at it with  show pico1.demo.job  and type in your own.
-  The core uses disk blocks 0 to 129. It has room to grow again.
+  The core uses disk blocks 0 to 129. It has room to grow.
 
 Halt codes: the last four digits of the PSW when the machine stops
   600D  good: somebody typed HALT, and all is well

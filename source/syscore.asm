@@ -1,4 +1,4 @@
-         TITLE 'PICO/OS SYSCORE - MILESTONE 21'
+         TITLE 'PICO/OS SYSCORE - VERSION 1.0'
 * ---------------------------------------------------------------------
 *  Original work. ESA/390, 31-bit. Runs on the bare machine.
 *
@@ -3425,7 +3425,7 @@ HEXTAB   DC    C'0123456789ABCDEF'
 HELLO    DC    C'PICO/OS  Personal Interactive Control Operating System'
 PROMPTCH DC    C'>'
 BLANKS   DC    CL16' '
-LOADMSG  DC    C'PCR001I MILESTONE 21, LOADED FROM DEVICE '
+LOADMSG  DC    C'PCR001I VERSION 1.0, LOADED FROM DEVICE '
 LOADDEV  DC    CL4' '
 LOADLEN  EQU   *-LOADMSG
 DIGITS   DC    X'4020202020202120'
@@ -5162,6 +5162,7 @@ EDEXIT   MVI   EDSTATE,0
          BAL   10,PRINT
          B     PROMPT
 EDCANCEL MVI   EDLEFT,0
+         MVC   EDLINEIN,BLANKS80   Or EDIT alone would find it there
          LA    2,MSAME
          LA    3,L'MSAME
          CLI   EDCHNG,0
@@ -7284,8 +7285,8 @@ STATWORD MVC   IWORD(0),0(4)
 STATSYS  LA    2,ILSYS
          LA    3,ILSYSL
          BAL   10,INFOTXT
-         MVC   0(12,1),LOADMSG+8   MILESTONE and its number
-         LA    1,12(,1)
+         MVC   0(11,1),LOADMSG+8   VERSION and its number
+         LA    1,11(,1)
          BAL   11,INFOPUT
          BAL   11,OPENVOL          Read the file list
          LA    1,ILINE
