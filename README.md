@@ -96,3 +96,7 @@ PICO/OS was built one small step at a time, and each step is saved in the [histo
 | 21 | Copying and sharing files, messages to other users, and a better `help` |
 
 Next comes a first release that anyone can try.
+
+## License
+
+PICO/OS is shared under the [MIT License](LICENSE). You may use it, change it and pass it on, as long as you keep the copyright notice. Hercules and the 3270 terminal programs are separate projects with licenses of their own.
