@@ -14,8 +14,9 @@ import tempfile
 import time
 from pathlib import Path
 
-RUN = Path(__file__).resolve().parent.parent / "run"
-CONFIG = next(RUN.glob("*.cnf")).name
+# Another folder, such as an unpacked release, may be given
+RUN = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "run"
+CONFIG = "hercules.cnf"
 
 # What to type at the terminal, and what the screen must then show
 STEPS = [
@@ -79,6 +80,9 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder) / "run"
         shutil.copytree(RUN, work)
+        work = work / "system"
+        shutil.copy(work / "fresh.disk", work / "system.disk")
+        (work / "../printer").mkdir(exist_ok=True)
         port = free_port()
         config = (work / CONFIG).read_text()
         changed = re.sub(r"(?m)^CNSLPORT.*\n", "", config)
@@ -112,7 +116,7 @@ def main():
                 hercules.kill()
                 if terminal:
                     terminal.process.kill()
-        for name, expected in (("printer.txt", "My first file"),
+        for name, expected in (("../printer/printer.txt", "My first file"),
                                ("console.log", "600D")):
             good = expected in (work / name).read_text(errors="replace")
             print("ok    " if good else "FAILED", name)

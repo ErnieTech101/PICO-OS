@@ -1,7 +1,10 @@
 # Made while PICO/OS runs or is being built
-printer.txt
+run/printer/
+run/system/system.disk
+run/system/before-upgrade.disk
+run/system/terminal.wc3270
+run/system/hercules-path.txt
 *.img
 *.lst
+*.zip
 __pycache__/
-hercules-path.txt
-fresh.disk

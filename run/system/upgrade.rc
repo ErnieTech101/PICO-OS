@@ -40,27 +40,27 @@ devinit 000c guess.deck ebcdic
 pause 1
 /load pico1.guess.prog
 pause 2
-devinit 000c hello.rexx ascii
+devinit 000c ../samples/hello.rexx ascii
 pause 1
 /load pico1.hello.rexx
 pause 2
-devinit 000c primes.rexx ascii
+devinit 000c ../samples/primes.rexx ascii
 pause 1
 /load pico1.primes.rexx
 pause 2
-devinit 000c letter.rexx ascii
+devinit 000c ../samples/letter.rexx ascii
 pause 1
 /load pico1.letter.rexx
 pause 2
-devinit 000c demo.job ascii
+devinit 000c ../samples/demo.job ascii
 pause 1
 /load pico1.demo.job
 pause 2
-devinit 000c paper.job ascii
+devinit 000c ../samples/paper.job ascii
 pause 1
 /load pico1.paper.job
 pause 2
-devinit 000c diary.job ascii
+devinit 000c ../samples/diary.job ascii
 pause 1
 /load pico1.diary.job
 pause 2
