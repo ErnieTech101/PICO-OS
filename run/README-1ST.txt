@@ -1,4 +1,4 @@
-START HERE: PICO/OS, a small mainframe system for your PC
+READ ME FIRST: PICO/OS, a small mainframe system for your PC
 
 What you need to install first (You only need to do these once)
   1. Hercules, a free program that plays the mainframe:
