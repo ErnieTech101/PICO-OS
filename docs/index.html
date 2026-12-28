@@ -112,23 +112,22 @@
   <div class="two">
     <div>
       <h3 id="need">What you need</h3>
-      <p>Install these first. You only need to do this once.</p>
+      <p>On Windows, one download holds everything. You only need to do this once.</p>
       <dl>
-        <dt>Hercules</dt>
-        <dd>The free program that plays the mainframe. <a href="https://sdl-hercules-390.github.io/html/">Hercules home page</a>This is actually a lot easier than you&rsquo;d expect. There is no installation process. Just download the Hercules emulator for your platform (Win or Linux) and extract it to a directory of your choice. Everything will run right from that directory.</dd>
-        <dt>A 3270 terminal program</dt>
-        <dd>On Windows, wc3270 is a good free one. On Linux and macOS, the same page has c3270 and x3270. <a href="https://sourceforge.net/projects/x3270/">wc3270 and x3270 project page</a>Mainframes communicated with their users via a 3270 terminal. A normal Windows, Linux or macOS terminal won&rsquo;t work as IBM mainframes don&rsquo;t use ASCII character encoding. They use <button type="button" class="tip" data-tip="ebcdic">EBCDIC</button> and the 3270 emulators support that coding.</dd>
         <dt>PICO/OS</dt>
-        <dd>On the project page, choose <b>Code</b>, then <b>Download ZIP</b> and unpack it into the same directory where you put Hercules. <a href="https://github.com/ErnieTech101/PICO-OS">PICO/OS project page</a></dd>
+        <dd>Download <b>PICO-OS.zip</b> and unpack it in a folder of its own, such as <kbd>C:\PICO-OS</kbd>. There is no installation process. Everything will run right from that folder. <a href="https://github.com/ErnieTech101/PICO-OS/releases/latest">PICO/OS release page</a></dd>
+        <dt>Hercules</dt>
+        <dd>The free program that plays the mainframe. On Windows, it comes with PICO/OS. It needs a small free package from Microsoft. If your PC does not have it yet, PICO/OS offers to get it. On Linux and macOS, install Hercules yourself. <a href="https://sdl-hercules-390.github.io/html/">Hercules home page</a></dd>
+        <dt>A 3270 terminal program</dt>
+        <dd>On Windows, wc3270 comes with PICO/OS too. On Linux and macOS, install c3270 or x3270. <a href="https://sourceforge.net/projects/x3270/">wc3270 and x3270 project page</a>Mainframes communicated with their users via a 3270 terminal. A normal Windows, Linux or macOS terminal won&rsquo;t work as IBM mainframes don&rsquo;t use ASCII character encoding. They use <button type="button" class="tip" data-tip="ebcdic">EBCDIC</button> and the 3270 emulators support that coding.</dd>
       </dl>
     </div>
     <div>
       <h3 id="first">The first time</h3>
       <ol class="steps">
-        <li>In the PICO/OS folder, open the folder <b>run</b> and double-click <kbd>pico-os.bat</kbd>. Hercules opens, and starts PICO/OS by itself. This window is the <button type="button" class="tip" data-tip="console">console</button> of the machine. Leave it open.<br><small>On Linux and macOS, type <kbd>sh pico-os.sh</kbd>.</small></li>
+        <li>In the PICO/OS folder, double-click <kbd>pico-os.bat</kbd>. Hercules opens, and starts PICO/OS by itself. This window is the <button type="button" class="tip" data-tip="console">console</button> of the machine. Leave it open. A few seconds later, the terminal opens in a second window.<br><small>On Linux and macOS, type <kbd>sh tools/pico-os.sh</kbd>, and connect your terminal program to <button type="button" class="tip" data-tip="localhost">localhost</button>, port 3270.</small></li>
         <li>In the console window, add yourself. Choose a name of at most 8 letters or digits.<br><kbd>/adduser myname</kbd></li>
-        <li>On the PC, double-click <kbd>terminal.wc3270</kbd>.<br><small>With another terminal program, connect to <button type="button" class="tip" data-tip="localhost">localhost</button>, port 3270.</small></li>
-        <li>Type your name and press Enter. Choose a password, and type it twice. It does not show.</li>
+        <li>In the terminal window, type your name and press Enter. Choose a password, and type it twice. It does not show.</li>
         <li>Look around:<br><kbd>explain topics</kbd><br><kbd>list</kbd><br><kbd>run guess</kbd></li>
       </ol>
       <p>To stop, type <kbd>/halt</kbd> in the console window, and then <kbd>quit</kbd>.</p>
