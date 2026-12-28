@@ -43,20 +43,23 @@ goto zone
 
 :runtime
 rem  This Hercules needs a package of Microsoft. Many PCs have it already.
-if exist "%SystemRoot%\System32\msvcr100.dll" goto zone
+set "VC90=%SystemRoot%\WinSxS\amd64_microsoft.vc90.crt_1fc8b3b9a1e18e3b_*"
+dir /b /ad "%VC90%" >nul 2>nul
+if not errorlevel 1 goto zone
 echo Hercules, the program that plays the mainframe, needs a small free
-echo package from Microsoft: the Visual C++ 2010 runtime. This PC does not
+echo package from Microsoft: the Visual C++ 2008 runtime. This PC does not
 echo have it yet. You need to install it only once.
 echo.
 set "GO="
 set /p GO=Shall Windows get it from Microsoft and install it now? (Y or N) 
 if /i not "%GO%"=="Y" goto page
-winget install --exact --id Microsoft.VCRedist.2010.x64 --source winget
-if exist "%SystemRoot%\System32\msvcr100.dll" goto zone
+winget install --exact --id Microsoft.VCRedist.2008.x64 --source winget
+dir /b /ad "%VC90%" >nul 2>nul
+if not errorlevel 1 goto zone
 :page
 echo.
 echo You can also get it yourself. Download and run vcredist_x64.exe from
-echo   https://www.microsoft.com/download/details.aspx?id=26999
+echo   https://www.microsoft.com/download/details.aspx?id=26368
 echo Then start this again.
 echo.
 pause

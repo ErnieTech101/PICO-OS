@@ -6,7 +6,7 @@ Usage: python3 release/build.py HERCULES_ZIP WC3270_FOLDER LISTINGS_FOLDER OUTPU
   PICO-OS-update.zip   the same without those two, for people who have
                        PICO/OS already
 
-HERCULES_ZIP is hercules-3.13-w64.zip, as it comes from hercules-390.eu.
+HERCULES_ZIP is the 64-bit Windows zip of the Hercules release.
 WC3270_FOLDER holds wc3270.exe and its LICENSE.txt. LISTINGS_FOLDER holds
 the .lst files that the assembler made. Neither zip may hold system.disk:
 that is the name of the user's own disk.
@@ -44,7 +44,8 @@ def collect(hercules, wc3270, listings):
         for name in package.namelist():
             if not name.endswith("/"):
                 files["hercules/" + name] = package.read(name)
-    files["hercules/README-PICO-OS.txt"] = (NOTES / "hercules-README.txt").read_bytes()
+    for path in tracked("release/notes/hercules"):
+        files["hercules/" + path.relative_to(NOTES / "hercules").as_posix()] = path.read_bytes()
     for name in ("wc3270.exe", "LICENSE.txt"):
         files["wc3270/" + name] = (wc3270 / name).read_bytes()
     files["wc3270/README.txt"] = (NOTES / "wc3270-README.txt").read_bytes()

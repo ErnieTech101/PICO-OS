@@ -24,7 +24,7 @@ PICO/OS lets you try your hand at mainframe operations in a friendly and unintim
 
 ## Getting started
 
-On Windows, one download holds everything: PICO/OS, [Hercules](https://www.hercules-390.eu/), which plays the mainframe, and [wc3270](https://sourceforge.net/projects/x3270/), which plays the 3270 terminal.
+On Windows, one download holds everything: PICO/OS, [Hercules](https://sdl-hercules-390.github.io/html/), which plays the mainframe, and [wc3270](https://sourceforge.net/projects/x3270/), which plays the 3270 terminal.
 
 1. Go to the [release page](../../releases/latest) and download `PICO-OS.zip`.
 2. Unpack it in a folder of its own, such as `C:\PICO-OS`.

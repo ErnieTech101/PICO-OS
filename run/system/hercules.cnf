@@ -7,6 +7,8 @@ MAINSIZE  16
 # The hours between your clock and Greenwich. pico-os.bat and pico-os.sh fill
 # this in. If you start Hercules by yourself, change -0500 if you must.
 TZOFFSET  ${PICOTZ:=-0500}
+# Do not show the inside of every small event at a device
+OSTAILOR  QUIET
 # Terminals connect to port 3270. For another one, remove the # below.
 #CNSLPORT 3271
 

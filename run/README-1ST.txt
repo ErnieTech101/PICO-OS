@@ -5,7 +5,7 @@ What you need (You only need to do this once)
   own. A good place is  C:\PICO-OS  (please use a name without spaces).
   It brings two free programs of other makers along: Hercules, which plays
   the mainframe, and wc3270, which plays the 3270 terminal.
-  Hercules needs a small free package from Microsoft, the Visual C++ 2010
+  Hercules needs a small free package from Microsoft, the Visual C++ 2008
   runtime. Many PCs have it already. If yours does not, pico-os.bat tells
   you so, and offers to get it.
   The source of Hercules is free for everyone: hercules/README-PICO-OS.txt
@@ -96,6 +96,8 @@ If something is wrong
                                     Hercules may be using it.
   You type, but nothing appears     Press the Tab key. It takes you to the
                                     place where you can type, after the >
+  Hercules says that it could not   That is fine. It looks for a REXX for
+  enable REXX                       its own scripts. PICO/OS has its own.
   A message is not clear            Type  explain , and nothing else.
 
 README.txt, in the folder docs, describes everything else.
