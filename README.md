@@ -24,19 +24,21 @@ PICO/OS lets you try your hand at mainframe operations in a friendly and unintim
 
 ## Getting started
 
-You need two free programs. Install these first. You only need to do this once.
+On Windows, one download holds everything: PICO/OS, [Hercules](https://www.hercules-390.eu/), which plays the mainframe, and [wc3270](https://sourceforge.net/projects/x3270/), which plays the 3270 terminal.
 
-- **[Hercules](https://sdl-hercules-390.github.io/html/)**, the free program that plays the mainframe
-- **A 3270 terminal program.** On Windows, [wc3270](https://sourceforge.net/projects/x3270/) is a good free one. On Linux and macOS, the same page has c3270 and x3270.
+1. Go to the [release page](../../releases/latest) and download `PICO-OS.zip`.
+2. Unpack it in a folder of its own, such as `C:\PICO-OS`.
+3. Double-click `pico-os.bat`. Hercules opens, and starts PICO/OS by itself. This window is the console of the machine. Leave it open. A few seconds later, the terminal opens in a second window.
+4. In the console window, add yourself. Choose a name of at most 8 letters or digits: `/adduser myname`
+5. In the terminal window, type your name and press Enter. Choose a password, and type it twice. It does not show.
 
-Then choose **Code** on this page, then **Download ZIP**, and unpack it into the same directory where you put Hercules.
+Hercules needs a small free package from Microsoft. If your PC does not have it yet, `pico-os.bat` tells you so and offers to get it.
 
-1. In the PICO/OS folder, open the folder **run** and double-click `pico-os.bat`. Hercules opens, and starts PICO/OS by itself. This window is the console of the machine. Leave it open. (On Linux and macOS, type `sh pico-os.sh`.)
-2. In the console window, add yourself. Choose a name of at most 8 letters or digits: `/adduser myname`
-3. On the PC, double-click `terminal.wc3270`. (With another terminal program, connect to `localhost`, port `3270`.)
-4. Type your name and press Enter. Choose a password, and type it twice. It does not show.
+**On Linux and macOS**, download the same zip. Install [Hercules](https://sdl-hercules-390.github.io/html/) and a 3270 terminal program yourself, such as [c3270 or x3270](https://sourceforge.net/projects/x3270/). Start PICO/OS with `sh tools/pico-os.sh`, and connect your terminal program to `localhost`, port `3270`.
 
-[run/START-HERE.txt](run/START-HERE.txt) has the same steps in more detail, and says how to upgrade and what to do when something goes wrong.
+`START-HERE.txt` in the zip has the same steps in more detail, and says how to upgrade and what to do when something goes wrong.
+
+> The green **Code** button on this page is for people who want to read or change the source. Its zip does not bring Hercules and wc3270.
 
 Now try these on the terminal:
 
@@ -99,4 +101,4 @@ Next comes a first release that anyone can try.
 
 ## License
 
-PICO/OS is shared under the [MIT License](LICENSE). You may use it, change it and pass it on, as long as you keep the copyright notice. Hercules and the 3270 terminal programs are separate projects with licenses of their own.
+PICO/OS is shared under the [MIT License](LICENSE). You may use it, change it and pass it on, as long as you keep the copyright notice. Hercules and wc3270 come along in the release, unchanged. They are separate projects with licenses of their own.
