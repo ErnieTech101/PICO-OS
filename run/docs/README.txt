@@ -1,40 +1,48 @@
-PICO/OS MILESTONE 21
+PICO/OS VERSION 1.0
 
-To begin, or to upgrade from an older milestone, read README-1ST.txt. It is
-one page. This file is the place to look things up.
+To begin, or to upgrade from an older PICO/OS, read README-1ST.txt. It is
+short. This file is the place to look things up.
 
-New in this milestone
+The commands for files, in short. HELP lists all commands.
   APPEND adds one text to the end of another: APPEND TODAY DIARY
   COPY makes a copy of a file: COPY NOTES OLDNOTES
   LISTDS tells all about one file: LISTDS NOTES
   PERMIT lets another user read one of your files: PERMIT NOTES ANNA READ
   SEND puts a message on the screen of someone else: SEND ANNA 'Lunch?'
-  HELP has a new list, and HELP LIST tells more about one command
+  HELP LIST tells more about the command LIST, and so on
   LIST takes a pattern, such as  LIST DAVE.*  or  LIST *.TEXT
 
 How it starts
-  pico-os.bat and pico-os.sh start Hercules with the file hercules.cnf, which
-  describes the machine. Then Hercules types what is in hercules.rc. That
-  is one line:  ipl 120
+  pico-os.bat starts Hercules in the folder system, with the file
+  hercules.cnf, which describes the machine. Then Hercules types what is in
+  hercules.rc. That is one line:  ipl 120
   If you would rather type it yourself, delete hercules.rc.
+  A few seconds later a terminal opens. For another one, double-click
+  terminal.bat. On Linux and macOS, tools/pico-os.sh starts Hercules only.
 
-  Those are the names that Hercules looks for by itself. So if it is on
-  your PATH, you can also go to this folder and just type  hercules
-  In that case, look at TZOFFSET in hercules.cnf if the time is wrong:
-  pico-os.bat and pico-os.sh take your time zone from your PC.
+  The first start makes system.disk, your own disk, as a copy of
+  fresh.disk. From then on, all your files are in system.disk. To keep a
+  copy of them somewhere safe, copy that one file while PICO/OS is stopped.
 
-  pico-os.bat looks for hercules.exe in this folder and in the ones it is
-  in, then on the PATH, and then in folders with Hercules in their name.
-  To use another one, put the full name of its hercules.exe in a file
-  called hercules-path.txt here.
+  pico-os.bat uses the Hercules in the folder hercules. If there is none, it
+  looks in the folders around this one, then on the PATH, and then in
+  folders with Hercules in their name. To use another one, put the full name
+  of its hercules.exe in a file called hercules-path.txt in the folder
+  system.
+
+  The time zone comes from your PC. If you start Hercules by yourself, look
+  at TZOFFSET in hercules.cnf.
 
 How the upgrade works
-  upgrade.bat and upgrade.sh copy your old system.disk into this folder.
+  upgrade.bat and tools/upgrade.sh copy your old system.disk into the
+  folder system. After an update, the disk is there already. The disk that
+  was in the folder before is kept as before-upgrade.disk.
   Then Hercules types what is in upgrade.rc: it IPLs from the cards, puts
   the new core on the disk with /install, IPLs from the disk, and loads
   the new messages, topics, programs and samples. You could type all of
-  it yourself. The disk that came in the zip is kept as fresh.disk.
-  It works from milestone 8 and later.
+  it yourself. The disk that came in the zip stays as fresh.disk.
+  It works with every PICO/OS disk since milestone 8, from before the first
+  release.
 
   If you changed a file whose name begins with PICO1, the new one takes
   its place. Your own files, users and passwords stay.
@@ -212,6 +220,10 @@ Users
      /deluser anna     Anna is out at once. The files stay.
      /users            Who may log on, who has a password, who is on
   Somebody forgot the password? DELUSER, then ADDUSER again.
+  A new PICO/OS has one user already: GUEST, with the password guest, for a
+  first look. GUEST is one of the four. Everybody knows that password, so
+  type  /deluser guest  if other people can reach your PICO/OS. An upgrade
+  keeps the users that you have, and does not bring the guest.
 
   At a 3270
      PASSWORD          choose another password
@@ -261,7 +273,8 @@ The printer
   find it in the pile. What a program wrote is printed when its step
   ends, also if the program failed.
 
-  The paper is the file printer.txt, and new pages are added at its end.
+  The paper is the file printer.txt in the folder printer. New pages are
+  added at its end.
   HERCULES EMPTIES IT EVERY TIME HERCULES STARTS. To keep a printout, copy
   printer.txt to another name before you start Hercules again. An IPL
   does not empty it. Between two pages is a form feed character. Notepad shows
@@ -344,14 +357,13 @@ The console
   front of each line.
   A serious failure of PICO/OS itself is reported on the console only.
 
-Messages, names and system files work as in milestone 10, jobs and
-programs as in milestone 9. Their READMEs describe them.
-  New here: PUS019I, at an IPL when nobody can log on yet. PCR001I now also
-  tells you which milestone you have.
-  The sample jobs belong to PICO1 now, so that everyone can run them. Like
+Good to know about the system
+  At each IPL, message PCR001I tells you which version you have, and PUS019I
+  tells you if nobody can log on yet.
+  The sample jobs belong to PICO1, so that everyone can run them. Like
   RUN and REXX, SUBMIT first looks for a job of your own. To change a
   sample, look at it with  show pico1.demo.job  and type in your own.
-  The core uses disk blocks 0 to 129. It has room to grow again.
+  The core uses disk blocks 0 to 129. It has room to grow.
 
 Halt codes: the last four digits of the PSW when the machine stops
   600D  good: somebody typed HALT, and all is well
@@ -364,35 +376,51 @@ Halt codes: the last four digits of the PSW when the machine stops
   EXPLAIN 0BAD, and so on, says what to do.
 
 Files
-  syscore.deck                the core, as an IPL deck
-  system.disk                 a ready-to-run disk
+  pico-os.bat                 start PICO/OS, and a terminal (Windows)
+  terminal.bat                open one more terminal (Windows)
+  upgrade.bat                 bring your files from an older PICO/OS, or
+                              finish an update (Windows)
   README-1ST.txt              the first steps, and how to upgrade
-  pico-os.bat, pico-os.sh     start PICO/OS, on Windows or elsewhere
-  upgrade.bat, upgrade.sh     bring your files from an older milestone
-  find-hercules.bat           used by the two .bat files
-  terminal.wc3270             a terminal session, for wc3270 on Windows
+  LICENSE.txt                 what you may do with PICO/OS
+
+  In the folder system
+  system.disk                 your disk, with all your files. The first
+                              start makes it.
+  fresh.disk                  the disk as it was when it was new
+  syscore.deck                the core, as an IPL deck
   hercules.cnf                the machine: the Hercules configuration
   hercules.rc, upgrade.rc     what Hercules types for you
+  terminal.wc3270             the settings of the terminal. The first
+                              terminal makes it.
+  letters                     the same settings, with small, medium and
+                              large letters
   messages.txt                what EXPLAIN says about messages
   topics.txt                  what EXPLAIN says about words
   edithelp.txt                the help for the editor
-  demo.job, paper.job,
-  diary.job                   the sample jobs
-  hello, primes, letter       the sample REXX programs (.rexx)
   rexx                        REXX itself: .deck cards
   copy, sort, hello,
   guess, oops                 programs: .deck cards
 
-  In the folder source, beside this one
-  *.asm                       the assembler source of all of these
-  mkdeck.py                   makes the IPL deck
-  mkprog.py                   makes a program deck
+  In the other folders
+  printer                     printer.txt, the paper of the printer
+  samples                     the sample jobs (.job) and REXX programs
+  docs                        this file
+  tools                       terminal-size.bat changes the letters of the
+                              terminal. pico-os.sh and upgrade.sh are for
+                              Linux and macOS. find-hercules.bat helps the
+                              other .bat files.
+  hercules, wc3270            the two programs of other makers, for
+                              Windows, each with its own license, and a
+                              note that says where its source is
+  source                      *.asm, the assembler source of the core and
+                              the programs, and *.lst, their listings.
+                              mkdeck.py and mkprog.py make the decks.
 
 To rebuild the core, from the folder source (needs Python 3 and SATK,
 https://github.com/s390guy/SATK):
   python <SATK>/tools/asma.py -t s390 -d -i syscore.img -l syscore.lst
          syscore.asm                       (all on one line)
-  python mkdeck.py syscore.img ../run/syscore.deck
+  python mkdeck.py syscore.img ../system/syscore.deck
 To rebuild a program:
   python <SATK>/tools/asma.py -t s390 -d -i copy.img -l copy.lst copy.asm
-  python mkprog.py copy.img ../run/copy.deck
+  python mkprog.py copy.img ../system/copy.deck

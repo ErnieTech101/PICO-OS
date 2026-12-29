@@ -1,4 +1,4 @@
-         TITLE 'PICO/OS SYSCORE - MILESTONE 21'
+         TITLE 'PICO/OS SYSCORE - VERSION 1.0'
 * ---------------------------------------------------------------------
 *  Original work. ESA/390, 31-bit. Runs on the bare machine.
 *
@@ -657,26 +657,6 @@ NOMEMORY LA    2,NOMEMMSG-MSGS
 MEMHELP  LA    2,MEMUSE-MSGS
          LA    3,L'MEMUSE
          BAL   10,TELL
-         B     PROMPT
-*
-*  DISK: describe the disk
-*
-CMDDISK  BAL   11,NEEDDISK
-         L     3,DSKSIZE
-         CVD   3,WORK
-         MVC   DISKNUM,DIGITS
-         ED    DISKNUM,WORK+4
-         LA    2,DISKMSG
-         LA    3,DISKMSGL
-         BAL   10,TELLABS
-         LA    2,DISKMSG2-MSGS
-         LA    3,L'DISKMSG2
-         BAL   10,TELL
-         BAL   11,OPENLIST         It has a name only if it has files
-         MVC   VOLNAME,VOLUME
-         LA    2,VOLMSG
-         LA    3,VOLMSGL
-         BAL   10,PRINT
          B     PROMPT
 *
 *  READ block: read a block, and show the first 128 of its 512 bytes
@@ -1599,8 +1579,8 @@ BADAREA  LA    7,SVCCODE
 * ---------------------------------------------------------------------
 *  PJL: jobs
 * ---------------------------------------------------------------------
-*  SUBMIT name: run the job in a file, or in the card reader if there
-*  is no name
+*  SUBMIT name: run the job in a file. On the console, without a name,
+*  it is the job in the card reader.
 *
 CMDSUB   MVC   DEFTYPE,TJOB
          BAL   11,OPENLIST
@@ -1621,10 +1601,15 @@ CMDSUB   MVC   DEFTYPE,TJOB
          L     7,FILEBYTS
          DROP  9
          B     SUBCOPY
+SUBNAME  LA    2,NAMEMSG-MSGS
+         LA    3,L'NAMEMSG
+         B     SAYDONE
 SUBBAD   LA    2,NAMEBAD-MSGS
          LA    3,L'NAMEBAD
          B     SAYDONE
-SUBCARDS BAL   11,TEXTDECK
+SUBCARDS CLC   CURTERM,ZERO        Only the console reads the cards
+         BNE   SUBNAME
+         BAL   11,TEXTDECK
 SUBCOPY  L     2,AJOBBUF           Keep the job in a place of its own
          L     4,AFILEBUF
          LR    3,7
@@ -3356,6 +3341,7 @@ LOGHAVE  DC    X'00'               1 if there is a log on the disk
 ENDHOOK  DC    X'00'               1 if PROMPT must go to SUBBACK
 SUBLEVEL DC    X'00'               Programs waiting for a command
 HALTING  DC    X'00'               1 after HALT
+GUESTON  DC    X'00'               1 if there is a guest: see USRGST
 LOGCMD   DC    C'> '
 LOGFILE  DC    CL44'PICO1.LOG'
 CORENAME DC    CL44'PICO1.CORE'
@@ -3425,7 +3411,7 @@ HEXTAB   DC    C'0123456789ABCDEF'
 HELLO    DC    C'PICO/OS  Personal Interactive Control Operating System'
 PROMPTCH DC    C'>'
 BLANKS   DC    CL16' '
-LOADMSG  DC    C'PCR001I MILESTONE 21, LOADED FROM DEVICE '
+LOADMSG  DC    C'PCR001I VERSION 1.0, LOADED FROM DEVICE '
 LOADDEV  DC    CL4' '
 LOADLEN  EQU   *-LOADMSG
 DIGITS   DC    X'4020202020202120'
@@ -3586,7 +3572,7 @@ COMMANDS DC    CL8'HELP',A(CMDHELP)
          DC    CL8'SEND',A(CMDSEND)
          DC    CL8'COPY',A(CMDCOPY)
          DC    CL8'APPEND',A(CMDAPP)
-         DC    CL8'LOAD',A(CMDLOAD)
+         DC    CL8'LOAD',X'80',AL3(CMDLOAD)
          DC    CL8'RUN',A(CMDRUN)
          DC    CL8'REXX',A(CMDREXX)
          DC    CL8'SUBMIT',A(CMDSUB)
@@ -3622,7 +3608,6 @@ HELPTEXT DC    CL64'APPEND   Add a file to another: APPEND from to'
          DC    CL64'HELP     HELP for this list, or HELP command'
          DC    CL64'LIST     List the files: LIST or LIST pattern, i.e. LIST *.TEXT'
          DC    CL64'LISTDS   Describe a file: LISTDS filename'
-         DC    CL64'LOAD     Read a file from a card deck: LOAD filename'
          DC    CL64'LOGOFF   Leave the 3270 session. Return to login screen'
          DC    CL64'PASSWORD Choose a new password'
          DC    CL64'PERMIT   Share a file: PERMIT filename user READ'
@@ -3646,6 +3631,7 @@ HELPCON  DC    CL64'These work only on the console:'
          DC    CL64'FORMAT   Prepare the disk for files'
          DC    CL64'HALT     Stop the system'
          DC    CL64'INSTALL  Copy the system to disk'
+         DC    CL64'LOAD     Read a file from a card deck: LOAD filename'
          DC    CL64'LOG      Show the end of the log: LOG lines'
          DC    CL64'MEM      Show memory: MEM address length'
          DC    CL64'READ     Show a disk block: READ block'
@@ -3723,6 +3709,7 @@ FILBLMSG DC    C'PDS034E THAT BLOCK BELONGS TO A FILE'
 DISKMSG2 DC    C'PDS036I BLOCKS 0 TO 129 ARE KEPT FOR THE SYSTEM'
 CONV2MSG DC    C'PDS037I SYSTEM FILES ARE NOW PICO1, VOLUME PICRES'
 TERMMSG  DC    C'PTM001I THIS IS TERMINAL'
+GUESTMSG DC    C'PTM012I NEW HERE? LOG ON AS guest, PASSWORD guest'
 TERMHINT DC    C'PTM002I TO LOG ON, TYPE YOUR NAME AND PRESS ENTER'
 LOSTMSG  DC    C'PTM003W TERMINAL LEFT, SO ITS WORK WAS STOPPED'
 MUSE     DC    C'PED001E USE EDIT LIKE THIS: EDIT NOTES'
@@ -3909,8 +3896,16 @@ TASKSHOW LH    1,THINT             Is this the logon screen? Then say
          LA    7,TERMHINT-MSGS(,7)
          LA    3,L'TERMHINT
          CLI   TLOG,0
-         BE    TASKHINT
-         LA    7,ECHO              A password: say whose
+         BNE   TASKPASS
+         BAL   10,ADDROW
+         CLI   GUESTON,0           Newcomers can be a guest
+         BE    TASKDONE
+         L     7,AMSGS
+         LA    7,GUESTMSG-MSGS(,7)
+         LA    3,L'GUESTMSG
+         BAL   10,ADDROW
+         B     TASKDONE
+TASKPASS LA    7,ECHO              A password: say whose
          MVC   ECHO(6),TASKUSER
          MVC   ECHO+6(9),TUSER     A blank comes after it
          LA    1,ECHO+6
@@ -3921,7 +3916,7 @@ TASKLEN  CLI   0(1),C' '
          LA    3,1(,3)
          B     TASKLEN
 TASKHINT BAL   10,ADDROW
-         STH   6,TROW
+TASKDONE STH   6,TROW
 TASKASK  BAL   10,SHOWASK
          L     14,TERMRET
          BR    14
@@ -4613,7 +4608,7 @@ WELCOME  ST    10,WELRET
          BAL   10,WIPE
          MVI   ATTR,PLAIN
          LH    1,TNROWS            Leave half of the free lines above
-         LA    0,NLOGO+2
+         LA    0,NLOGO+3
          SR    1,0
          SRL   1,1
          STH   1,TROW
@@ -4630,8 +4625,8 @@ WELNEXT  STM   7,8,PUTREGS
          LR    7,2
          BAL   10,ADDROW
          LH    1,TROW              TASKSHOW fills this line. Messages
-         STH   1,THINT               come below it, after an empty one.
-         LA    1,2(,1)
+         STH   1,THINT               come below it, after a line for
+         LA    1,3(,1)             the guest and an empty one.
          STH   1,TROW
          L     10,WELRET
          BR    10
@@ -4737,8 +4732,8 @@ HEADUSER DC    CL8' '
          ORG   HEAD+61
 HEADTIME DC    CL17' '
          ORG   HEAD+80
-LEGASK   DC    CL31' Enter = Run it   PF1 = Help'
-         DC    CL48'PF4 = Clear screen   PF12 = Last command'
+LEGASK   DC    CL36' Enter = Run command   PF1 = Help'
+         DC    CL43'PF4 = Clear screen   PF12 = Last command'
 LEGNAME  DC    CL79' Type your user name, then press Enter'
 LEGPASS  DC    CL79' Type your password. It does not show.    PF3 = Cancel'
          DC    CL79' Type a new password. It does not show.    PF3 = Cancel'
@@ -5162,6 +5157,7 @@ EDEXIT   MVI   EDSTATE,0
          BAL   10,PRINT
          B     PROMPT
 EDCANCEL MVI   EDLEFT,0
+         MVC   EDLINEIN,BLANKS80   Or EDIT alone would find it there
          LA    2,MSAME
          LA    3,L'MSAME
          CLI   EDCHNG,0
@@ -7284,8 +7280,8 @@ STATWORD MVC   IWORD(0),0(4)
 STATSYS  LA    2,ILSYS
          LA    3,ILSYSL
          BAL   10,INFOTXT
-         MVC   0(12,1),LOADMSG+8   MILESTONE and its number
-         LA    1,12(,1)
+         MVC   0(11,1),LOADMSG+8   VERSION and its number
+         LA    1,11(,1)
          BAL   11,INFOPUT
          BAL   11,OPENVOL          Read the file list
          LA    1,ILINE
@@ -7808,7 +7804,7 @@ IWASON   DC    X'00'
 IEDIT    DC    CL8' '
 IWORD    DC    CL8' '
 IOWNER   DC    CL52' '
-ILINE    DC    CL80' '
+ILINE    DC    CL100' '
 IDEVICES DC    CL8'DEVICES'
 IUCB     DC    CL8'UCB'
 ISTORAGE DC    CL8'STORAGE'
@@ -8027,7 +8023,7 @@ APPREAD  LPR   4,4
          L     7,ANAMEADM
          L     5,AINFOADM
          USING INFOADM,5           Its routines help with the message
-         MVC   ILINE,BLANKS80      12 LINES ADDED TO
+         MVC   ILINE,BLANKS80      12 LINES ADDED TO THE END OF
          MVC   ILINE(8),IMADDED
          LA    1,ILINE+8
          L     3,NSAVE
@@ -8038,16 +8034,25 @@ APPREAD  LPR   4,4
          BE    *+12
          MVI   0(1),C'S'
          LA    1,1(,1)
-         MVC   0(10,1),IMADDTO
-         MVC   10(44,1),FNAME
-         LA    1,54(,1)
-APPTRIM  BCTR  1,0
+         LR    4,1                 In case it does not fit
+         MVC   0(21,1),IMADDEND
+         MVC   21(44,1),FNAME
+         LA    1,65(,1)
+         BAL   10,APPTRIM
+         C     3,APPWIDE
+         BNH   SAYLINE
+         MVC   0(10,4),IMADDTO     A very long name: say it shorter
+         MVC   10(44,4),FNAME
+         LA    1,54(,4)
+         BAL   10,APPTRIM
+         B     SAYLINE
+APPTRIM  BCTR  1,0                 Back up over the blanks
          CLI   0(1),C' '
          BE    APPTRIM
          LA    3,1(,1)
          LA    2,ILINE
          SR    3,2
-         B     SAYLINE
+         BR    10
          DROP  5
 APPKIND  LA    2,IMTEXTS
          LA    3,L'IMTEXTS
@@ -8421,6 +8426,7 @@ NROWNER  DC    C'the owner'
          DS    0F
 APPBUF   DC    X'00018000'         32 KB, just after FILEBUF
 NSAVE    DC    4F'0'
+APPWIDE  DC    F'79'               The longest line of a 3270
 IMRENUSE DC    C'PDS039E USE RENAME LIKE THIS: RENAME OLDNAME NEWNAME'
 IMCOPUSE DC    C'PDS043E USE COPY LIKE THIS: COPY NOTES NEWNOTES'
 IMCOPIED DC    C'PDS044I COPIED. THE NEW FILE IS'
@@ -8430,6 +8436,7 @@ IMTOOBIG DC    C'PDS047E TOGETHER THEY ARE TOO LONG. NOTHING WAS ADDED'
 IMADDED  DC    C'PDS048I '
 IMLINE   DC    C' LINE'
 IMADDTO  DC    C' ADDED TO '
+IMADDEND DC    C' ADDED TO THE END OF '
 IMDONE   DC    C'PDS040I THE NAME IS NOW'
 IMUSED   DC    C'PDS041E THERE IS ALREADY A FILE'
 IMKIND   DC    C'PDS042E THE TYPE PROG IS FOR PROGRAMS, AND ONLY FOR THEM'
@@ -8726,6 +8733,7 @@ USRIN    MVI   TLOG,0
          S     1,AFILEBUF
          SRL   1,6
          STC   1,TSLOT
+         MVC   USRISGST,UGUEST
          BAL   10,USRKEEP
          MVC   OWNER,TUSER
          CLI   EDLEFT,2            Were they editing when they left?
@@ -8737,7 +8745,16 @@ USRIN    MVI   TLOG,0
          BAL   10,TELLABS
 USRIN2   LA    2,USRMHI
          LA    3,L'USRMHI
-         B     USRTELLN
+         CLI   USRISGST,1
+         BNE   USRTELLN
+         MVC   FNAME,BLANKS80
+         MVC   FNAME(8),TUSER
+         S     2,AMSGS             ADDNAME adds this again
+         BAL   11,ADDNAME
+         BAL   10,TELLABS
+         LA    2,USRMGST           How to stop being a guest
+         LA    3,L'USRMGST
+         B     SAYLINE
 *
 *  0: the name. The word LOGON in front of it does no harm.
 *
@@ -8800,6 +8817,7 @@ USRAGAI2 BAL   10,USRFIND
          BZ    USRWRONG
          MVC   USALT(40),TNEW
          MVI   UHAS,1
+         MVI   UGUEST,0            It is no longer the known password
          XC    TNEW,TNEW
          BAL   10,USRKEEP
          SR    4,4
@@ -8896,14 +8914,21 @@ CMDDELU0 LA    1,FILELEN(,1)
          LA    3,FILEPERM-FILE(2,1)
          MVI   0(3),0
          BCT   4,CMDDELU0
+         MVC   USRISGST,UGUEST-USR(8)
          XC    0(USRLEN,8),0(8)
          BAL   10,USRKEEP
          BAL   11,WRITLIST
          L     9,ATERMTAB          If they are here now, they are out:
          LA    4,MAXTERM             IDLE will greet that terminal as
 CMDDELU1 CLC   TUSER(8),NAMEWORK     if it were new
+         BE    CMDDELU4
+         CLI   USRISGST,1          Without the guest, the logon screens
+         BNE   CMDDELU2              change
+         CLI   TON,0
          BNE   CMDDELU2
-         MVI   TREADY,1
+         CLI   TCONN,1
+         BNE   CMDDELU2
+CMDDELU4 MVI   TREADY,1
 CMDDELU2 LA    9,TERMLEN(,9)
          BCT   4,CMDDELU1
          LA    2,USRMDEL
@@ -8996,6 +9021,7 @@ USRFIRS2 L     14,USRRET
 USRFIND  MVC   NAMEWORK(8),TUSER
 USRFIND2 ST    10,USRRET2
          ST    9,USRTERM
+         MVI   GUESTON,0
          BAL   11,OPENLIST
          MVC   FNAME,USRFILE
          BAL   11,FINDFIL0
@@ -9006,6 +9032,7 @@ USRFIND2 ST    10,USRRET2
          MVI   LOCFILE,X'06'
          MVI   FMOVE,X'42'
          BAL   11,FILEIO
+         BAL   14,USRGST
          L     8,AFILEBUF
          LA    4,MAXUSR
          USING USR,8
@@ -9023,6 +9050,7 @@ USRFIND5 L     9,USRTERM
 *
 USRKEEP  ST    10,USRRET2
          ST    9,USRTERM
+         BAL   14,USRGST
          L     9,USRENT
          MVI   LOCFILE,X'01'
          MVI   FMOVE,X'41'
@@ -9031,6 +9059,18 @@ USRKEEP  ST    10,USRRET2
          L     10,USRRET2
          BR    10
          DROP  8,9
+*
+*  USRGST: is one of the users in FILEBUF the guest that came with the
+*  disk, with a password that everybody knows? Then the logon screen
+*  says so. Uses R1, R2. Returns through R14.
+*
+USRGST   MVI   GUESTON,0
+         L     1,AFILEBUF
+         LA    2,MAXUSR
+USRGST1  OC    GUESTON,UGUEST-USR(1)
+         LA    1,USRLEN(,1)
+         BCT   2,USRGST1
+         BR    14
 *
 *  USRHASH: work out the number for the password in INBUF
 *     In:   R1 = the salt, R3 = the length of the password
@@ -9216,6 +9256,8 @@ USRMSET  DC    C'PUS007I YOUR NEW PASSWORD IS SET'
 USRMCON  DC    C'PUS008E THE CONSOLE NEEDS NO PASSWORD'
 USRMHAVE DC    C'PUS009E THERE ALREADY IS A USER'
 USRMADD  DC    C'PUS010I ADDED. NEXT, LOG ON AT A 3270 AS'
+USRISGST DC    X'00'               1 if this is the guest
+USRMGST  DC    C'PUS025I TO GET YOUR OWN USER, TYPE  /adduser myname  IN THE HERCULES WINDOW'
 USRMFRST DC    C'PUS019I NO USERS YET. ADD YOURSELF, LIKE:  /ADDUSER ANNA'
 USRMDEL  DC    C'PUS011I REMOVED USER'
 USRALL   DC    CL8'ALL'
@@ -9365,7 +9407,7 @@ USRMAY5  LA    1,2
          BR    10
 USRNFILE DC    CL12'PICO1.USERS'
          DROP  1
-USRMPRIV DC    C'PUS015E THAT FILE BELONGS TO SOMEONE ELSE'
+USRMPRIV DC    C'PUS015E NO SUCH FILE, OR IT IS NOT YOURS'
 USRMSYS  DC    C'PUS016E ONLY THE CONSOLE CAN CHANGE PICO1 FILES'
 USRMREAD DC    C'PUS020E YOU MAY READ THAT FILE, BUT NOT CHANGE IT'
 USRMONLY DC    C'PUS018E THAT COMMAND WORKS ONLY ON THE CONSOLE'
@@ -9532,6 +9574,53 @@ LISTPAT  DC    CL48' '
 LISTPATL EQU   L'LISTPAT
          DS    0F
          DROP  5
+*
+*  DISK: describe the disk
+*
+CMDDISK  LR    7,6
+         USING CMDDISK,7
+         BAL   11,NEEDDISK
+         L     3,DSKSIZE
+         CVD   3,WORK
+         MVC   DISKNUM,DIGITS
+         ED    DISKNUM,WORK+4
+         LA    2,DISKMSG
+         LA    3,DISKMSGL
+         BAL   10,TELLABS
+         LA    2,DISKMSG2-MSGS
+         LA    3,L'DISKMSG2
+         BAL   10,TELL
+         L     5,AINFOADM
+         USING INFOADM,5           It can count the free blocks
+         DROP  7
+         BAL   11,OPENVOL          This changes R7
+         BALR  7,0
+         USING *,7
+         MVC   ILINE,BLANKS80      3746 BLOCKS ARE FREE, ABOUT 1873 KB
+         MVC   ILINE(8),DFREEID
+         LA    1,ILINE+8
+         L     3,IFREE
+         BAL   10,INFONUM
+         MVC   0(L'DFREEBLK,1),DFREEBLK
+         LA    1,L'DFREEBLK(,1)
+         L     3,IFREE
+         SRL   3,1                 Two blocks are 1 KB
+         BAL   10,INFONUM
+         MVC   0(L'DFREEKB,1),DFREEKB
+         LA    3,L'DFREEKB(,1)
+         LA    2,ILINE
+         SR    3,2
+         BAL   10,TELLABS
+         MVC   VOLNAME,VOLUME
+         LA    2,VOLMSG
+         LA    3,VOLMSGL
+         BAL   10,PRINT
+         B     PROMPT
+DFREEID  DC    C'PDS049I '
+DFREEBLK DC    C' BLOCKS ARE FREE, ABOUT '
+DFREEKB  DC    C' KB'
+         DROP  5,7
+         DS    0H
 * ---------------------------------------------------------------------
 *  PJL: the parts that are outside the first 12 KB. The rest of PJL
 *  comes here with BALR 14,1 (or BR), and the base is R5, which comes
@@ -10951,7 +11040,8 @@ MAXROWS  EQU   39                  With 43 lines, a model 4
 USR      DSECT
 UNAME    DS    CL8                 Zeros if this place is free
 UHAS     DS    X                   1 if there is a password
-         DS    XL7
+UGUEST   DS    X                   1 for GUEST with the password guest
+         DS    XL6
 USALT    DS    XL8                 When it was set
 UHASH    DS    XL32                What SHA-256 made of it
 ULAST    DS    XL8                 When they last logged on

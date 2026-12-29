@@ -14,11 +14,15 @@ import tempfile
 import time
 from pathlib import Path
 
-RUN = Path(__file__).resolve().parent.parent / "run"
-CONFIG = next(RUN.glob("*.cnf")).name
+# Another folder, such as an unpacked release, may be given
+RUN = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "run"
+CONFIG = "hercules.cnf"
 
 # What to type at the terminal, and what the screen must then show
 STEPS = [
+    ("guest", "Type your password"),
+    ("guest", "PUS025I"),
+    ("logoff", "PTM012I"),
     ("anna", "PASSWORD"),
     ("tiger", None),
     ("tiger", "ANNA"),
@@ -32,6 +36,12 @@ STEPS = [
     (".", None),
     ("show notes", "My first file"),
     ("print notes", None),
+    ("disk", r"PDS049I \d+ BLOCKS ARE FREE, ABOUT \d+ KB"),
+    ("copy notes more", "PDS044I"),
+    ("append notes more", "1 LINE ADDED TO THE END OF ANNA.MORE.TEXT"),
+    ("show guest.nothing.text", "PUS015E NO SUCH FILE"),
+    ("load notes", "PUS018E"),          # so does this
+    ("submit", "PDS011E"),
     ("halt", r"P[A-Z]{2}\d{3}E"),       # only the console may do this
 ]
 
@@ -79,6 +89,9 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder) / "run"
         shutil.copytree(RUN, work)
+        work = work / "system"
+        shutil.copy(work / "fresh.disk", work / "system.disk")
+        (work / "../printer").mkdir(exist_ok=True)
         port = free_port()
         config = (work / CONFIG).read_text()
         changed = re.sub(r"(?m)^CNSLPORT.*\n", "", config)
@@ -86,7 +99,7 @@ def main():
         changed = "CNSLPORT %d\n" % port + changed
         (work / CONFIG).write_text(changed)
         (work / "start.rc").write_text(
-            "ipl 120\npause 3\n/adduser anna\npause 50\n"
+            "ipl 120\npause 3\n/adduser anna\npause 62\n"
             "/halt\npause 2\nquit\n")
         with open(work / "console.log", "w") as log:
             hercules = subprocess.Popen(
@@ -112,7 +125,7 @@ def main():
                 hercules.kill()
                 if terminal:
                     terminal.process.kill()
-        for name, expected in (("printer.txt", "My first file"),
+        for name, expected in (("../printer/printer.txt", "My first file"),
                                ("console.log", "600D")):
             good = expected in (work / name).read_text(errors="replace")
             print("ok    " if good else "FAILED", name)

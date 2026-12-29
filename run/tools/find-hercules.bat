@@ -1,7 +1,7 @@
 @echo off
 rem  find-hercules.bat: used by pico-os.bat and upgrade.bat.
 rem  It sets HERCEXE, the place of hercules.exe, and PICOTZ, the hours
-rem  between your clock and Greenwich.
+rem  between your clock and Greenwich. The current folder must be system.
 set "HERCEXE="
 set "TRY="
 if not exist hercules-path.txt goto search
@@ -10,8 +10,10 @@ call :try "%TRY%"
 if defined HERCEXE goto zone
 
 :search
-rem  First this folder and the ones it is in: C:\PICO-OS\devel\milestone-21,
-rem  then C:\PICO-OS\devel, then C:\PICO-OS, and so on
+rem  The one that came with PICO/OS
+call :try "%CD%\..\hercules\hercules.exe"
+if defined HERCEXE goto runtime
+rem  Then this folder and the ones it is in, up to the drive
 set "LOOK=:near"
 call :climb "%CD%"
 if defined HERCEXE goto zone
@@ -36,6 +38,33 @@ set "TRY=%TRY:"=%"
 call :try "%TRY%"
 if not defined HERCEXE goto wrong
 >hercules-path.txt echo %HERCEXE%
+
+goto zone
+
+:runtime
+rem  This Hercules needs a package of Microsoft. Many PCs have it already.
+set "VC90=%SystemRoot%\WinSxS\amd64_microsoft.vc90.crt_1fc8b3b9a1e18e3b_*"
+dir /b /ad "%VC90%" >nul 2>nul
+if not errorlevel 1 goto zone
+echo Hercules, the program that plays the mainframe, needs a small free
+echo package from Microsoft: the Visual C++ 2008 runtime. This PC does not
+echo have it yet. You need to install it only once.
+echo.
+set "GO="
+set /p GO=Shall Windows get it from Microsoft and install it now? (Y or N) 
+if /i not "%GO%"=="Y" goto page
+winget install --exact --id Microsoft.VCRedist.2008.x64 --source winget
+dir /b /ad "%VC90%" >nul 2>nul
+if not errorlevel 1 goto zone
+:page
+echo.
+echo You can also get it yourself. Download and run vcredist_x64.exe from
+echo   https://www.microsoft.com/download/details.aspx?id=26368
+echo Then start this again.
+echo.
+pause
+set "HERCEXE="
+goto :eof
 
 :zone
 set "PICOTZ="

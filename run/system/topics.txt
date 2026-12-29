@@ -8,7 +8,7 @@ TOPICS   What EXPLAIN knows. Type for example  EXPLAIN IPL
                          EBCDIC  KEYS  UCB  NUCLEUS  ADDRESS
  Files                   FILES  VOLUME  PICO1  TYPES  CORE
  Terminals               PIE  CONSOLE  SLASH  HERCULES  3270  PFKEYS
-                         LOCKED
+                         LOCKED  LOGON  GUEST
  Getting work done       JOBS  DD  RC  PROGRAM  SVC  CARDS  PRINTER
  Messages                MESSAGE, or a number such as  EXPLAIN PCR002
  Any command             its name, such as  EXPLAIN LIST
@@ -359,7 +359,8 @@ Removes a file. There is no way back, so read the name twice.
 
 LOAD     Command: LOAD name
 Reads the cards in the reader, and saves them as a file. First fill the
-reader: see DEVINIT.
+reader: see DEVINIT. Works only on the console. To load a file for a user,
+give its full name:  /load guest.notes.text
 
 RUN      Command: RUN name text
 Starts a program. The text after the name goes to the program:
@@ -375,7 +376,8 @@ The README has a page with everything it can do.
 
 SUBMIT   Command: SUBMIT name
 Runs a job. SUBMIT name CHECK only looks for mistakes, and SUBMIT name
-EXPLAIN tells you what each step does. See JOBS.
+EXPLAIN tells you what each step does. See JOBS. On the console, SUBMIT
+without a name runs the job that is in the card reader.
 
 COPY     Command: COPY name newname
 Makes a second file with the same text. The first one stays as it is. If you
@@ -449,7 +451,8 @@ it explains your last warning or error since you logged on. If there was
 none, it lists the topics.
 
 DISK     Command: DISK
-Shows how large the disk is, and which blocks are kept for the system.
+Shows how large the disk is, which blocks are kept for the system, and how
+much is still free for files.
 
 PASSWORD Command: PASSWORD
 Gives you another password. PICO/OS asks for the old one first. Works only
@@ -459,8 +462,17 @@ LOGOFF   Command: LOGOFF
 Says goodbye at a 3270. The next person has to log on again.
 
 LOGON    Saying who you are
-At a 3270, type your name, press Enter, and type your password. The
-operator adds your name first, on the console:  /adduser anna
+At a 3270, type your name, press Enter, and type your password. New here?
+Log on as guest, with the password guest. When you want a user of your own,
+the operator adds your name on the console:  /adduser anna
+
+GUEST    The user for newcomers
+A new PICO/OS comes with one user, so that you can look around at once: the
+name is guest, and the password is guest. For files of your own, add
+yourself in the Hercules window:  /adduser myname
+Then LOGOFF, and log on with that name. The guest is a user like any other,
+and one of the four. When you do not need it any more:  /deluser guest
+Do that too if others can reach your PICO/OS: everybody knows the password.
 
 ADDUSER  Command, on the console: /adduser name
 Lets one more person log on. There can be four. They choose a password
@@ -501,17 +513,17 @@ Type  EXPLAIN HALT  or  EXPLAIN CODES
 
 START    The first steps
  1  Start Hercules with pico-os.bat, or pico-os.sh. It IPLs by itself.
- 2  In its window, add yourself:   /adduser dave
- 3  Open a 3270 terminal: host localhost, port 3270.
- 4  Type your name, and choose a password.
- 5  Look around:  HELP  LIST  EXPLAIN TOPICS
+ 2  Open a 3270 terminal: host localhost, port 3270.
+ 3  Log on as guest, with the password guest.
+ 4  Look around:  HELP  LIST  EXPLAIN TOPICS
+ 5  For files of your own, type  /adduser myname  in the Hercules window.
+    Then type LOGOFF at the terminal, and log on with that name.
  6  To stop, type  /halt  and then  quit  in the Hercules window.
 
 UPGRADE  Going to a new version
-Unpack it in a folder of its own, and run upgrade.bat or upgrade.sh there.
-It asks for your old folder, copies your disk from it, and puts the new
-version on the copy. Your files, users and passwords come along. The old
-folder does not change.
+The file README-1ST.txt, in the PICO-OS folder on your PC, tells how. The
+program upgrade.bat, or upgrade.sh, makes a copy of your disk before it puts
+the new version on it. Your files, users and passwords come along.
 
 BOOT     See IPL
 Type  EXPLAIN IPL  or  EXPLAIN BOOT24

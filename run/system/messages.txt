@@ -3,9 +3,9 @@ How to read a message number, such as PDS010E:
   010   its number
   E     how serious it is: I information, W warning, E error, S severe
 
-PCR001I  WHICH MILESTONE, AND WHERE IT WAS LOADED FROM
-PICO/OS has started. The milestone is its version. Please give that number
-if you report a problem. The other number is the device it was IPLed
+PCR001I  WHICH VERSION, AND WHERE IT WAS LOADED FROM
+PICO/OS has started. Please give the number of the version if you report a
+problem. The other number is the device it was IPLed
 from: 000C is the card reader, and 0120 is the disk.
 
 PCR002E  THAT IS NOT A COMMAND
@@ -119,6 +119,11 @@ A 3270 asks who you are before it does anything else. The operator adds
 your name on the console, with /adduser. The next line asks for your
 password, or lets you choose one if you are new.
 
+PTM012I  NEW HERE? LOG ON AS GUEST
+Type guest and press Enter. Then type guest again, in small letters: that is
+the password. This line is there only while PICO/OS has the guest it came
+with, and nobody has changed that password.
+
 PTM003W  TERMINAL LEFT, SO ITS WORK WAS STOPPED
 Someone closed a 3270 while a command or program was waiting for them.
 PICO/OS stopped it, so that the console could be used again.
@@ -179,7 +184,8 @@ at most 44 characters. The characters $ # @ and - are fine too.
 
 PDS013E  PROG IS ONLY FOR PROGRAMS
 A name that ends in PROG promises a program, and those come from cards.
-Give your text another ending, such as TEXT or JOB.
+Only the console can read cards, with /load. Give your text another
+ending, such as TEXT or JOB.
 
 PDS014E  THAT FILE IS NOT TEXT
 It is a program, or the core. It has no lines to show or to read.
@@ -233,7 +239,7 @@ PDS027E  USE USER WITH ONE NAME
 The owner is a single part, of 1 to 8 letters or digits.
 
 PDS028I  FILES NOW HAVE FULL NAMES
-The disk came from milestone 7 or 8. NOTES is now DAVE.NOTES.TEXT.
+The disk came from a very early version. NOTES is now DAVE.NOTES.TEXT.
 
 PDS029I  BLOCK WRITTEN
 The block now holds your text, filled up with blanks.
@@ -260,8 +266,8 @@ PDS036I  BLOCKS 0 TO 129 ARE KEPT FOR THE SYSTEM
 They hold the core and the file list. Your files come after them.
 
 PDS037I  SYSTEM FILES ARE NOW PICO1
-The disk came from milestone 9. Files that began with SYS now begin with
-PICO1, and the volume is called PICRES. Your own files are as they were.
+The disk came from an early version. Files that began with SYS now begin
+with PICO1, and the volume is called PICRES. Your own files are as they were.
 
 PDS039E  USE RENAME LIKE THIS: RENAME OLDNAME NEWNAME
 It takes two names: first the one that the file has now, then the one that
@@ -286,9 +292,13 @@ PDS047E  TOGETHER THEY ARE TOO LONG
 A text file has at most 32768 characters, and these two have more. Nothing
 was added. PROFILE and LIST show how long your files are.
 
-PDS048I  LINES ADDED TO
+PDS048I  LINES ADDED TO THE END OF
 The first text now also stands at the end of the second file. The first
 file has not changed.
+
+PDS049I  BLOCKS ARE FREE
+This is the room that is left for files. A block holds 512 characters, so
+two blocks are 1 KB. DELETE a file to get more room.
 
 PDS040I  THE NAME IS NOW
 The file has another name. Nothing else about it has changed.
@@ -393,12 +403,12 @@ PED025E  THE HELP IS MISSING: PICO1.EDIT.TEXT
 Load it from the cards in edithelp.txt. The editor works without it.
 
 PPR001I  PRINTED. PAGES:
-The paper is the file printer.txt, in the folder where Hercules runs. The
+The paper is the file printer.txt, in the folder called printer. The
 number does not count the page with the big letters.
 
 PPR002E  THERE IS NO PRINTER AT 000E
 The Hercules configuration needs a line like this one:
-000E  1403  printer.txt crlf
+000E  1403  ../printer/printer.txt crlf
 
 PPR003E  THE PRINTER IS NOT READY
 Hercules could not write to the paper. Look for its messages above this
@@ -711,11 +721,14 @@ PUS013E  GIVE A NAME OF 1 TO 8 LETTERS OR DIGITS
 Use for example  /adduser dave  The name PICO1 is taken by the system.
 
 PUS014E  THERE ARE 4 USERS ALREADY
-PICO/OS has room for four. DELUSER removes one.
+PICO/OS has room for four. DELUSER removes one. If you do not need the guest
+any more, type  /deluser guest
 
-PUS015E  THAT FILE BELONGS TO SOMEONE ELSE
-You can use the files that begin with your own name, and read most of
-those that begin with PICO1. Only the console can use all of them.
+PUS015E  NO SUCH FILE, OR IT IS NOT YOURS
+Look at the name again. If it is right, the file belongs to someone else.
+PICO/OS does not say which, so that nobody can find out what others have.
+You can use the files that begin with your own name, and read most of those
+that begin with PICO1. Only the console can use all of them.
 
 PUS016E  ONLY THE CONSOLE CAN CHANGE PICO1 FILES
 They belong to the system. You can read them, but if you want to change
@@ -763,6 +776,13 @@ that text is gone, so ask them first.
 PUS018E  THAT COMMAND WORKS ONLY ON THE CONSOLE
 It could stop PICO/OS, harm the disk, or show what belongs to others. The
 console is the Hercules window, where each line starts with a slash.
+
+PUS025I  TO GET YOUR OWN USER
+You are the guest now, and everybody can be that. For files of your own, type
+this in the Hercules window, with your name, of at most 8 letters:
+  /adduser myname
+Then type LOGOFF at the terminal, and log on with that name. PICO/OS asks you
+to choose a password.
 
 PUS019I  NO USERS YET. ADD YOURSELF
 A 3270 lets in only people that the console has added. Type this in the

@@ -32,7 +32,7 @@
     <p>Written from scratch, to be understood by the curious</p>
   </div>
   <img class="system" src="images/system.svg" alt="Line drawing: a processor connected to a console, a card reader, terminals, a disk and a printer">
-  <p class="version">Milestone 21</p>
+  <p class="version">Version 1.0</p>
 </header>
 
 <main>
@@ -42,7 +42,7 @@
     <h2>Preface</h2>
     <p>This guide is for people of any age who have always wondered what a mainframe is and what it is like to use one. You only need a PC and don&rsquo;t need to know anything about mainframes to get started.</p>
     <p>PICO/OS stands for Personal Interactive Control Operating System. It runs in Windows or Linux on a freely available IBM mainframe <button type="button" class="tip" data-tip="emulator">emulator</button> called Hercules. It is actively being built as a labor of love by long time &lsquo;Big Iron&rsquo; aficionado ErnieTech hand in hand with Claude Opus 5.6 Medium working the deep code and system integration. This is the first draft of the PICO/OS website.</p>
-    <p class="edition"><b>First Edition (December 2026)</b><br>This edition applies to PICO/OS &lsquo;Milestone 21&rsquo;. PICO/OS is a hobby project that moves forward via milestones. It is not connected with any maker of computers or software.</p>
+    <p class="edition"><b>First Edition (December 2026)</b><br>This edition applies to PICO/OS Version 1.0. PICO/OS is a hobby project that moves forward one release at a time. It is not connected with any maker of computers or software.</p>
   </div>
   <div>
     <h2>Contents</h2>
@@ -80,7 +80,7 @@
       <li>Ask PICO/OS to explain a word, a message or a code - and it will!</li>
     </ul>
   </div>
-  <figure class="crt" role="img" aria-label="The welcome screen of PICO/OS" tabindex="0"><pre> PICO/OS     Terminal 0200     Volume PICRES                 2026-12-27  11:23
+  <figure class="crt" role="img" aria-label="The welcome screen of PICO/OS" tabindex="0"><pre> PICO/OS     Terminal 0200     Volume PICRES                 2026-12-28  13:30
 -------------------------------------------------------------------------------
 
 
@@ -97,7 +97,7 @@
 
                         PTM001I THIS IS TERMINAL 0200
               PTM002I TO LOG ON, TYPE YOUR NAME AND PRESS ENTER
-
+              PTM012I NEW HERE? LOG ON AS guest, PASSWORD guest
 
 
 
@@ -126,9 +126,9 @@
       <h3 id="first">The first time</h3>
       <ol class="steps">
         <li>In the PICO/OS folder, double-click <kbd>pico-os.bat</kbd>. Hercules opens, and starts PICO/OS by itself. This window is the <button type="button" class="tip" data-tip="console">console</button> of the machine. Leave it open. A few seconds later, the terminal opens in a second window.<br><small>On Linux and macOS, type <kbd>sh tools/pico-os.sh</kbd>, and connect your terminal program to <button type="button" class="tip" data-tip="localhost">localhost</button>, port 3270.</small></li>
-        <li>In the console window, add yourself. Choose a name of at most 8 letters or digits.<br><kbd>/adduser myname</kbd></li>
-        <li>In the terminal window, type your name and press Enter. Choose a password, and type it twice. It does not show.</li>
+        <li>In the terminal window, log on as the guest: type <kbd>guest</kbd> and press Enter, and then the password, <kbd>guest</kbd>, in small letters. It does not show.</li>
         <li>Look around:<br><kbd>explain topics</kbd><br><kbd>list</kbd><br><kbd>run guess</kbd></li>
+        <li>For files of your own, add yourself. In the console window, type <kbd>/adduser</kbd> and a name of at most 8 letters or digits.<br><kbd>/adduser myname</kbd><br>Then type <kbd>logoff</kbd> at the terminal, and log on with your name. You choose a password then, and type it twice.</li>
       </ol>
       <p>To stop, type <kbd>/halt</kbd> in the console window, and then <kbd>quit</kbd>.</p>
     </div>
@@ -344,7 +344,7 @@ Hello, DAVE</pre></figure>
 </main>
 
 <footer>
-  <p>PICO/OS, Milestone 21</p>
+  <p>PICO/OS, Version 1.0</p>
   <p><a href="https://github.com/ErnieTech101/PICO-OS">Project page on GitHub</a></p>
   <p><a href="#cover">Back to the cover</a></p>
 </footer>

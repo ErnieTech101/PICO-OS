@@ -1,7 +1,0 @@
-! A wc3270 session for PICO/OS. Start PICO/OS first (pico-os.bat), and then
-! double-click this file to open a terminal.
-wc3270.hostname: localhost:3270
-! The size of the screen: 2 is 24 lines, 3 is 32 lines, 4 is 43 lines
-wc3270.model: 3
-! Typing in a wrong place does nothing, instead of locking the keyboard
-wc3270.oerrLock: False

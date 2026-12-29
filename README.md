@@ -10,7 +10,7 @@ PICO/OS lets you try your hand at mainframe operations in a friendly and unintim
 
 ![The PICO/OS welcome screen on a 3270 terminal](docs/images/welcome-screen.png)
 
-> **Work in progress.** This is Milestone 21. PICO/OS is a hobby project that moves forward via milestones. It is not connected with any maker of computers or software.
+> **This is Version 1.0**, the first release. PICO/OS is a hobby project that moves forward one release at a time. It is not connected with any maker of computers or software.
 
 ## What you can do with it
 
@@ -24,13 +24,14 @@ PICO/OS lets you try your hand at mainframe operations in a friendly and unintim
 
 ## Getting started
 
-On Windows, one download holds everything: PICO/OS, [Hercules](https://www.hercules-390.eu/), which plays the mainframe, and [wc3270](https://sourceforge.net/projects/x3270/), which plays the 3270 terminal.
+On Windows, one download holds everything: PICO/OS, [Hercules](https://sdl-hercules-390.github.io/html/), which plays the mainframe, and [wc3270](https://sourceforge.net/projects/x3270/), which plays the 3270 terminal.
 
 1. Go to the [release page](../../releases/latest) and download `PICO-OS.zip`.
 2. Unpack it in a folder of its own, such as `C:\PICO-OS`.
 3. Double-click `pico-os.bat`. Hercules opens, and starts PICO/OS by itself. This window is the console of the machine. Leave it open. A few seconds later, the terminal opens in a second window.
-4. In the console window, add yourself. Choose a name of at most 8 letters or digits: `/adduser myname`
-5. In the terminal window, type your name and press Enter. Choose a password, and type it twice. It does not show.
+4. In the terminal window, log on as the guest: type `guest` and press Enter, and then the password, `guest`, in small letters. It does not show.
+5. Look around with the commands below.
+6. For files of your own, add yourself. In the console window, type `/adduser` and a name of at most 8 letters or digits, such as `/adduser myname`. Then type `logoff` at the terminal, and log on with your name. You choose a password then, and type it twice.
 
 Hercules needs a small free package from Microsoft. If your PC does not have it yet, `pico-os.bat` tells you so and offers to get it.
 
@@ -56,7 +57,7 @@ Now try these on the terminal:
 
 To stop, type `/halt` in the console window, and then `quit`.
 
-The [guide to the run folder](run/README.md) tells you what to try next and what each file is for. For looking things up, [run/README.txt](run/README.txt) covers the editor, the printer, jobs, REXX, users and passwords.
+The [guide to the run folder](run/README.md) tells you what to try next and what each file is for. For looking things up, [run/docs/README.txt](run/docs/README.txt) covers the editor, the printer, jobs, REXX, users and passwords.
 
 **Note:** PICO/OS is for learning and not for secrets. Do not use a password that you also use elsewhere, and do not open port 3270 to the internet.
 
@@ -66,12 +67,13 @@ The [guide to the run folder](run/README.md) tells you what to try next and what
 |---|---|
 | [`run`](run) | Everything needed to run PICO/OS: the disk, the card decks, the Hercules configuration, the explanations and the samples |
 | [`source`](source) | The assembler source, and the tools that make the card decks |
+| [`release`](release) | The script that makes the zip files of a release |
 | [`tests`](tests) | Scripts that check a new version |
 | [`docs`](docs) | The website, and a map of the disk |
 
 ## How it grew
 
-PICO/OS was built one small step at a time, and each step is saved in the [history](../../commits). The first one only starts the machine, runs a few instructions and stops.
+Before its first release, PICO/OS was built in small steps called milestones. Each one is saved in the [history](../../commits). The first one only starts the machine, runs a few instructions and stops.
 
 | Milestone | What it added |
 |---|---|
@@ -97,7 +99,7 @@ PICO/OS was built one small step at a time, and each step is saved in the [histo
 | 20 | `sysstat`, to look inside the machine, and PIE, the name of the 3270 side |
 | 21 | Copying and sharing files, messages to other users, and a better `help` |
 
-Next comes a first release that anyone can try.
+Milestone 21, with a few finishing touches, became Version 1.0. From here on, the version number tells what a release is: 1.0.1 would only repair things, and 1.1 would bring something new.
 
 ## License
 
