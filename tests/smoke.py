@@ -36,6 +36,12 @@ STEPS = [
     (".", None),
     ("show notes", "My first file"),
     ("print notes", None),
+    ("disk", r"PDS049I \d+ BLOCKS ARE FREE, ABOUT \d+ KB"),
+    ("copy notes more", "PDS044I"),
+    ("append notes more", "1 LINE ADDED TO THE END OF ANNA.MORE.TEXT"),
+    ("show guest.nothing.text", "PUS015E NO SUCH FILE"),
+    ("load notes", "PUS018E"),          # so does this
+    ("submit", "PDS011E"),
     ("halt", r"P[A-Z]{2}\d{3}E"),       # only the console may do this
 ]
 
@@ -93,7 +99,7 @@ def main():
         changed = "CNSLPORT %d\n" % port + changed
         (work / CONFIG).write_text(changed)
         (work / "start.rc").write_text(
-            "ipl 120\npause 3\n/adduser anna\npause 56\n"
+            "ipl 120\npause 3\n/adduser anna\npause 62\n"
             "/halt\npause 2\nquit\n")
         with open(work / "console.log", "w") as log:
             hercules = subprocess.Popen(

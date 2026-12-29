@@ -359,7 +359,8 @@ Removes a file. There is no way back, so read the name twice.
 
 LOAD     Command: LOAD name
 Reads the cards in the reader, and saves them as a file. First fill the
-reader: see DEVINIT.
+reader: see DEVINIT. Works only on the console. To load a file for a user,
+give its full name:  /load guest.notes.text
 
 RUN      Command: RUN name text
 Starts a program. The text after the name goes to the program:
@@ -375,7 +376,8 @@ The README has a page with everything it can do.
 
 SUBMIT   Command: SUBMIT name
 Runs a job. SUBMIT name CHECK only looks for mistakes, and SUBMIT name
-EXPLAIN tells you what each step does. See JOBS.
+EXPLAIN tells you what each step does. See JOBS. On the console, SUBMIT
+without a name runs the job that is in the card reader.
 
 COPY     Command: COPY name newname
 Makes a second file with the same text. The first one stays as it is. If you
@@ -449,7 +451,8 @@ it explains your last warning or error since you logged on. If there was
 none, it lists the topics.
 
 DISK     Command: DISK
-Shows how large the disk is, and which blocks are kept for the system.
+Shows how large the disk is, which blocks are kept for the system, and how
+much is still free for files.
 
 PASSWORD Command: PASSWORD
 Gives you another password. PICO/OS asks for the old one first. Works only

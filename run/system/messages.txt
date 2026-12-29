@@ -184,7 +184,8 @@ at most 44 characters. The characters $ # @ and - are fine too.
 
 PDS013E  PROG IS ONLY FOR PROGRAMS
 A name that ends in PROG promises a program, and those come from cards.
-Give your text another ending, such as TEXT or JOB.
+Only the console can read cards, with /load. Give your text another
+ending, such as TEXT or JOB.
 
 PDS014E  THAT FILE IS NOT TEXT
 It is a program, or the core. It has no lines to show or to read.
@@ -291,9 +292,13 @@ PDS047E  TOGETHER THEY ARE TOO LONG
 A text file has at most 32768 characters, and these two have more. Nothing
 was added. PROFILE and LIST show how long your files are.
 
-PDS048I  LINES ADDED TO
+PDS048I  LINES ADDED TO THE END OF
 The first text now also stands at the end of the second file. The first
 file has not changed.
+
+PDS049I  BLOCKS ARE FREE
+This is the room that is left for files. A block holds 512 characters, so
+two blocks are 1 KB. DELETE a file to get more room.
 
 PDS040I  THE NAME IS NOW
 The file has another name. Nothing else about it has changed.
@@ -719,9 +724,11 @@ PUS014E  THERE ARE 4 USERS ALREADY
 PICO/OS has room for four. DELUSER removes one. If you do not need the guest
 any more, type  /deluser guest
 
-PUS015E  THAT FILE BELONGS TO SOMEONE ELSE
-You can use the files that begin with your own name, and read most of
-those that begin with PICO1. Only the console can use all of them.
+PUS015E  NO SUCH FILE, OR IT IS NOT YOURS
+Look at the name again. If it is right, the file belongs to someone else.
+PICO/OS does not say which, so that nobody can find out what others have.
+You can use the files that begin with your own name, and read most of those
+that begin with PICO1. Only the console can use all of them.
 
 PUS016E  ONLY THE CONSOLE CAN CHANGE PICO1 FILES
 They belong to the system. You can read them, but if you want to change
