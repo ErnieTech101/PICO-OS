@@ -78,6 +78,7 @@ td {{ overflow-wrap: break-word; }}
 @media (max-width: 820px) {{ nav {{ gap: 6px; padding: 6px; }} nav a {{ padding: 8px 10px; }} }}
 @media print {{ .crt {{ background: #fff; color: #000; border: 1px solid; }} section {{ padding-top: 30px; }} figure, tr, .code {{ break-inside: avoid; }} h2, h3 {{ break-after: avoid; }} }}
 </style></head><body>
+<script src="menu.js"></script>
 <nav aria-label="Sections">{nav}</nav>
 <header id="cover"><p class="logo"><a href="index.html">PICO/OS</a></p><p class="file">Systems Reference Library</p>
 <div class="title"><h1>PICO/OS REXX Guide</h1><p>Programs of your own, from the first line</p></div>

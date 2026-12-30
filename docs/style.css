@@ -20,12 +20,20 @@ nav { position: fixed; z-index: 1; inset: 0 0 0 auto; width: 112px; display: fle
 nav a { flex: 1; display: flex; align-items: flex-end; padding: 8px 10px; background: #000; color: #fff; border: 2px solid #000; font: 700 14px/1.2 var(--mono); text-decoration: none; }
 nav a:hover, nav a:focus-visible { background: #fff; color: #000; }
 
+/* The menu, made by menu.js */
+.menu { position: sticky; z-index: 1; top: 0; margin-right: 112px; padding: 6px clamp(10px, 4.4vw, 64px); display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; background: #fff; border-bottom: 2px solid #000; font: 700 15px/1.2 var(--mono); }
+.menu a, .menu span { padding: 9px 8px; }
+.menu span { margin-left: 14px; font-weight: 400; }
+.menu a:last-child { margin-left: auto; }
+.menu [aria-current] { background: #000; color: #fff; text-decoration: none; }
+header, h3 { scroll-margin-top: 60px; }
+
 header, main, footer { margin-right: 136px; padding: 0 clamp(18px, 5vw, 72px); }
 main, footer { max-width: 1240px; }
 section { padding: 72px 0 0; }
 
 /* The cover */
-header { min-height: 100vh; min-height: 100svh; padding-top: 28px; padding-bottom: 28px; display: grid; grid-template: auto auto 1fr auto / auto 1fr; gap: 20px; font-family: var(--mono); font-weight: 700; border-bottom: 2px solid #000; }
+header { min-height: calc(100vh - 50px); min-height: calc(100svh - 50px); padding-top: 28px; padding-bottom: 28px; display: grid; grid-template: auto auto 1fr auto / auto 1fr; gap: 20px; font-family: var(--mono); font-weight: 700; border-bottom: 2px solid #000; }
 header p { margin: 0; }
 .logo { width: clamp(132px, 17vw, 190px); aspect-ratio: 1; background: #000; color: #fff; display: flex; align-items: flex-end; padding: 12px; font-size: clamp(24px, 3.2vw, 36px); line-height: 1; }
 .file { text-align: right; font-size: clamp(13px, 1.5vw, 17px); line-height: 1.4; }
@@ -95,6 +103,11 @@ footer p { margin: 0; }
   html { scroll-padding-top: 64px; }
   nav { position: sticky; inset: 0 0 auto; width: 100%; flex-direction: row; gap: 6px; padding: 6px; overflow-x: auto; background: #fff; border-bottom: 2px solid #000; }
   nav a { flex: none; min-height: 44px; }
+  header, h3 { scroll-margin-top: 0; }
+  .menu { position: static; margin-right: 0; }
+  .menu a { padding: 13px 8px; }
+  .menu span { margin-left: 0; }
+  .menu a:last-child { margin-left: 0; }
   header, main, footer { margin-right: 0; }
   header { min-height: 0; }
   section { padding-top: 52px; }
@@ -113,7 +126,7 @@ footer p { margin: 0; }
 .job, .job div { padding: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-@media print { nav { display: none; } header, main, footer { margin-right: 0; } }
+@media print { nav, .menu { display: none; } header, main, footer { margin-right: 0; } }
 
 /* Quick explainers */
 .tip { all: unset; cursor: help; text-decoration: underline dotted 2px; text-underline-offset: 4px; }
