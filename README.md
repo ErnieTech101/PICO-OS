@@ -57,7 +57,7 @@ Now try these on the terminal:
 
 To stop, type `/halt` in the console window, and then `quit`.
 
-The [guide to the run folder](run/README.md) tells you what to try next and what each file is for. For looking things up, [run/docs/README.txt](run/docs/README.txt) covers the editor, the printer, jobs, REXX, users and passwords.
+The [guide to the run folder](run/README.md) tells you what to try next and what each file is for. For looking things up, [run/docs/README.txt](run/docs/README.txt) covers the editor, the printer, jobs, REXX, users and passwords. To write programs of your own, begin with the [PICO/OS REXX Guide](https://ernietech101.github.io/PICO-OS/rexx.html).
 
 **Note:** PICO/OS is for learning and not for secrets. Do not use a password that you also use elsewhere, and do not open port 3270 to the internet.
 
@@ -69,7 +69,8 @@ The [guide to the run folder](run/README.md) tells you what to try next and what
 | [`source`](source) | The assembler source, and the tools that make the card decks |
 | [`release`](release) | The script that makes the zip files of a release |
 | [`tests`](tests) | Scripts that check a new version |
-| [`docs`](docs) | The website, and a map of the disk |
+| [`docs`](docs) | The website with the REXX Guide, and a map of the disk |
+| [`manual`](manual/rexx) | The text of the REXX Guide, and the scripts that test its programs and make its page |
 
 ## How it grew
 
