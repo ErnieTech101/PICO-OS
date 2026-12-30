@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PICO/OS User's Guide: The Editor</title>
+<meta name="description" content="How to write, change, move, find and save text in the full-screen editor of PICO/OS, with real screens and a quick reference.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;700&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+nav { gap: 8px; padding: 16px 0; }
+header { grid-template-rows: auto 1fr auto; }
+.logo a { color: #fff; text-decoration: none; }
+.title { align-self: center; }
+section > p, section > ol, section > ul { max-width: 72ch; }
+section > ol, section > ul { padding-left: 26px; margin: 0 0 14px; }
+section li { padding: 0 0 8px 4px; }
+section li p { margin: 0; }
+ol > li::marker { font: 700 17px var(--sans); }
+.lead { padding-top: 72px; }
+figure { margin: 18px 0 28px; }
+figure .crt { margin: 0; }
+.two figure { margin: 18px 0 28px; }
+.two { gap: 0 32px; }
+figcaption { font-style: italic; margin-top: 10px; }
+.draw svg { display: block; width: 100%; max-width: 860px; }
+.draw { overflow-x: auto; }
+table { width: auto; min-width: min(100%, 560px); }
+th { font: 700 16px var(--sans); text-align: left; border: 1px solid; padding: 7px 10px; background: #000; color: #fff; }
+td:first-child { min-width: 7em; }
+@media print { .crt { background: #fff; color: #000; border: 1px solid; } section { padding-top: 30px; } figure, tr { break-inside: avoid; } h2, h3 { break-after: avoid; } }
+</style></head><body>
+<nav aria-label="Sections"><a href="#s1">3.1 Start</a><a href="#s2">3.2 Screen</a><a href="#s3">3.3 Change</a><a href="#s4">3.4 Lines</a><a href="#s5">3.5 Move</a><a href="#s6">3.6 Find</a><a href="#s7">3.7 Save</a><a href="#s8">3.8 Trouble</a><a href="#s9">3.9 Tips</a><a href="#s10">3.10 Reference</a></nav>
+<header id="cover"><p class="logo"><a href="index.html">PICO/OS</a></p><p class="file">Systems Reference Library</p>
+<div class="title"><h1>PICO/OS User&rsquo;s Guide</h1><p>Chapter 3. The Editor</p></div>
+<p class="version">Version 1.0</p></header>
+<main><div class="front lead"><div><h2>Chapter 3. The Editor</h2><p>Use the editor to write or change a text, a job or a REXX program. In this chapter you write a camping list and then change it in every way the editor knows. Follow along at your own terminal: every screen shown here came from PICO/OS, and yours should look the same.</p>
+<p>You need a 3270 terminal, and you must be logged on. The keys PF1 to PF12 are F1 to F12 on your PC, so this chapter calls them F1 to F12.</p>
+</div>
+<div><h2>Contents</h2><ol class="contents"><li><a href="#s1"><b>Your first text</b><i></i>3.1</a></li><li><a href="#s2"><b>The parts of the screen</b><i></i>3.2</a></li><li><a href="#s3"><b>Change words on a line</b><i></i>3.3</a></li><li><a href="#s4"><b>Work with whole lines</b><i></i>3.4</a></li><li><a href="#s5"><b>Move around in a long text</b><i></i>3.5</a></li><li><a href="#s6"><b>Find and change words</b><i></i>3.6</a></li><li><a href="#s7"><b>Save and leave</b><i></i>3.7</a></li><li><a href="#s8"><b>When something goes wrong</b><i></i>3.8</a></li><li><a href="#s9"><b>Nobody told me that</b><i></i>3.9</a></li><li><a href="#s10"><b>Quick reference</b><i></i>3.10</a></li></ol></div></div>
+<section id="s1"><h2>3.1 Your first text</h2>
+<ol type="1">
+<li>Type <kbd>edit camping</kbd> and press Enter. There is no file called CAMPING yet, so the editor begins a new one.</li>
+<li>Type <kbd>Tent</kbd> and press Enter. The next line opens by itself.</li>
+<li>Type <kbd>Sleeping bags</kbd> and press Enter. Then type <kbd>Lantern</kbd> and press Enter.</li>
+</ol>
+<figure>
+<div class="crt" tabindex="0">
+<pre>****** ********** Top of text **********
+     1 Tent
+     2 Sleeping bags
+     3 Lantern
+......
+****** ********** End of text **********
+
+&gt;</pre>
+</div>
+<figcaption>
+Figure 3-1. Three lines typed, and the dots of a fourth one waiting
+</figcaption>
+</figure>
+<ol start="4" type="1">
+<li>Press Enter once more, on the empty line. That tells the editor you are done typing, and the empty line goes away.</li>
+<li>Press F3. The editor saves your text and ends.</li>
+</ol>
+<p>To see that it is really there, type <kbd>show camping</kbd>:</p>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; edit camping
+PDS008I SAVED DAVE.CAMPING.TEXT
+&gt; show camping
+Tent
+Sleeping bags
+Lantern</pre>
+</div>
+<figcaption>
+Figure 3-2. The editor has saved the file, and SHOW displays it
+</figcaption>
+</figure>
+<p>PICO/OS called the file DAVE.CAMPING.TEXT: the owner, the name and the type. To open it again, type <kbd>edit camping</kbd>.</p>
+<p><strong>Note:</strong> To write a job or a REXX program, add the type to the name: <kbd>edit backup.job</kbd> or <kbd>edit hello.rexx</kbd>.</p>
+</section>
+<section id="s2"><h2>3.2 The parts of the screen</h2>
+<figure class="draw">
+<svg viewBox="0 0 760 318" role="img" aria-label="The parts of the editor screen">
+<text x='24' y='26' font-size='15' font-weight='600' fill='#000'>The parts of the editor screen</text><g fill='none' stroke='#000'><rect x='24' y='46' width='630' height='254' rx='10' stroke-width='2'/><path d='M37 88H640' stroke-width='1'/><rect x='34' y='120' width='48' height='58' stroke-width='1' stroke-dasharray='3 3'/><rect x='85' y='120' width='540' height='58' stroke-width='1' stroke-dasharray='3 3'/></g><path d='M628 68H670L684 68H700' fill='none' stroke='#000' stroke-width='1'/><path d='M640 88H670L684 98H700' fill='none' stroke='#000' stroke-width='1'/><path d='M625 149H670L684 149H700' fill='none' stroke='#000' stroke-width='1'/><path d='M52 258H670L684 248H700' fill='none' stroke='#000' stroke-width='1'/><path d='M590 280H670L684 280H700' fill='none' stroke='#000' stroke-width='1'/><path d='M82 176H84V218H700' fill='none' stroke='#000' stroke-width='1'/><text x='44' y='72' font-family='monospace' font-size='12' fill='#000'>EDIT DAVE.CAMPING.TEXT</text><text x='390' y='72' font-family='monospace' font-size='12' fill='#000'>Line 1 of 3</text><text x='586' y='72' font-family='monospace' font-size='12' fill='#000'>Col 1</text><text x='37' y='112' font-family='monospace' font-size='12' fill='#000'>******</text><text x='88' y='112' font-family='monospace' font-size='12' fill='#000'>********** Top of text **********</text><text x='73' y='132' font-family='monospace' font-size='12' fill='#000'>1</text><text x='88' y='132' font-family='monospace' font-size='12' fill='#000'>Tent</text><text x='73' y='152' font-family='monospace' font-size='12' fill='#000'>2</text><text x='88' y='152' font-family='monospace' font-size='12' fill='#000'>Sleeping bags</text><text x='73' y='172' font-family='monospace' font-size='12' fill='#000'>3</text><text x='88' y='172' font-family='monospace' font-size='12' fill='#000'>Lantern</text><text x='37' y='192' font-family='monospace' font-size='12' fill='#000'>******</text><text x='88' y='192' font-family='monospace' font-size='12' fill='#000'>********** End of text **********</text><text x='37' y='262' font-family='monospace' font-size='12' fill='#000'>&gt;</text><text x='37' y='284' font-family='monospace' font-size='12' fill='#000'>PF1 Help PF3 Save+end PF5 Find PF6 Change PF7 Up PF8 Down PF12 Jump</text><rect x='700' y='56' width='24' height='24' fill='#000'/><text x='712' y='73' text-anchor='middle' font-size='14' font-weight='600' fill='#fff'>A</text><rect x='700' y='86' width='24' height='24' fill='#000'/><text x='712' y='103' text-anchor='middle' font-size='14' font-weight='600' fill='#fff'>B</text><rect x='700' y='137' width='24' height='24' fill='#000'/><text x='712' y='154' text-anchor='middle' font-size='14' font-weight='600' fill='#fff'>C</text><rect x='700' y='236' width='24' height='24' fill='#000'/><text x='712' y='253' text-anchor='middle' font-size='14' font-weight='600' fill='#fff'>E</text><rect x='700' y='268' width='24' height='24' fill='#000'/><text x='712' y='285' text-anchor='middle' font-size='14' font-weight='600' fill='#fff'>F</text><rect x='700' y='206' width='24' height='24' fill='#000'/><text x='712' y='223' text-anchor='middle' font-size='14' font-weight='600' fill='#fff'>D</text>
+</svg>
+<figcaption>
+Figure 3-3. The editor, with a list of three lines
+</figcaption>
+</figure>
+<table>
+
+<thead>
+<tr class="header">
+<th>Part</th>
+<th>What it is for</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>A</strong> Title line</td>
+<td>The file you are editing, the first line you can see, and how many lines there are</td>
+</tr>
+<tr class="even">
+<td><strong>B</strong> Message line</td>
+<td>A rule, until the editor has something to tell you</td>
+</tr>
+<tr class="odd">
+<td><strong>C</strong> Your text</td>
+<td>Type over it to change it</td>
+</tr>
+<tr class="even">
+<td><strong>D</strong> Line numbers</td>
+<td>Type a <strong>line command</strong> over a number, such as <kbd>d</kbd> to delete that line</td>
+</tr>
+<tr class="odd">
+<td><strong>E</strong> Command line</td>
+<td>After the <kbd>&gt;</kbd>, type a command for the whole text, such as <kbd>find lantern</kbd></td>
+</tr>
+<tr class="even">
+<td><strong>F</strong> Key line</td>
+<td>The keys you will use most</td>
+</tr>
+</tbody>
+</table>
+<p>So there are three places to type: the numbers, the text and the <kbd>&gt;</kbd> line. Whatever you type, wherever you type it, <strong>nothing happens until you press Enter or an F key</strong>. You can change ten lines, type two line commands, and send it all with one Enter.</p>
+<p>The lines “Top of text” and “End of text” are only markers. They are not in your file.</p>
+<p>To get from place to place, use the arrow keys, or these:</p>
+<table>
+
+<thead>
+<tr class="header">
+<th>Key</th>
+<th>Where the cursor goes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Tab</td>
+<td>To the next place where you can type: a number, then its text, then the next number</td>
+</tr>
+<tr class="even">
+<td>F12</td>
+<td>From the text to the <kbd>&gt;</kbd> line. Press it again to go back to where you were.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="s3"><h2>3.3 Change words on a line</h2>
+<p><strong>Type over them.</strong> Move the cursor to the S of “Sleeping bags” and type <kbd>Blankets</kbd>. The new word covers the old one, letter by letter, and what you did not cover stays:</p>
+<figure>
+<div class="crt" tabindex="0">
+<pre>****** ********** Top of text **********
+     1 Tent
+     2 Blankets bags
+     3 Lantern
+****** ********** End of text **********</pre>
+</div>
+<figcaption>
+Figure 3-4. Blankets has covered Sleeping, but not the rest of the line
+</figcaption>
+</figure>
+<p>Press the Delete key until “bags” is gone, and then press Enter.</p>
+<p><strong>Make room for more.</strong> Move the cursor to the T of “Tent”. Press the Insert key, and type <kbd>Large</kbd> and a space. The rest of the line moves to the right. Press Insert again to go back to typing over. Then press Enter.</p>
+<figure>
+<div class="crt" tabindex="0">
+<pre>****** ********** Top of text **********
+     1 Large Tent
+     2 Blankets
+     3 Lantern
+****** ********** End of text **********</pre>
+</div>
+<figcaption>
+Figure 3-5. After both changes
+</figcaption>
+</figure>
+</section>
+<section id="s4"><h2>3.4 Work with whole lines</h2>
+<p>A line command is one letter, typed over a line number. The letters are easy to remember: <strong>I</strong>nsert, <strong>D</strong>elete, <strong>R</strong>epeat, <strong>C</strong>opy, <strong>M</strong>ove.</p>
+<h3>Insert lines</h3>
+<ol type="1">
+<li>Type <kbd>i</kbd> over the number of line 2.</li>
+</ol>
+<figure>
+<div class="crt" tabindex="0">
+<pre>****** ********** Top of text **********
+     1 Large Tent
+i    2 Blankets
+     3 Lantern
+****** ********** End of text **********</pre>
+</div>
+<figcaption>
+Figure 3-6. An I over line 2, before you press Enter
+</figcaption>
+</figure>
+<ol start="2" type="1">
+<li>Press Enter. An empty line opens below line 2.</li>
+</ol>
+<figure>
+<div class="crt" tabindex="0">
+<pre>****** ********** Top of text **********
+     1 Large Tent
+     2 Blankets
+......
+     4 Lantern
+****** ********** End of text **********</pre>
+</div>
+<figcaption>
+Figure 3-7. The dots mark the new line
+</figcaption>
+</figure>
+<ol start="3" type="1">
+<li>Type <kbd>Camp stove</kbd> and press Enter. Type <kbd>Matches</kbd> and press Enter. Then press Enter on the empty line to stop.</li>
+</ol>
+<figure>
+<div class="crt" tabindex="0">
+<pre>****** ********** Top of text **********
+     1 Large Tent
+     2 Blankets
+     3 Camp stove
+     4 Matches
+     5 Lantern
+****** ********** End of text **********</pre>
+</div>
+<figcaption>
+Figure 3-8. Two new lines, and the others have moved down
+</figcaption>
+</figure>
+<p>To put something above line 1, type <kbd>i</kbd> over the stars of “Top of text”. Try it: add the title <kbd>CAMPING LIST</kbd>. For an empty line below the title, press the space bar once and then Enter. (An inserted line where you type nothing at all goes away again.) Press Enter once more to stop.</p>
+<figure>
+<div class="crt" tabindex="0">
+<pre>****** ********** Top of text **********
+     1 CAMPING LIST
+     2
+     3 Large Tent
+     4 Blankets
+     5 Camp stove
+     6 Matches
+     7 Lantern
+****** ********** End of text **********</pre>
+</div>
+<figcaption>
+Figure 3-9. A title and an empty line at the top
+</figcaption>
+</figure>
+<h3>Delete a line</h3>
+<p>Type <kbd>d</kbd> over the number of the line, and press Enter. It is summer, so the blankets can stay at home.</p>
+<div class="two"><figure>
+<div class="crt" tabindex="0">
+<pre>****** ********** Top of text **********
+     1 CAMPING LIST
+     2
+     3 Large Tent
+d    4 Blankets
+     5 Camp stove
+     6 Matches
+     7 Lantern
+****** ********** End of text **********</pre>
+</div>
+<figcaption>
+Figure 3-10. Before you press Enter
+</figcaption>
+</figure><figure>
+<div class="crt" tabindex="0">
+<pre>****** ********** Top of text **********
+     1 CAMPING LIST
+     2
+     3 Large Tent
+     4 Camp stove
+     5 Matches
+     6 Lantern
+****** ********** End of text **********</pre>
+</div>
+<figcaption>
+Figure 3-11. After
+</figcaption>
+</figure></div>
+<h3>Repeat a line</h3>
+<p><kbd>r</kbd> makes a second copy, right below the first. That saves typing when two lines are nearly the same. Type <kbd>r</kbd> over the number of “Camp stove” and press Enter. Then type <kbd>Stove fuel</kbd> over the second one, and press Enter.</p>
+<figure>
+<div class="crt" tabindex="0">
+<pre>****** ********** Top of text **********
+     1 CAMPING LIST
+     2
+     3 Large Tent
+     4 Camp stove
+     5 Stove fuel
+     6 Matches
+     7 Lantern
+****** ********** End of text **********</pre>
+</div>
+<figcaption>
+Figure 3-12. The repeated line, with new words typed over it
+</figcaption>
+</figure>
+<h3>Move or copy a line</h3>
+<p>To move or copy, the editor needs to know two things: which line, and where to.</p>
+<ul>
+<li>Type <kbd>m</kbd> over the line to move, or <kbd>c</kbd> over the line to copy.</li>
+<li>Type <kbd>a</kbd> over another line to put it <strong>after</strong> that line, or <kbd>b</kbd> to put it <strong>before</strong>.</li>
+</ul>
+<p>Here the lantern moves to a place after the tent:</p>
+<div class="two"><figure>
+<div class="crt" tabindex="0">
+<pre>****** ********** Top of text **********
+     1 CAMPING LIST
+     2
+a    3 Large Tent
+     4 Camp stove
+     5 Stove fuel
+     6 Matches
+m    7 Lantern
+****** ********** End of text **********</pre>
+</div>
+<figcaption>
+Figure 3-13. M on the line to move, and A on the line it should follow
+</figcaption>
+</figure><figure>
+<div class="crt" tabindex="0">
+<pre>****** ********** Top of text **********
+     1 CAMPING LIST
+     2
+     3 Large Tent
+     4 Lantern
+     5 Camp stove
+     6 Stove fuel
+     7 Matches
+****** ********** End of text **********</pre>
+</div>
+<figcaption>
+Figure 3-14. After you press Enter
+</figcaption>
+</figure></div>
+<p>Copying works the same way, but the line also stays where it was. Type <kbd>c</kbd> over the empty line 2, and <kbd>a</kbd> over line 4. Press Enter, and the list has two groups with a space between them.</p>
+<figure>
+<div class="crt" tabindex="0">
+<pre>****** ********** Top of text **********
+     1 CAMPING LIST
+     2
+     3 Large Tent
+     4 Lantern
+     5
+     6 Camp stove
+     7 Stove fuel
+     8 Matches
+****** ********** End of text **********</pre>
+</div>
+<figcaption>
+Figure 3-15. The empty line, copied after the lantern
+</figcaption>
+</figure>
+<p>The two places may be far apart. Mark one of them, press F8 or F7 to find the other, and mark that. The editor remembers the first one.</p>
+<h3>Many lines at once</h3>
+<p><strong>With a number.</strong> <kbd>d3</kbd> deletes three lines, beginning with this one. <kbd>i5</kbd> opens five empty lines, and <kbd>r10</kbd> repeats a line ten times. <kbd>c4</kbd> and <kbd>m4</kbd> take four lines.</p>
+<p><strong>With a pair.</strong> If you would rather not count, mark the first and the last line with a double letter: <kbd>dd</kbd>, <kbd>rr</kbd>, <kbd>cc</kbd> or <kbd>mm</kbd>. This makes the lines a <strong>block</strong>. Here the kitchen things, with the empty line above them, move to the top of the list:</p>
+<div class="two"><figure>
+<div class="crt" tabindex="0">
+<pre>****** ********** Top of text **********
+a    1 CAMPING LIST
+     2
+     3 Large Tent
+     4 Lantern
+mm   5
+     6 Camp stove
+     7 Stove fuel
+mm   8 Matches
+****** ********** End of text **********</pre>
+</div>
+<figcaption>
+Figure 3-16. MM on the first and the last line of the block, and A where it should go
+</figcaption>
+</figure><figure>
+<div class="crt" tabindex="0">
+<pre>****** ********** Top of text **********
+     1 CAMPING LIST
+     2
+     3 Camp stove
+     4 Stove fuel
+     5 Matches
+     6
+     7 Large Tent
+     8 Lantern
+****** ********** End of text **********</pre>
+</div>
+<figcaption>
+Figure 3-17. The whole block has moved
+</figcaption>
+</figure></div>
+<p>If you change your mind about a line command, type <kbd>reset</kbd> on the <kbd>&gt;</kbd> line and press Enter. The editor forgets the commands that are still waiting. It does not bring back lines that you have deleted.</p>
+</section>
+<section id="s5"><h2>3.5 Move around in a long text</h2>
+<p>A short list fits on one screen, so make something longer to practice on. Press F3 to save your list. Then type <kbd>edit practice</kbd>, and type one line: <kbd>This is a practice line.</kbd> Press Enter twice. Now type <kbd>r60</kbd> over its number and press Enter. You have 61 lines.</p>
+<table>
+
+<thead>
+<tr class="header">
+<th>To go</th>
+<th>Do this</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Down or up one screen</td>
+<td>Press F8 or F7. One line of the old screen stays in view, so that you do not lose your place.</td>
+</tr>
+<tr class="even">
+<td>To the first or the last line</td>
+<td>Type <kbd>top</kbd> or <kbd>bottom</kbd> on the <kbd>&gt;</kbd> line, and press Enter</td>
+</tr>
+<tr class="odd">
+<td>To line 30</td>
+<td>Type <kbd>30</kbd> on the <kbd>&gt;</kbd> line, and press Enter</td>
+</tr>
+<tr class="even">
+<td>To the right, for a long line</td>
+<td>Press F11. F10 goes back.</td>
+</tr>
+</tbody>
+</table>
+<p>A line can hold 80 characters, but only 72 of them fit beside the line numbers. F11 shows columns 9 to 80, and the title line then says “Col 9”.</p>
+<p>When you have tried it all, type <kbd>cancel</kbd> on the <kbd>&gt;</kbd> line. The practice file is not saved.</p>
+</section>
+<section id="s6"><h2>3.6 Find and change words</h2>
+<h3>Find</h3>
+<p>Open your list again with <kbd>edit camping</kbd>. Type <kbd>find stove</kbd> on the <kbd>&gt;</kbd> line, and press Enter. The cursor jumps to the first “stove” that it finds, starting from the first line on your screen. Press F5 for the next one, and F5 again for the one after that. After the last one, the search goes on from the top, and the editor says so:</p>
+<figure>
+<div class="crt" tabindex="0">
+<pre>PED016I FOUND AFTER GOING BACK TO THE TOP
+****** ********** Top of text **********
+     1 CAMPING LIST
+     2
+     3 Camp stove
+     4 Stove fuel
+     5 Matches
+     6
+     7 Large Tent
+     8 Lantern
+****** ********** End of text **********</pre>
+</div>
+<figcaption>
+Figure 3-18. There were only two, so the third search comes back to the first
+</figcaption>
+</figure>
+<p>Capitals make no difference: <kbd>find stove</kbd> finds “Stove”, too. You can also type just <kbd>f stove</kbd>.</p>
+<h3>Change one at a time</h3>
+<ol type="1">
+<li>Type <kbd>change stove burner</kbd> on the <kbd>&gt;</kbd> line, and press Enter. The first “stove” is now “burner”.</li>
+<li>Press F5 to look at the next one. Nothing changes yet.</li>
+<li>Press F6 to change it, or F5 to skip it and look at the one after.</li>
+</ol>
+<p>The new word is typed in exactly as you wrote it, so check the capitals: “Stove fuel” becomes “burner fuel”.</p>
+<h3>Change them all</h3>
+<p>Add the word <kbd>all</kbd>, and every one in the text changes at once. Put quotes around words with a space in them:</p>
+<p><kbd>change burner 'gas burner' all</kbd></p>
+<figure>
+<div class="crt" tabindex="0">
+<pre>PED019I CHANGED      2
+****** ********** Top of text **********
+     1 CAMPING LIST
+     2
+     3 Camp gas burner
+     4 gas burner fuel
+     5 Matches
+     6
+     7 Large Tent
+     8 Lantern
+****** ********** End of text **********</pre>
+</div>
+<figcaption>
+Figure 3-19. The message line says how many were changed
+</figcaption>
+</figure>
+<p>To take a word out, change it to nothing: two quotes with nothing between them. Take out the space after the word as well, by putting it inside the first quotes: <kbd>change 'large ' ''</kbd></p>
+<p><strong>Note:</strong> The editor looks for letters, not for whole words. <kbd>change tent cabin all</kbd> would also turn “content” into “concabin”. Before you use <kbd>all</kbd>, press F5 a few times to see what it will find.</p>
+</section>
+<section id="s7"><h2>3.7 Save and leave</h2>
+<table>
+<thead>
+<tr class="header">
+<th>To</th>
+<th>Do this</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Save and leave</td>
+<td>Press F3, or type <kbd>end</kbd> on the <kbd>&gt;</kbd> line</td>
+</tr>
+<tr class="even">
+<td>Save and go on editing</td>
+<td>Type <kbd>save</kbd> on the <kbd>&gt;</kbd> line</td>
+</tr>
+<tr class="odd">
+<td>Leave without saving</td>
+<td>Type <kbd>cancel</kbd> on the <kbd>&gt;</kbd> line</td>
+</tr>
+</tbody>
+</table>
+<h3>If you made a mess</h3>
+<p>There is no undo, but there are two ways back.</p>
+<p><strong>You want the file as it was.</strong> Type <kbd>cancel</kbd> on the <kbd>&gt;</kbd> line. Then open the file again by its name: <kbd>edit camping</kbd>. You get the text as you last saved it. That is a good reason to type <kbd>save</kbd> before you try something big.</p>
+<p><strong>You did not mean to cancel.</strong> Type <kbd>edit</kbd>, with no name:</p>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; edit camping
+PED006W NOT SAVED. TO GO BACK TO THAT TEXT, TYPE EDIT</pre>
+</div>
+<figcaption>
+Figure 3-20. CANCEL tells you how to get back
+</figcaption>
+</figure>
+<p>Your text comes back, with all the changes you made.</p>
+<p>This works until you edit another file, or until PICO/OS is stopped.</p>
+<h3>If the terminal closes</h3>
+<p>If the terminal window closes while you are editing, the text stays in the memory of PICO/OS. Connect again, log on, and type <kbd>edit</kbd> with no name. If you try to edit something else first, PICO/OS warns you:</p>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; edit notes
+PED003W TEXT NOT SAVED YET. EDIT GOES BACK TO DAVE.CAMPING.TEXT</pre>
+</div>
+<figcaption>
+Figure 3-21. PICO/OS still has a text that was not saved
+</figcaption>
+</figure>
+</section>
+<section id="s8"><h2>3.8 When something goes wrong</h2>
+<p>If the editor does not understand something, it says why on line 2 of the screen, and waits for you to put it right.</p>
+<table>
+
+<thead>
+<tr class="header">
+<th>The message says</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><kbd>PED009E</kbd> NOT AN EDIT COMMAND</td>
+<td>The word on the <kbd>&gt;</kbd> line is not one the editor knows. Commands such as LIST and PRINT work only after you leave it.</td>
+</tr>
+<tr class="even">
+<td><kbd>PED010E</kbd> NOT A LINE COMMAND</td>
+<td>There is a wrong letter on a line number. Type the right one over it, or type <kbd>reset</kbd>.</td>
+</tr>
+<tr class="odd">
+<td><kbd>PED011I</kbd> NOW MARK THE OTHER END OF THE BLOCK</td>
+<td>You typed <kbd>dd</kbd>, <kbd>rr</kbd>, <kbd>cc</kbd> or <kbd>mm</kbd> once. Type it on the last line, too.</td>
+</tr>
+<tr class="even">
+<td><kbd>PED012I</kbd> MARK LINES (C OR M) AND A PLACE (A OR B)</td>
+<td>The editor knows which line but not where to, or the other way around. Mark the missing one.</td>
+</tr>
+<tr class="odd">
+<td><kbd>PED013E</kbd> THAT DOES NOT WORK ON THIS LINE</td>
+<td>“Top of text” takes only <kbd>i</kbd> and <kbd>a</kbd>, and “End of text” only <kbd>b</kbd>.</td>
+</tr>
+<tr class="even">
+<td><kbd>PED014E</kbd> ONE COPY OR MOVE AT A TIME, PLEASE</td>
+<td>Too many lines or places are marked. Type <kbd>reset</kbd> and begin again.</td>
+</tr>
+<tr class="odd">
+<td><kbd>PED015E</kbd> LINES CANNOT MOVE INTO THEMSELVES</td>
+<td>The place you marked is inside the block. Type <kbd>reset</kbd> and choose another place.</td>
+</tr>
+<tr class="even">
+<td><kbd>PED017W</kbd> NOT FOUND</td>
+<td>The text does not have that word.</td>
+</tr>
+<tr class="odd">
+<td><kbd>PED018W</kbd> THE LINE WOULD BECOME TOO LONG</td>
+<td>A line holds 80 characters. Split the line in two first.</td>
+</tr>
+<tr class="even">
+<td><kbd>PUS016E</kbd> ONLY THE CONSOLE CAN CHANGE PICO1 FILES</td>
+<td>You can look at these files but not save them. Leave with <kbd>cancel</kbd>, and make a copy of your own: <kbd>copy pico1.primes.rexx primes.rexx</kbd></td>
+</tr>
+<tr class="odd">
+<td><kbd>PDS016W</kbd> NO TEXT, SO NOTHING WAS SAVED</td>
+<td>You deleted every line. Leave with <kbd>cancel</kbd>. To remove the file itself, type <kbd>delete</kbd> and its name.</td>
+</tr>
+</tbody>
+</table>
+<p>If F3 does not let you leave, look at line 2 of the screen. A line command is probably still waiting. Finish it, or type <kbd>reset</kbd> and press F3 again.</p>
+<p>To learn more about any message, leave the editor and ask: <kbd>explain ped012</kbd>.</p>
+</section>
+<section id="s9"><h2>3.9 Nobody told me that</h2>
+<p><strong>Why does nothing happen while I type?</strong> A 3270 terminal keeps what you type to itself. PICO/OS sees it only when you press Enter or an F key, and then it gets the whole screen at once. In the days of these terminals, one mainframe served hundreds of people, and this kept them from interrupting it with every letter.</p>
+<p><strong>Why did my empty line disappear?</strong> The editor takes an empty new line to mean “I am done typing”. If you want an empty line in your text, press the space bar once in it, and then Enter.</p>
+<p><strong>Does it matter where on the line number I type?</strong> No. <kbd>d</kbd> works on any of the six places. It is easiest to press Tab, which takes you to the first.</p>
+<p><strong>Can I use capitals?</strong> Yes. <kbd>D</kbd> and <kbd>d</kbd> are the same, and so are <kbd>FIND</kbd> and <kbd>find</kbd>. In your text, capitals stay as you typed them.</p>
+<p><strong>Will the numbers be in my file?</strong> No. The editor counts the lines again each time it draws the screen, so they are always 1, 2, 3.</p>
+<p><strong>Why does the other terminal wait?</strong> PICO/OS does one thing at a time. While you are editing, the other terminals and the console have to wait. Press F3 when you go for coffee.</p>
+<p><strong>Is this how it works on a big mainframe?</strong> Very nearly. The editor of ISPF, which many mainframe people use every day, has the same line commands I, D, R, C and M, the same A and B, and the same double letters for a block. F3, F7 and F8 do the same there, too. What you learn here, you can use there.</p>
+</section>
+<section id="s10"><h2>3.10 Quick reference</h2>
+<h3>Keys</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Key</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Enter</td>
+<td>Takes in what you typed</td>
+</tr>
+<tr class="even">
+<td>F1</td>
+<td>Shows the help. Enter goes back to your text.</td>
+</tr>
+<tr class="odd">
+<td>F3</td>
+<td>Saves and leaves</td>
+</tr>
+<tr class="even">
+<td>F5</td>
+<td>Finds the next one</td>
+</tr>
+<tr class="odd">
+<td>F6</td>
+<td>Changes the next one</td>
+</tr>
+<tr class="even">
+<td>F7, F8</td>
+<td>Up, down</td>
+</tr>
+<tr class="odd">
+<td>F10, F11</td>
+<td>Shows columns 1 to 72, or 9 to 80</td>
+</tr>
+<tr class="even">
+<td>F12</td>
+<td>Jumps between the text and the <kbd>&gt;</kbd> line</td>
+</tr>
+</tbody>
+</table>
+<h3>Line commands</h3>
+<table>
+
+<thead>
+<tr class="header">
+<th>Type over a number</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><kbd>i</kbd> <kbd>i5</kbd></td>
+<td>Inserts one line, or five, below this one</td>
+</tr>
+<tr class="even">
+<td><kbd>d</kbd> <kbd>d3</kbd> <kbd>dd</kbd></td>
+<td>Deletes a line, three lines, or a block</td>
+</tr>
+<tr class="odd">
+<td><kbd>r</kbd> <kbd>r10</kbd> <kbd>rr</kbd></td>
+<td>Repeats a line once, ten times, or repeats a block</td>
+</tr>
+<tr class="even">
+<td><kbd>c</kbd> <kbd>c4</kbd> <kbd>cc</kbd></td>
+<td>Copies a line, four lines, or a block</td>
+</tr>
+<tr class="odd">
+<td><kbd>m</kbd> <kbd>m4</kbd> <kbd>mm</kbd></td>
+<td>Moves a line, four lines, or a block</td>
+</tr>
+<tr class="even">
+<td><kbd>a</kbd> <kbd>b</kbd></td>
+<td>The place for a copy or a move: after this line, or before it</td>
+</tr>
+</tbody>
+</table>
+<h3>On the &gt; line</h3>
+<table>
+
+<thead>
+<tr class="header">
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><kbd>find word</kbd></td>
+<td>Finds a word. <kbd>f</kbd> is short for it.</td>
+</tr>
+<tr class="even">
+<td><kbd>change old new</kbd></td>
+<td>Changes the first one it finds. <kbd>c</kbd> is short for it.</td>
+</tr>
+<tr class="odd">
+<td><kbd>change old new all</kbd></td>
+<td>Changes every one</td>
+</tr>
+<tr class="even">
+<td><kbd>top</kbd> <kbd>bottom</kbd> <kbd>30</kbd></td>
+<td>Goes to the first line, the last line, or line 30</td>
+</tr>
+<tr class="odd">
+<td><kbd>save</kbd></td>
+<td>Saves, and stays in the editor</td>
+</tr>
+<tr class="even">
+<td><kbd>end</kbd></td>
+<td>Saves and leaves</td>
+</tr>
+<tr class="odd">
+<td><kbd>cancel</kbd></td>
+<td>Leaves without saving</td>
+</tr>
+<tr class="even">
+<td><kbd>reset</kbd></td>
+<td>Forgets line commands that are still waiting</td>
+</tr>
+<tr class="odd">
+<td><kbd>help</kbd></td>
+<td>The same as F1</td>
+</tr>
+</tbody>
+</table>
+<h3>Limits</h3>
+<table>
+<thead>
+<tr class="header">
+<th>What</th>
+<th>At most</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A line</td>
+<td>80 characters</td>
+</tr>
+<tr class="even">
+<td>A text</td>
+<td>10,000 lines</td>
+</tr>
+<tr class="odd">
+<td>A file</td>
+<td>32,768 bytes. Each line takes its length plus one.</td>
+</tr>
+<tr class="even">
+<td>Words to find or change</td>
+<td>40 characters</td>
+</tr>
+</tbody>
+</table>
+</section>
+</main>
+<footer><p>PICO/OS User&rsquo;s Guide</p><p>Chapter 3. The Editor</p><p><a href="index.html">PICO/OS website</a></p><p><a href="#cover">Back to the cover</a></p></footer></body></html>
