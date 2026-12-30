@@ -2,7 +2,7 @@
 
 `index.html`, `style.css`, `tips.js` (the quick explainers) and the drawings in `images` are the PICO/OS website. It is one plain page, with nothing to build: change the text in `index.html` and that is all. To look at it on your PC, double-click `index.html`.
 
-`rexx.html` is the PICO/OS REXX Guide. Do not change it by hand: change `manual/rexx/guide.md`, and run `manual/rexx/build.py`.
+`rexx.html` is the PICO/OS REXX Guide. Do not change it by hand: change `manual/rexx/guide.md`, and run `manual/rexx/build.py`. In the same way, `editor.html` is made in `manual/editor`.
 
 ## Inside the disk
 
