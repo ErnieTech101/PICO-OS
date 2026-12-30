@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PICO/OS REXX Guide</title>
+<meta name="description" content="A beginner's guide to REXX, the programming language of PICO/OS, with short programs and their real output.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;700&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+nav { gap: 5px; padding: 12px 0; }
+nav a { padding: 4px 8px; font-size: 13px; }
+header { grid-template-rows: auto 1fr auto; }
+.logo a { color: #fff; text-decoration: none; }
+.title { align-self: center; }
+section > p, section > ol, section > ul { max-width: 72ch; }
+section > ol, section > ul { padding-left: 26px; margin: 0 0 14px; }
+section li { padding: 0 0 8px 4px; }
+section li p { margin: 0; }
+ol > li::marker { font: 700 17px var(--sans); }
+.lead { padding-top: 72px; }
+.code { width: fit-content; min-width: min(100%, 460px); max-width: 100%; margin: 14px 0 18px; }
+figure { margin: 18px 0 28px; }
+figure .crt { margin: 0; min-width: min(100%, 460px); }
+.paper { border: 2px solid; padding: 20px; overflow-x: auto; width: fit-content; max-width: 100%; }
+.paper pre { font-size: 12px; }
+figcaption { font-style: italic; margin-top: 10px; }
+.draw svg { display: block; width: 100%; max-width: 680px; }
+table { width: auto; min-width: min(100%, 560px); max-width: 960px; }
+th { font: 700 16px var(--sans); text-align: left; border: 1px solid; padding: 7px 10px; background: #000; color: #fff; }
+td { overflow-wrap: break-word; }
+@media (max-width: 520px) { td kbd { overflow-wrap: anywhere; } }
+@media (min-width: 821px) and (max-height: 640px) { nav a { font-size: 11px; padding: 1px 8px; } nav { gap: 3px; } }
+@media (max-width: 820px) { nav { gap: 6px; padding: 6px; } nav a { padding: 8px 10px; } }
+@media print { .crt { background: #fff; color: #000; border: 1px solid; } section { padding-top: 30px; } figure, tr, .code { break-inside: avoid; } h2, h3 { break-after: avoid; } }
+</style></head><body>
+<nav aria-label="Sections"><a href="#s1">1 Start</a><a href="#s2">2 Talk</a><a href="#s3">3 Remember</a><a href="#s4">4 Calculate</a><a href="#s5">5 Decide</a><a href="#s6">6 Repeat</a><a href="#s7">7 Lists</a><a href="#s8">8 Text</a><a href="#s9">9 Parts</a><a href="#s10">10 Command</a><a href="#s11">11 Trouble</a><a href="#s12">12 Quiz</a><a href="#s13">13 Compare</a><a href="#s14">14 Summary</a></nav>
+<header id="cover"><p class="logo"><a href="index.html">PICO/OS</a></p><p class="file">Systems Reference Library</p>
+<div class="title"><h1>PICO/OS REXX Guide</h1><p>Programs of your own, from the first line</p></div>
+<p class="version">Version 1.0</p></header>
+<main><div class="front lead"><div><h2>About this guide</h2><p>REXX is a programming language made to be easy to read and easy to write. Mike Cowlishaw began it at IBM in 1979, and people still use it on mainframes every day. PICO/OS has a small REXX of its own. This guide teaches you that one from the beginning, and you need no experience with programming.</p>
+<p>Every program in this guide was run on PICO/OS 1.0, and the screens show what it answered. Type the programs in as you read, because that is the fastest way to learn. If you already know REXX, begin with section 13, which lists the differences.</p>
+<p>You need a 3270 terminal, and you must be logged on. The screens here come from the user GUEST. Your own file names begin with your own user name.</p>
+</div>
+<div><h2>Contents</h2><ol class="contents"><li><a href="#s1"><b>Your first program</b><i></i>1</a></li><li><a href="#s2"><b>Talking and listening</b><i></i>2</a></li><li><a href="#s3"><b>Remembering: variables</b><i></i>3</a></li><li><a href="#s4"><b>Calculating</b><i></i>4</a></li><li><a href="#s5"><b>Deciding</b><i></i>5</a></li><li><a href="#s6"><b>Repeating</b><i></i>6</a></li><li><a href="#s7"><b>Lists</b><i></i>7</a></li><li><a href="#s8"><b>Working with text</b><i></i>8</a></li><li><a href="#s9"><b>Parts of a program</b><i></i>9</a></li><li><a href="#s10"><b>Commanding PICO/OS</b><i></i>10</a></li><li><a href="#s11"><b>When something goes wrong</b><i></i>11</a></li><li><a href="#s12"><b>All together: a quiz</b><i></i>12</a></li><li><a href="#s13"><b>If you already know REXX</b><i></i>13</a></li><li><a href="#s14"><b>Quick reference</b><i></i>14</a></li></ol></div></div>
+<section id="s1"><h2>1 Your first program</h2>
+<ol type="1">
+<li>Type <kbd>edit hi.rexx</kbd> and press Enter. The <kbd>.rexx</kbd> at the end matters: it tells PICO/OS that the file is a REXX program.</li>
+<li>Type these lines, with Enter after each one:</li>
+</ol>
+<div class="code" tabindex="0"><pre>/* HI: says hello */
+SAY &#39;What is your name?&#39;
+PULL name
+SAY &#39;Hello,&#39; name</pre></div>
+<ol start="3" type="1">
+<li>Press Enter once more on the empty line, and then F3 to save.</li>
+<li>Type <kbd>rexx hi</kbd> and press Enter. When the program asks, type your name.</li>
+</ol>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; rexx hi
+What is your name?
+: Anna
+Hello, ANNA</pre>
+</div>
+<figcaption>
+Figure 1-1. Your first program. The line that begins with a colon is what you typed.
+</figcaption>
+</figure>
+<p>The program answers in capitals because <kbd>PULL</kbd> changes what you type. Section 2 shows how to prevent that.</p>
+<p>That is all there is to it: write it with EDIT, and run it with REXX. To change the program, type <kbd>edit hi.rexx</kbd> again.</p>
+<figure class="draw">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 246" role="img" aria-label="The parts of the program HI: a comment, a text, an instruction and a variable">
+<rect width="600" height="246" fill="#fff"/><rect x="20" y="30" width="370" height="196" fill="none" stroke="#000" stroke-width="2"/><text x="40" y="70" textLength="204" font-family="IBM Plex Mono,Consolas,monospace" font-size="17" font-weight="700" xml:space="preserve">/* HI: says hello */</text><text x="40" y="112" textLength="245" font-family="IBM Plex Mono,Consolas,monospace" font-size="17" font-weight="700" xml:space="preserve">SAY 'What is your name?'</text><text x="40" y="154" textLength="92" font-family="IBM Plex Mono,Consolas,monospace" font-size="17" font-weight="700" xml:space="preserve">PULL name</text><text x="40" y="196" textLength="173" font-family="IBM Plex Mono,Consolas,monospace" font-size="17" font-weight="700" xml:space="preserve">SAY 'Hello,' name</text><path d="M40 75v6H244v-6M142 81V89H470" fill="none" stroke="#000"/><text x="480" y="94" font-family="Helvetica,Arial,sans-serif" font-size="16" font-weight="700">Comment</text><path d="M81 117v6H285v-6M183 123V131H470" fill="none" stroke="#000"/><text x="480" y="136" font-family="Helvetica,Arial,sans-serif" font-size="16" font-weight="700">Text</text><path d="M40 159v6H81v-6M60 165V173H470" fill="none" stroke="#000"/><text x="480" y="178" font-family="Helvetica,Arial,sans-serif" font-size="16" font-weight="700">Instruction</text><path d="M173 201v6H213v-6M193 207V215H470" fill="none" stroke="#000"/><text x="480" y="220" font-family="Helvetica,Arial,sans-serif" font-size="16" font-weight="700">Variable</text>
+</svg>
+<figcaption>
+Figure 1-2. The parts of the program
+</figcaption>
+</figure>
+<table>
+
+<thead>
+<tr class="header">
+<th>Part</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Comment</td>
+<td>Anything between <kbd>/*</kbd> and <kbd>*/</kbd> is a note for people. REXX skips it.</td>
+</tr>
+<tr class="even">
+<td>Instruction</td>
+<td>The first word says what to do. <kbd>SAY</kbd> shows a line, and <kbd>PULL</kbd> reads one.</td>
+</tr>
+<tr class="odd">
+<td>Text</td>
+<td>Words between quotes are shown exactly as you typed them</td>
+</tr>
+<tr class="even">
+<td>Variable</td>
+<td>A name that you made up. It stands for a value, here for what was typed.</td>
+</tr>
+</tbody>
+</table>
+<p>Three rules will save you trouble:</p>
+<ul>
+<li><strong>Capitals make no difference</strong>, except between quotes. <kbd>SAY</kbd>, <kbd>say</kbd> and <kbd>Say</kbd> are the same. This guide writes the words of REXX in capitals, and the names you choose in small letters.</li>
+<li><strong>One instruction goes on one line.</strong> For a long one, end the line with a comma and go on in the next line. For two short ones on a line, put a semicolon between them.</li>
+<li><strong>Text needs quotes</strong>, single or double, on both ends. For an apostrophe in the text, use double quotes: <kbd>"It's me"</kbd>.</li>
+</ul>
+<p><strong>Note:</strong> Three programs come with PICO/OS: <kbd>rexx hello</kbd>, <kbd>rexx primes</kbd> and <kbd>rexx letter</kbd>. To read one, type <kbd>show pico1.primes.rexx</kbd>. REXX looks for a program of your own first, and then for one of the system.</p>
+<p><strong>Note:</strong> You can also write a program on your PC. Save it as <kbd>hi.rexx</kbd> in the folder <kbd>system</kbd>. In the Hercules window, type <kbd>devinit 000c hi.rexx ascii</kbd>, and then <kbd>/load guest.hi.rexx</kbd>, with your own user name in place of <kbd>guest</kbd>. To run a program in that window, type <kbd>/rexx hi</kbd>, and begin your answers with a slash, too.</p>
+</section>
+<section id="s2"><h2>2 Talking and listening</h2>
+<h3>SAY shows a line</h3>
+<p>After <kbd>SAY</kbd> comes what you want to show. Put several things after each other, and REXX joins them with one blank between them. If a quote touches the name, there is no blank:</p>
+<div class="code" tabindex="0"><pre>/* JOINS: how texts are put together */
+animal = &#39;cat&#39;
+SAY &#39;One&#39; animal
+SAY &#39;Two&#39; animal&#39;s&#39;
+SAY &#39;Three&#39; animal || &#39;s&#39;</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; rexx joins
+One cat
+Two cats
+Three cats</pre>
+</div>
+<figcaption>
+Figure 2-1. A blank between the parts gives one blank. No blank, or two bars, gives none.
+</figcaption>
+</figure>
+<p>Look at the last line of the program. The two bars <kbd>||</kbd> join two texts without a blank, even though there are blanks around the bars.</p>
+<p><kbd>SAY</kbd> by itself shows an empty line.</p>
+<h3>PULL reads a line</h3>
+<p><kbd>PULL name</kbd> waits until somebody types a line, and puts it in <kbd>name</kbd>. It changes the letters to capitals, which makes answers easy to compare: YES, Yes and yes all become YES. To keep the letters as they were typed, use <kbd>PARSE PULL</kbd>:</p>
+<div class="code" tabindex="0"><pre>/* NAMES: read two names from one line */
+SAY &#39;Type your first name and your last name.&#39;
+PARSE PULL first last
+SAY &#39;Good evening,&#39; first&#39;.&#39;
+SAY &#39;In a phone book you are&#39; last&#39;,&#39; first&#39;.&#39;</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; rexx names
+Type your first name and your last name.
+: Grace Hopper
+Good evening, Grace.
+In a phone book you are Hopper, Grace.</pre>
+</div>
+<figcaption>
+Figure 2-2. One line, taken apart into two variables
+</figcaption>
+</figure>
+<p>With several names after <kbd>PULL</kbd>, each one gets a word, and the last one gets all that is left. A period in place of a name throws a word away: <kbd>PULL . second .</kbd> keeps only the second word.</p>
+<h3>ARG takes what came after the name</h3>
+<p>A program can also get its text at the start. <kbd>ARG</kbd> works just like <kbd>PULL</kbd>, but it takes the words that were typed after the program's name:</p>
+<div class="code" tabindex="0"><pre>/* GREET: rexx greet Anna */
+PARSE ARG who
+IF who = &#39;&#39; THEN who = &#39;stranger&#39;
+SAY &#39;Hello,&#39; who</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; rexx greet Anna
+Hello, Anna</pre>
+</div>
+<figcaption>
+Figure 2-3. The word after the name goes to the program
+</figcaption>
+</figure>
+<p><kbd>ARG who</kbd> gives you capitals, and <kbd>PARSE ARG who</kbd> leaves the letters alone.</p>
+<h3>PRINT writes on paper</h3>
+<p><kbd>PRINT</kbd> works like <kbd>SAY</kbd>, but the line goes to the 1403 printer. The paper comes out when the program ends. You find it in the file <kbd>printer.txt</kbd>, in the folder <kbd>printer</kbd> on your PC. Section 6 has an example.</p>
+<p><strong>Note:</strong> <kbd>PRINT</kbd> is an invention of PICO/OS. Other REXXes do not have it.</p>
+</section>
+<section id="s3"><h2>3 Remembering: variables</h2>
+<p>A variable is a name with a value. The equal sign gives it one, and you can give it a new one at any time:</p>
+<div class="code" tabindex="0"><pre>/* COUNT: a variable can change */
+apples = 3
+SAY &#39;I have&#39; apples &#39;apples.&#39;
+apples = apples + 2
+SAY &#39;Now I have&#39; apples &#39;apples.&#39;
+SAY &#39;I have&#39; pears &#39;pears.&#39;</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; rexx count
+I have 3 apples.
+Now I have 5 apples.
+I have PEARS pears.</pre>
+</div>
+<figcaption>
+Figure 3-1. Nobody gave a value to pears
+</figcaption>
+</figure>
+<p>Read <kbd>apples = apples + 2</kbd> from right to left: take the value of apples, add 2, and keep the result as the new value of apples.</p>
+<p>The last line shows something typical of REXX. A variable that has no value yet stands for its own name, in capitals. If you see a word in capitals where you expected something else, you probably forgot to give it a value, or typed the name differently.</p>
+<p>A name can have up to 50 characters. Use letters, digits and <kbd>_ ! ? # @ $</kbd>, but begin with a letter. There are no types to declare: a value is always a text, and if that text looks like a number, you can calculate with it.</p>
+</section>
+<section id="s4"><h2>4 Calculating</h2>
+<table>
+<thead>
+<tr class="header">
+<th>You write</th>
+<th>You get</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><kbd>7 + 2</kbd></td>
+<td><kbd>9</kbd></td>
+<td>Adds</td>
+</tr>
+<tr class="even">
+<td><kbd>7 - 2</kbd></td>
+<td><kbd>5</kbd></td>
+<td>Subtracts</td>
+</tr>
+<tr class="odd">
+<td><kbd>7 * 2</kbd></td>
+<td><kbd>14</kbd></td>
+<td>Multiplies</td>
+</tr>
+<tr class="even">
+<td><kbd>7 / 2</kbd></td>
+<td><kbd>3.5</kbd></td>
+<td>Divides</td>
+</tr>
+<tr class="odd">
+<td><kbd>7 % 2</kbd></td>
+<td><kbd>3</kbd></td>
+<td>Divides, and drops what is left over</td>
+</tr>
+<tr class="even">
+<td><kbd>7 // 2</kbd></td>
+<td><kbd>1</kbd></td>
+<td>Gives only what is left over</td>
+</tr>
+<tr class="odd">
+<td><kbd>7 ** 2</kbd></td>
+<td><kbd>49</kbd></td>
+<td>Raises to a power: 7 times 7</td>
+</tr>
+<tr class="even">
+<td><kbd>(7 + 2) * 3</kbd></td>
+<td><kbd>27</kbd></td>
+<td>Does the part in parentheses first</td>
+</tr>
+<tr class="odd">
+<td><kbd>7 + 2 * 3</kbd></td>
+<td><kbd>13</kbd></td>
+<td>Multiplying goes before adding, as in school</td>
+</tr>
+</tbody>
+</table>
+<p>Here is a program that does something useful with that:</p>
+<div class="code" tabindex="0"><pre>/* TEMP: Celsius to Fahrenheit. Try:  rexx temp 21 */
+ARG c
+IF DATATYPE(c) \= &#39;NUM&#39; THEN DO
+   SAY &#39;Type a number after the name, like:  rexx temp 21&#39;
+   EXIT 8
+END
+f = c * 9 / 5 + 32
+SAY c &#39;degrees Celsius is&#39; f &#39;degrees Fahrenheit.&#39;</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; rexx temp 21
+21 degrees Celsius is 69.8 degrees Fahrenheit.</pre>
+</div>
+<figcaption>
+Figure 4-1. With a number
+</figcaption>
+</figure>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; rexx temp warm
+Type a number after the name, like:  rexx temp 21
+PCR008I RETURN CODE       8</pre>
+</div>
+<figcaption>
+Figure 4-2. With something else. The program checks first, and ends with return code 8.
+</figcaption>
+</figure>
+<p><kbd>DATATYPE(c)</kbd> tells whether the value is a number, and <kbd>\=</kbd> means "is not equal to". <kbd>EXIT</kbd> ends the program, and the 8 after it is a return code. By custom, 0 means that all went well and 8 means that it did not.</p>
+<p>A number can have up to 15 digits. The result of a division is rounded to 9 digits, so <kbd>1 / 3</kbd> is <kbd>0.333333333</kbd>. To cut off digits after the point, use <kbd>TRUNC</kbd>: <kbd>TRUNC(2 / 3, 2)</kbd> is <kbd>0.66</kbd>.</p>
+</section>
+<section id="s5"><h2>5 Deciding</h2>
+<h3>IF, THEN and ELSE</h3>
+<div class="code" tabindex="0"><pre>/* AGE: may you drive? */
+SAY &#39;How old are you?&#39;
+PULL age
+IF age &gt;= 16 THEN
+   SAY &#39;You can learn to drive.&#39;
+ELSE DO
+   wait = 16 - age
+   SAY &#39;Not yet. Years to go:&#39; wait
+END</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; rexx age
+How old are you?
+: 12
+Not yet. Years to go: 4</pre>
+</div>
+<figcaption>
+Figure 5-1. The part after ELSE has two instructions, so they are between DO and END
+</figcaption>
+</figure>
+<p>After <kbd>THEN</kbd> and after <kbd>ELSE</kbd> there is room for one instruction. If you need more, put them between <kbd>DO</kbd> and <kbd>END</kbd>.</p>
+<table>
+<thead>
+<tr class="header">
+<th>You write</th>
+<th>It means</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><kbd>a = b</kbd></td>
+<td>Equal. Capitals count, but blanks at the ends do not.</td>
+</tr>
+<tr class="even">
+<td><kbd>a \= b</kbd></td>
+<td>Not equal. <kbd>a &lt;&gt; b</kbd> is the same.</td>
+</tr>
+<tr class="odd">
+<td><kbd>a &gt; b</kbd> and <kbd>a &lt; b</kbd></td>
+<td>Greater, less</td>
+</tr>
+<tr class="even">
+<td><kbd>a &gt;= b</kbd> and <kbd>a &lt;= b</kbd></td>
+<td>At least, at most</td>
+</tr>
+<tr class="odd">
+<td><kbd>a == b</kbd></td>
+<td>Exactly the same text, with the same blanks</td>
+</tr>
+<tr class="even">
+<td><kbd>x &amp; y</kbd></td>
+<td>Both are true</td>
+</tr>
+<tr class="odd">
+<td><kbd>x | y</kbd></td>
+<td>At least one is true</td>
+</tr>
+<tr class="even">
+<td><kbd>\x</kbd></td>
+<td>Not true. <kbd>\(a = b)</kbd> is the same as <kbd>a \= b</kbd>.</td>
+</tr>
+</tbody>
+</table>
+<p>A comparison has a value, too: 1 if it is true, and 0 if it is false. So a program can keep the answer, as in <kbd>adult = (age &gt;= 18)</kbd>, and later ask <kbd>IF adult THEN</kbd>.</p>
+<p><strong>Note:</strong> Put <kbd>ELSE</kbd> on a line of its own. After <kbd>SAY 'yes' ELSE SAY 'no'</kbd> on one line, REXX takes the word ELSE as something more to say. If it must be one line, put a semicolon before <kbd>ELSE</kbd>.</p>
+<h3>SELECT, for more than two ways</h3>
+<p><kbd>SELECT</kbd> goes through the list from the top, and does the first one that is true. If none is, it does what comes after <kbd>OTHERWISE</kbd>:</p>
+<div class="code" tabindex="0"><pre>/* SIZES: rexx sizes 250 */
+ARG lines
+SELECT
+   WHEN lines &lt; 50   THEN SAY &#39;A small program&#39;
+   WHEN lines &lt; 500  THEN SAY &#39;A good size&#39;
+   OTHERWISE
+      SAY &#39;That is a big one.&#39;
+      SAY &#39;Can you cut it in two?&#39;
+END</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; rexx sizes 250
+A good size</pre>
+</div>
+<figcaption>
+Figure 5-2. The second WHEN is the first one that is true
+</figcaption>
+</figure>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; rexx sizes 900
+That is a big one.
+Can you cut it in two?</pre>
+</div>
+<figcaption>
+Figure 5-3. OTHERWISE can have several instructions, without DO
+</figcaption>
+</figure>
+</section>
+<section id="s6"><h2>6 Repeating</h2>
+<p>Everything between <kbd>DO</kbd> and <kbd>END</kbd> can be done again and again. What you write after <kbd>DO</kbd> says how often:</p>
+<table>
+
+<thead>
+<tr class="header">
+<th>You write</th>
+<th>How often</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><kbd>DO 10</kbd></td>
+<td>Ten times</td>
+</tr>
+<tr class="even">
+<td><kbd>DO i = 1 TO 10</kbd></td>
+<td>Ten times, and <kbd>i</kbd> counts: 1, 2, 3 and so on</td>
+</tr>
+<tr class="odd">
+<td><kbd>DO i = 10 TO 1 BY -1</kbd></td>
+<td>The same, but counting down</td>
+</tr>
+<tr class="even">
+<td><kbd>DO WHILE money &gt; 0</kbd></td>
+<td>As long as it is true. REXX looks before each round.</td>
+</tr>
+<tr class="odd">
+<td><kbd>DO UNTIL answer = 'YES'</kbd></td>
+<td>Until it is true. REXX looks after each round, so there is always at least one.</td>
+</tr>
+<tr class="even">
+<td><kbd>DO FOREVER</kbd></td>
+<td>Until something inside says <kbd>LEAVE</kbd></td>
+</tr>
+</tbody>
+</table>
+<div class="code" tabindex="0"><pre>/* LAUNCH: a countdown */
+DO i = 5 TO 1 BY -1
+   SAY i
+END
+SAY &#39;Lift-off!&#39;</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; rexx launch
+5
+4
+3
+2
+1
+Lift-off!</pre>
+</div>
+<figcaption>
+Figure 6-1. A loop that counts down
+</figcaption>
+</figure>
+<p><kbd>LEAVE</kbd> ends the loop at once, and the program goes on after <kbd>END</kbd>. <kbd>ITERATE</kbd> skips the rest of this round, and begins the next one.</p>
+<div class="code" tabindex="0"><pre>/* ADDER: adds up what you type */
+total = 0
+SAY &#39;Type numbers. An empty line ends it.&#39;
+DO FOREVER
+   PULL n
+   IF n = &#39;&#39; THEN LEAVE
+   IF DATATYPE(n) \= &#39;NUM&#39; THEN DO
+      SAY &#39;That is not a number.&#39;
+      ITERATE
+   END
+   total = total + n
+END
+SAY &#39;Together:&#39; total</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; rexx adder
+Type numbers. An empty line ends it.
+: 12
+: six
+That is not a number.
+: 30.5
+:
+Together: 42.5</pre>
+</div>
+<figcaption>
+Figure 6-2. LEAVE and ITERATE at work
+</figcaption>
+</figure>
+<p>A loop can be inside another one. This program prints a table of ten rows. For each row, the inner loop makes ten numbers:</p>
+<div class="code" tabindex="0"><pre>/* TABLE: prints a multiplication table */
+DO row = 1 TO 10
+   line = &#39;&#39;
+   DO col = 1 TO 10
+      line = line RIGHT(row * col, 4)
+   END
+   PRINT line
+END
+SAY &#39;Look at the printer.&#39;</pre></div>
+<figure>
+<div class="paper" tabindex="0">
+<pre>PICO/OS   GUEST.TABLE.REXX                                                                          2026-12-29  23:45     PAGE     1
+
+    1    2    3    4    5    6    7    8    9   10
+    2    4    6    8   10   12   14   16   18   20
+    3    6    9   12   15   18   21   24   27   30
+    4    8   12   16   20   24   28   32   36   40
+    5   10   15   20   25   30   35   40   45   50
+    6   12   18   24   30   36   42   48   54   60
+    7   14   21   28   35   42   49   56   63   70
+    8   16   24   32   40   48   56   64   72   80
+    9   18   27   36   45   54   63   72   81   90
+   10   20   30   40   50   60   70   80   90  100</pre>
+</div>
+<figcaption>
+Figure 6-3. The paper in the printer. PICO/OS adds the heading.
+</figcaption>
+</figure>
+<p><kbd>RIGHT(x, 4)</kbd> makes the number four places wide, so that the columns line up.</p>
+<p><strong>If a loop never ends:</strong> wait a second, and press F3. That stops the program.</p>
+</section>
+<section id="s7"><h2>7 Lists</h2>
+<p>A list keeps many values under one name. Put a period and a number after the name: <kbd>item.1</kbd> is the first, <kbd>item.2</kbd> the second. The number can be a variable, and that makes lists useful:</p>
+<div class="code" tabindex="0"><pre>/* PACK: make a list, and show it */
+count = 0
+SAY &#39;What are you taking along? An empty line ends it.&#39;
+DO FOREVER
+   PARSE PULL thing
+   IF thing = &#39;&#39; THEN LEAVE
+   count = count + 1
+   item.count = thing
+END
+SAY &#39;You have&#39; count &#39;things:&#39;
+DO i = 1 TO count
+   SAY RIGHT(i, 3)&#39;.&#39; item.i
+END</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; rexx pack
+What are you taking along? An empty line ends it.
+: Tent
+: Lantern
+: Matches
+:
+You have 3 things:
+  1. Tent
+  2. Lantern
+  3. Matches</pre>
+</div>
+<figcaption>
+Figure 7-1. Three things in a list
+</figcaption>
+</figure>
+<p>When <kbd>count</kbd> is 2, <kbd>item.count</kbd> means <kbd>item.2</kbd>. The program has to count for itself, because REXX does not know how long a list is.</p>
+<p>What follows the period need not be a number. After <kbd>who = 'ANNA'</kbd>, the name <kbd>phone.who</kbd> means <kbd>phone.ANNA</kbd>. In this way you can look things up by name.</p>
+<p><kbd>score. = 0</kbd>, with a period and nothing after it, gives every member of the list the value 0, also those that you have not used yet.</p>
+</section>
+<section id="s8"><h2>8 Working with text</h2>
+<h3>Functions</h3>
+<p>A function takes something and gives something back. Its name has a <kbd>(</kbd> right after it, without a blank. You can use one wherever a value can stand:</p>
+<table>
+
+<thead>
+<tr class="header">
+<th>You write</th>
+<th>You get</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><kbd>LENGTH('mainframe')</kbd></td>
+<td><kbd>9</kbd></td>
+<td>Counts the characters</td>
+</tr>
+<tr class="even">
+<td><kbd>UPPER('Tape 7')</kbd></td>
+<td><kbd>TAPE 7</kbd></td>
+<td>Changes to capitals</td>
+</tr>
+<tr class="odd">
+<td><kbd>LEFT('mainframe', 4)</kbd></td>
+<td><kbd>main</kbd></td>
+<td>Takes characters from the left</td>
+</tr>
+<tr class="even">
+<td><kbd>RIGHT('mainframe', 5)</kbd></td>
+<td><kbd>frame</kbd></td>
+<td>Takes characters from the right</td>
+</tr>
+<tr class="odd">
+<td><kbd>SUBSTR('mainframe', 5, 3)</kbd></td>
+<td><kbd>fra</kbd></td>
+<td>Takes 3 characters, beginning at the 5th</td>
+</tr>
+<tr class="even">
+<td><kbd>POS('frame', 'mainframe')</kbd></td>
+<td><kbd>5</kbd></td>
+<td>Tells where a text begins in another, or 0</td>
+</tr>
+<tr class="odd">
+<td><kbd>WORDS('one two three')</kbd></td>
+<td><kbd>3</kbd></td>
+<td>Counts the words</td>
+</tr>
+<tr class="even">
+<td><kbd>WORD('one two three', 2)</kbd></td>
+<td><kbd>two</kbd></td>
+<td>Takes one word</td>
+</tr>
+<tr class="odd">
+<td><kbd>STRIP('  tape  ')</kbd></td>
+<td><kbd>tape</kbd></td>
+<td>Takes the blanks off both ends</td>
+</tr>
+<tr class="even">
+<td><kbd>COPIES('=', 8)</kbd></td>
+<td><kbd>========</kbd></td>
+<td>Repeats a text</td>
+</tr>
+<tr class="odd">
+<td><kbd>REVERSE('disk')</kbd></td>
+<td><kbd>ksid</kbd></td>
+<td>Turns a text around</td>
+</tr>
+</tbody>
+</table>
+<p>Functions can be inside each other. This one draws a box around a text:</p>
+<div class="code" tabindex="0"><pre>/* BOX: rexx box any text */
+PARSE ARG text
+line = COPIES(&#39;*&#39;, LENGTH(text) + 4)
+SAY line
+SAY &#39;*&#39; text &#39;*&#39;
+SAY line</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; rexx box PICO/OS says hello
+**********************
+* PICO/OS says hello *
+**********************</pre>
+</div>
+<figcaption>
+Figure 8-1. The box is always as wide as it must be
+</figcaption>
+</figure>
+<h3>PARSE VAR takes a text apart</h3>
+<p><kbd>PARSE VAR text first rest</kbd> puts the first word of <kbd>text</kbd> in <kbd>first</kbd>, and what is left in <kbd>rest</kbd>. If you put what is left back in <kbd>text</kbd>, you can go through a text word by word:</p>
+<div class="code" tabindex="0"><pre>/* LONGEST: find the longest word in a line */
+SAY &#39;Type a line.&#39;
+PARSE PULL text
+longest = &#39;&#39;
+DO WHILE text \= &#39;&#39;
+   PARSE VAR text word text
+   IF LENGTH(word) &gt; LENGTH(longest) THEN longest = word
+END
+SAY &#39;The longest word is&#39; longest&#39;.&#39;</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; rexx longest
+Type a line.
+: The operator mounted another tape
+The longest word is operator.</pre>
+</div>
+<figcaption>
+Figure 8-2. Each round takes one word off the front, until nothing is left
+</figcaption>
+</figure>
+</section>
+<section id="s9"><h2>9 Parts of a program</h2>
+<p>When a program grows, give each part a name. <kbd>CALL cheer</kbd> goes to the line <kbd>cheer:</kbd>, does what is there, and comes back at <kbd>RETURN</kbd>:</p>
+<div class="code" tabindex="0"><pre>/* PARTY: the same part, used twice */
+who = &#39;Anna&#39;
+CALL cheer
+who = &#39;Fred&#39;
+CALL cheer
+SAY &#39;That was all.&#39;
+EXIT
+
+cheer:
+   DO 2
+      SAY &#39;Hip hip&#39;
+   END
+   SAY &#39;Hooray for&#39; who&#39;!&#39;
+RETURN</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; rexx party
+Hip hip
+Hip hip
+Hooray for Anna!
+Hip hip
+Hip hip
+Hooray for Fred!
+That was all.</pre>
+</div>
+<figcaption>
+Figure 9-1. One part, called two times
+</figcaption>
+</figure>
+<ul>
+<li>The name with the colon is called a <strong>label</strong>.</li>
+<li><strong>Put <kbd>EXIT</kbd> before the first label.</strong> Without it, the program walks on into the part below, although nobody called it.</li>
+<li>A part shares all variables with the rest of the program. To give it something, set a variable first, as <kbd>who</kbd> does here. It can leave its answer in a variable, too.</li>
+</ul>
+</section>
+<section id="s10"><h2>10 Commanding PICO/OS</h2>
+<h3>Commands in a program</h3>
+<p>A line that is not a REXX instruction goes to PICO/OS as a command. Put it in quotes. Afterward, the variable <kbd>RC</kbd> has the return code: 0 if it went well, 4 after a warning, and 8 after an error.</p>
+<div class="code" tabindex="0"><pre>/* BACKUP: rexx backup notes */
+ARG name
+IF name = &#39;&#39; THEN DO
+   SAY &#39;Which file? Type it after the name.&#39;
+   EXIT 8
+END
+&#39;COPY&#39; name name&#39;OLD&#39;
+IF RC = 0 THEN SAY &#39;Your copy is safe.&#39;
+ELSE SAY &#39;There is no copy. The return code is&#39; RC
+EXIT RC</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; rexx backup notes
+PDS044I COPIED. THE NEW FILE IS GUEST.NOTESOLD.TEXT
+Your copy is safe.</pre>
+</div>
+<figcaption>
+Figure 10-1. The first line of the answer comes from COPY, and the second from the program
+</figcaption>
+</figure>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; rexx backup nothing
+PDS010E THERE IS NO FILE GUEST.NOTHING.TEXT
+There is no copy. The return code is 8
+PCR008I RETURN CODE       8</pre>
+</div>
+<figcaption>
+Figure 10-2. The same program, with a file that does not exist
+</figcaption>
+</figure>
+<p><kbd>name</kbd> is outside the quotes because it is a variable. REXX puts its value in first, and then sends the whole line to PICO/OS: here, <kbd>COPY NOTES NOTESOLD</kbd>. If you run it a second time, COPY refuses, because there is a file NOTESOLD already.</p>
+<ul>
+<li>Quotes prevent surprises. <kbd>'PRINT NOTES'</kbd> is the command that prints a file, but <kbd>PRINT notes</kbd> is the REXX instruction that prints one line.</li>
+<li>A program can start another one: <kbd>'REXX HI'</kbd>. Counting the first, five programs can be inside each other. They do not share their variables.</li>
+<li>These commands do not work in a program: <kbd>SUBMIT</kbd>, <kbd>EDIT</kbd>, <kbd>LOGOFF</kbd>, <kbd>PASSWORD</kbd> and <kbd>HALT</kbd>.</li>
+<li>What a command shows goes to the screen. A program cannot catch it, only its return code.</li>
+</ul>
+<h3>A program in a job</h3>
+<p>In a job, <kbd>PGM=REXX</kbd> runs your program, and <kbd>PARM</kbd> holds its name and the text for it:</p>
+<div class="code" tabindex="0"><pre>//NIGHTLY  JOB
+//SAVE     EXEC PGM=REXX,PARM=&#39;BACKUP DIARY&#39;
+//SORRY    EXEC CMD=&#39;ECHO NO BACKUP TONIGHT&#39;,WHEN=FAILED</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; submit nightly
+PJL001I JOB NIGHTLY  STARTED  2026-12-29  23:45:29
+PJL003I STEP SAVE     RUNS REXX
+PDS010E THERE IS NO FILE GUEST.DIARY.TEXT
+There is no copy. The return code is 8
+PJL003I STEP SORRY    RUNS ECHO
+NO BACKUP TONIGHT
+PJL002I JOB NIGHTLY  ENDED    2026-12-29  23:45:29
+PJL010E SAVE      REXX      RETURN CODE     8
+PJL010I SORRY     ECHO      RETURN CODE     0</pre>
+</div>
+<figcaption>
+Figure 10-3. The job looks at the return code from EXIT. There is no file DIARY here, so the second step runs.
+</figcaption>
+</figure>
+<p>This is why <kbd>EXIT RC</kbd> is worth the trouble. A code of 8 or more tells the job that the step failed.</p>
+</section>
+<section id="s11"><h2>11 When something goes wrong</h2>
+<p>This program works out an average, but it has a weak spot:</p>
+<div class="code" tabindex="0"><pre>/* AVERAGE: rexx average 7 8 9 */
+ARG numbers
+n = WORDS(numbers)
+total = 0
+DO i = 1 TO n
+   total = total + WORD(numbers, i)
+END
+SAY &#39;The average is&#39; total / n</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; rexx average 7 8 9
+The average is 8</pre>
+</div>
+<figcaption>
+Figure 11-1. So far, so good
+</figcaption>
+</figure>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; rexx average
+PRX022E LINE   8: YOU CANNOT DIVIDE BY ZERO
+--    8: SAY &#x27;The average is&#x27; total / n
+PCR008I RETURN CODE       8</pre>
+</div>
+<figcaption>
+Figure 11-2. Without numbers, n is 0
+</figcaption>
+</figure>
+<p>You see three things: what is wrong, the number of the line, and the line itself. If you would like to know more, type <kbd>explain</kbd>:</p>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; explain
+THE LAST WARNING OR ERROR HERE WAS:
+PRX022E  YOU CANNOT DIVIDE BY ZERO
+Not even a mainframe can. Look at the value after / or % or //</pre>
+</div>
+<figcaption>
+Figure 11-3. EXPLAIN tells more about the last message
+</figcaption>
+</figure>
+<h3>Watch it work</h3>
+<p>If a program does something you do not understand, put the line <kbd>TRACE ON</kbd> in it. REXX then shows each line just before it does it, with its number. <kbd>TRACE OFF</kbd> ends that.</p>
+<div class="code" tabindex="0"><pre>/* WATCH: see what a loop does */
+TRACE ON
+DO i = 1 TO 2
+   SAY i * i
+END</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; rexx watch
+--    3: DO i = 1 TO 2
+--    4: SAY i * i
+1
+--    5: END
+--    3: DO i = 1 TO 2
+--    4: SAY i * i
+4
+--    5: END
+--    3: DO i = 1 TO 2</pre>
+</div>
+<figcaption>
+Figure 11-4. The lines with two dashes come from TRACE
+</figcaption>
+</figure>
+<p>A simple <kbd>SAY</kbd> can be just as good. <kbd>SAY 'n is' n</kbd> in the right place often shows the mistake.</p>
+<h3>Stop a program</h3>
+<table>
+
+<thead>
+<tr class="header">
+<th>The program is</th>
+<th>Do this</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Running, and does not end</td>
+<td>Wait a second, and press F3</td>
+</tr>
+<tr class="even">
+<td>Showing <kbd>MORE...</kbd> at the bottom</td>
+<td>Press Enter to go on, or F3 to skip the rest</td>
+</tr>
+<tr class="odd">
+<td>Waiting for you to type something</td>
+<td>Answer it. F3 answers with a period, so a program can use that as a sign to stop.</td>
+</tr>
+<tr class="even">
+<td>Out of control, whatever you press</td>
+<td>Type <kbd>ext</kbd> in the Hercules window, without a slash</td>
+</tr>
+</tbody>
+</table>
+<h3>Mistakes that everybody makes</h3>
+<table>
+
+<thead>
+<tr class="header">
+<th>The message says</th>
+<th>Look for</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><kbd>PRX010E</kbd> A QUOTE HAS NO PARTNER</td>
+<td>A quote missing at one end, or an apostrophe inside single quotes. Write <kbd>"It's"</kbd>.</td>
+</tr>
+<tr class="even">
+<td><kbd>PRX013E</kbd> THIS THEN OR ELSE HAS NO IF</td>
+<td>Two instructions between <kbd>THEN</kbd> and <kbd>ELSE</kbd>. Put them between <kbd>DO</kbd> and <kbd>END</kbd>.</td>
+</tr>
+<tr class="odd">
+<td><kbd>PRX015E</kbd> THIS HAS NO END</td>
+<td>A <kbd>DO</kbd> or <kbd>SELECT</kbd> without its <kbd>END</kbd>. Indent the lines in between, and you will see it.</td>
+</tr>
+<tr class="even">
+<td><kbd>PRX018E</kbd> A VALUE IS MISSING</td>
+<td>A line that stops too early, such as <kbd>x = 3 +</kbd></td>
+</tr>
+<tr class="odd">
+<td><kbd>PRX019E</kbd> THE LAST PART MAKES NO SENSE HERE</td>
+<td>Something extra at the end, often a word from a bigger REXX</td>
+</tr>
+<tr class="even">
+<td><kbd>PRX020E</kbd> THIS NEEDS A NUMBER</td>
+<td>Calculating with a text, or with a variable that has no value yet</td>
+</tr>
+<tr class="odd">
+<td><kbd>PRX024E</kbd> THIS NEEDS 1 OR 0</td>
+<td>An <kbd>IF</kbd> without a comparison, such as <kbd>IF x THEN</kbd> when x is 7</td>
+</tr>
+<tr class="even">
+<td><kbd>PRX025E</kbd> THERE IS NO SUCH FUNCTION</td>
+<td>A misspelled function, or one that this REXX does not have</td>
+</tr>
+<tr class="odd">
+<td><kbd>PRX029E</kbd> THERE IS NO SUCH LABEL</td>
+<td>A <kbd>CALL</kbd> with a name that has no line with a colon</td>
+</tr>
+<tr class="even">
+<td><kbd>PCR002E</kbd> THAT IS NOT A COMMAND</td>
+<td>A misspelled instruction, such as <kbd>SYA</kbd>. REXX did not know the word, so it sent the line to PICO/OS.</td>
+</tr>
+</tbody>
+</table>
+<p>The program goes on after <kbd>PCR002E</kbd>, so that message can be far away from other trouble. All the other messages in this table end the program.</p>
+</section>
+<section id="s12"><h2>12 All together: a quiz</h2>
+<p>This program uses nearly everything in this guide: <kbd>ARG</kbd>, a loop, <kbd>SELECT</kbd>, functions and two parts with a name of their own.</p>
+<div class="code" tabindex="0"><pre>/* SUMS: a quiz. Try:  rexx sums   or:  rexx sums 3 */
+ARG many
+IF many = &#39;&#39; THEN many = 5
+IF DATATYPE(many) \= &#39;NUM&#39; THEN DO
+   SAY &#39;Type a number after the name, like:  rexx sums 3&#39;
+   EXIT 8
+END
+
+good = 0
+DO i = 1 TO many
+   CALL ask
+   IF answer = &#39;.&#39; THEN LEAVE           /* F3 was pressed */
+   CALL check
+END
+SAY &#39;Good answers:&#39; good
+EXIT
+
+ask:
+   a = RANDOM(2, 10)
+   b = RANDOM(2, 10)
+   SAY &#39;Question&#39; i&#39;: how much is&#39; a &#39;times&#39; b&#39;?&#39;
+   PULL answer
+RETURN
+
+check:
+   SELECT
+      WHEN answer = a * b THEN DO
+         SAY &#39;Yes!&#39;
+         good = good + 1
+      END
+      WHEN answer = &#39;&#39; THEN SAY &#39;It is&#39; a * b&#39;.&#39;
+      OTHERWISE SAY &#39;No, it is&#39; a * b&#39;.&#39;
+   END
+RETURN</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; rexx sums 3
+Question 1: how much is 2 times 4?
+: 8
+Yes!
+Question 2: how much is 8 times 7?
+: 57
+No, it is 56.
+Question 3: how much is 5 times 3?
+: 15
+Yes!
+Good answers: 2</pre>
+</div>
+<figcaption>
+Figure 12-1. Three questions, with one mistake
+</figcaption>
+</figure>
+<p>Ideas for making it your own:</p>
+<ul>
+<li>Let it ask for subtraction, too. <kbd>RANDOM(1, 2)</kbd> can choose which.</li>
+<li>Print a certificate with <kbd>PRINT</kbd> if every answer was good.</li>
+<li>Remember the wrong ones in a list, and ask them again at the end.</li>
+</ul>
+</section>
+<section id="s13"><h2>13 If you already know REXX</h2>
+<p>Nearly everything in this guide works as you expect. This is what PICO/OS does not have, or does in its own way:</p>
+<table>
+
+<thead>
+<tr class="header">
+<th>In other REXXes</th>
+<th>In PICO/OS 1.0</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Functions of your own, <kbd>CALL part x</kbd>, <kbd>RETURN x</kbd>, <kbd>PROCEDURE</kbd></td>
+<td>Not there. <kbd>CALL</kbd> takes only the name of a label, and all variables are shared.</td>
+</tr>
+<tr class="even">
+<td><kbd>PARSE VAR x a ',' b</kbd>, <kbd>PARSE VALUE</kbd>, <kbd>PARSE SOURCE</kbd></td>
+<td><kbd>PARSE</kbd> knows only <kbd>PULL</kbd>, <kbd>ARG</kbd> and <kbd>VAR</kbd>, with <kbd>UPPER</kbd> in front if you like. It splits at blanks, and periods work.</td>
+</tr>
+<tr class="odd">
+<td><kbd>EXECIO</kbd>, <kbd>LINEIN</kbd>, <kbd>LINEOUT</kbd></td>
+<td>A program cannot read or write files. It can only give commands.</td>
+</tr>
+<tr class="even">
+<td><kbd>INTERPRET</kbd>, <kbd>SIGNAL</kbd>, <kbd>DROP</kbd>, <kbd>NUMERIC</kbd>, <kbd>PUSH</kbd>, <kbd>QUEUE</kbd>, <kbd>ADDRESS</kbd></td>
+<td>Not there. REXX takes them for commands, and you get <kbd>PCR002E</kbd>.</td>
+</tr>
+<tr class="odd">
+<td><kbd>LEAVE i</kbd> and <kbd>ITERATE i</kbd></td>
+<td>The name is ignored, and there is no message. They always work on the innermost loop.</td>
+</tr>
+<tr class="even">
+<td><kbd>TRACE R</kbd>, <kbd>TRACE I</kbd> and so on</td>
+<td>Only <kbd>TRACE ON</kbd> and <kbd>TRACE OFF</kbd></td>
+</tr>
+<tr class="odd">
+<td><kbd>&amp;&amp;</kbd></td>
+<td>Not there. Write <kbd>x \= y</kbd> for "one of the two, but not both".</td>
+</tr>
+<tr class="even">
+<td><kbd>TRANSLATE</kbd> with tables, <kbd>STRIP</kbd> with options, <kbd>DATATYPE(x, 'W')</kbd>, <kbd>DATE('U')</kbd>, <kbd>TIME('S')</kbd></td>
+<td>Only the simplest form of each. <kbd>TRANSLATE(x)</kbd> is the same as <kbd>UPPER(x)</kbd>.</td>
+</tr>
+<tr class="odd">
+<td><kbd>DATE()</kbd></td>
+<td>Gives 2026-12-29, and not 29 Dec 2026</td>
+</tr>
+<tr class="even">
+<td><kbd>1E5</kbd>, <kbd>'C1'x</kbd></td>
+<td>Not there</td>
+</tr>
+<tr class="odd">
+<td>Nine digits, or more with <kbd>NUMERIC DIGITS</kbd></td>
+<td>Always 15 digits, and 9 for the result of a division</td>
+</tr>
+<tr class="even">
+<td><kbd>SAY</kbd></td>
+<td>Lines over 130 characters go on in the next line</td>
+</tr>
+<tr class="odd">
+<td><kbd>PRINT</kbd></td>
+<td>Our own: a line for the printer</td>
+</tr>
+</tbody>
+</table>
+<p>The first line need not be a comment with the word REXX in it, as it must on some systems. To take a program from here to a big mainframe, add that comment, replace <kbd>PRINT</kbd> and <kbd>UPPER(x)</kbd>, and look at <kbd>DATE()</kbd> and the commands in quotes. The rest should need little or no change.</p>
+</section>
+<section id="s14"><h2>14 Quick reference</h2>
+<h3>Instructions</h3>
+<table>
+
+<thead>
+<tr class="header">
+<th>Instruction</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><kbd>name = value</kbd></td>
+<td>Gives a variable a value</td>
+</tr>
+<tr class="even">
+<td><kbd>SAY value</kbd></td>
+<td>Shows a line</td>
+</tr>
+<tr class="odd">
+<td><kbd>PRINT value</kbd></td>
+<td>Prints a line on the 1403</td>
+</tr>
+<tr class="even">
+<td><kbd>PULL a b</kbd></td>
+<td>Reads a line, in capitals</td>
+</tr>
+<tr class="odd">
+<td><kbd>ARG a b</kbd></td>
+<td>Takes the text that was typed after the program's name, in capitals</td>
+</tr>
+<tr class="even">
+<td><kbd>PARSE PULL a b</kbd></td>
+<td>Reads a line as it is</td>
+</tr>
+<tr class="odd">
+<td><kbd>PARSE ARG a b</kbd></td>
+<td>Takes the text after the name as it is</td>
+</tr>
+<tr class="even">
+<td><kbd>PARSE VAR x a b</kbd></td>
+<td>Takes the words of <kbd>x</kbd> apart</td>
+</tr>
+<tr class="odd">
+<td><kbd>IF ... THEN ...</kbd></td>
+<td>Does something if it is true</td>
+</tr>
+<tr class="even">
+<td><kbd>ELSE ...</kbd></td>
+<td>Does something if it was not</td>
+</tr>
+<tr class="odd">
+<td><kbd>SELECT</kbd> <kbd>WHEN</kbd> <kbd>OTHERWISE</kbd> <kbd>END</kbd></td>
+<td>Does the first one that is true</td>
+</tr>
+<tr class="even">
+<td><kbd>DO ... END</kbd></td>
+<td>Holds instructions together, or repeats them</td>
+</tr>
+<tr class="odd">
+<td><kbd>LEAVE</kbd></td>
+<td>Ends the loop</td>
+</tr>
+<tr class="even">
+<td><kbd>ITERATE</kbd></td>
+<td>Begins the next round of the loop</td>
+</tr>
+<tr class="odd">
+<td><kbd>CALL part</kbd></td>
+<td>Does the part after the label <kbd>part:</kbd></td>
+</tr>
+<tr class="even">
+<td><kbd>RETURN</kbd></td>
+<td>Goes back to where the <kbd>CALL</kbd> was</td>
+</tr>
+<tr class="odd">
+<td><kbd>EXIT code</kbd></td>
+<td>Ends the program, with a return code</td>
+</tr>
+<tr class="even">
+<td><kbd>NOP</kbd></td>
+<td>Does nothing. Handy after <kbd>THEN</kbd>.</td>
+</tr>
+<tr class="odd">
+<td><kbd>TRACE ON</kbd> <kbd>TRACE OFF</kbd></td>
+<td>Shows each line before it is done, or stops that</td>
+</tr>
+<tr class="even">
+<td><kbd>'command'</kbd></td>
+<td>Gives PICO/OS a command. <kbd>RC</kbd> is its return code.</td>
+</tr>
+</tbody>
+</table>
+<h3>Operators</h3>
+<p>From what is done first to what is done last. Parentheses go before everything.</p>
+<table>
+
+<thead>
+<tr class="header">
+<th>Operator</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><kbd>\x</kbd> <kbd>-x</kbd> <kbd>+x</kbd></td>
+<td>Not, minus, plus, in front of a value</td>
+</tr>
+<tr class="even">
+<td><kbd>**</kbd></td>
+<td>Power</td>
+</tr>
+<tr class="odd">
+<td><kbd>*</kbd> <kbd>/</kbd> <kbd>%</kbd> <kbd>//</kbd></td>
+<td>Multiply, divide, divide without the rest, the rest</td>
+</tr>
+<tr class="even">
+<td><kbd>+</kbd> <kbd>-</kbd></td>
+<td>Add, subtract</td>
+</tr>
+<tr class="odd">
+<td>a blank, or <kbd>||</kbd></td>
+<td>Join two texts, with a blank or without</td>
+</tr>
+<tr class="even">
+<td><kbd>=</kbd> <kbd>\=</kbd> <kbd>&lt;&gt;</kbd> <kbd>&gt;</kbd> <kbd>&lt;</kbd> <kbd>&gt;=</kbd> <kbd>&lt;=</kbd> <kbd>==</kbd> <kbd>\==</kbd></td>
+<td>Compare</td>
+</tr>
+<tr class="odd">
+<td><kbd>&amp;</kbd></td>
+<td>And</td>
+</tr>
+<tr class="even">
+<td><kbd>|</kbd></td>
+<td>Or</td>
+</tr>
+</tbody>
+</table>
+<p>If your keyboard has no <kbd>\</kbd>, use <kbd>^</kbd> for "not".</p>
+<h3>Functions</h3>
+<table>
+
+<thead>
+<tr class="header">
+<th>Function</th>
+<th>What you get</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><kbd>ABS(n)</kbd></td>
+<td>The number without its minus sign</td>
+</tr>
+<tr class="even">
+<td><kbd>COPIES(text, n)</kbd></td>
+<td>The text, n times</td>
+</tr>
+<tr class="odd">
+<td><kbd>DATATYPE(x)</kbd></td>
+<td><kbd>NUM</kbd> or <kbd>CHAR</kbd></td>
+</tr>
+<tr class="even">
+<td><kbd>DATE()</kbd></td>
+<td>Today, such as 2026-12-29</td>
+</tr>
+<tr class="odd">
+<td><kbd>LEFT(text, n)</kbd></td>
+<td>The first n characters</td>
+</tr>
+<tr class="even">
+<td><kbd>LENGTH(text)</kbd></td>
+<td>How many characters it has</td>
+</tr>
+<tr class="odd">
+<td><kbd>MAX(a, b)</kbd> <kbd>MIN(a, b)</kbd></td>
+<td>The largest, the smallest. Up to 20 numbers.</td>
+</tr>
+<tr class="even">
+<td><kbd>POS(what, text)</kbd></td>
+<td>Where it is, or 0. A third value says where to begin looking.</td>
+</tr>
+<tr class="odd">
+<td><kbd>RANDOM(low, high)</kbd></td>
+<td>A number by chance. <kbd>RANDOM()</kbd> is from 0 to 999.</td>
+</tr>
+<tr class="even">
+<td><kbd>REVERSE(text)</kbd></td>
+<td>The text backward</td>
+</tr>
+<tr class="odd">
+<td><kbd>RIGHT(text, n)</kbd></td>
+<td>The last n characters</td>
+</tr>
+<tr class="even">
+<td><kbd>STRIP(text)</kbd></td>
+<td>The text without blanks at its ends</td>
+</tr>
+<tr class="odd">
+<td><kbd>SUBSTR(text, start, n)</kbd></td>
+<td>n characters from the middle. Without n, all the rest.</td>
+</tr>
+<tr class="even">
+<td><kbd>TIME()</kbd></td>
+<td>The time, such as 21:15:00</td>
+</tr>
+<tr class="odd">
+<td><kbd>TRUNC(n, digits)</kbd></td>
+<td>The number, cut off after so many digits. It does not round.</td>
+</tr>
+<tr class="even">
+<td><kbd>UPPER(text)</kbd> <kbd>TRANSLATE(text)</kbd></td>
+<td>The text in capitals</td>
+</tr>
+<tr class="odd">
+<td><kbd>WORD(text, n)</kbd></td>
+<td>The nth word</td>
+</tr>
+<tr class="even">
+<td><kbd>WORDS(text)</kbd></td>
+<td>How many words</td>
+</tr>
+</tbody>
+</table>
+<p>If a text is too short for <kbd>LEFT</kbd>, <kbd>RIGHT</kbd> or <kbd>SUBSTR</kbd>, blanks fill it up. One more value chooses another character: <kbd>RIGHT(7, 3, '0')</kbd> is <kbd>007</kbd>.</p>
+<h3>Limits</h3>
+<table>
+<thead>
+<tr class="header">
+<th>What</th>
+<th>At most</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A line of a program</td>
+<td>80 characters</td>
+</tr>
+<tr class="even">
+<td>A program</td>
+<td>16,384 characters, and about 640 instructions</td>
+</tr>
+<tr class="odd">
+<td>A line that somebody types for <kbd>PULL</kbd></td>
+<td>80 characters</td>
+</tr>
+<tr class="even">
+<td>A command</td>
+<td>80 characters</td>
+</tr>
+<tr class="odd">
+<td>All variables together</td>
+<td>About 11,000 characters</td>
+</tr>
+<tr class="even">
+<td>The name of a variable</td>
+<td>50 characters</td>
+</tr>
+<tr class="odd">
+<td>A number</td>
+<td>15 digits</td>
+</tr>
+<tr class="even">
+<td><kbd>DO</kbd>, <kbd>IF</kbd>, <kbd>SELECT</kbd> or <kbd>CALL</kbd> inside each other</td>
+<td>About 20</td>
+</tr>
+</tbody>
+</table>
+</section>
+</main>
+<footer><p>PICO/OS REXX Guide</p><p>Version 1.0</p><p><a href="index.html">PICO/OS website</a></p><p><a href="#cover">Back to the cover</a></p></footer></body></html>
