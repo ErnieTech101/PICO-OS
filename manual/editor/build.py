@@ -98,6 +98,7 @@ th {{ font: 700 16px var(--sans); text-align: left; border: 1px solid; padding: 
 td:first-child {{ min-width: 7em; }}
 @media print {{ .crt {{ background: #fff; color: #000; border: 1px solid; }} section {{ padding-top: 30px; }} figure, tr {{ break-inside: avoid; }} h2, h3 {{ break-after: avoid; }} }}
 </style></head><body>
+<script src="menu.js"></script>
 <nav aria-label="Sections">{nav}</nav>
 <header id="cover"><p class="logo"><a href="index.html">PICO/OS</a></p><p class="file">Systems Reference Library</p>
 <div class="title"><h1>PICO/OS User&rsquo;s Guide</h1><p>Chapter 3. The Editor</p></div>

@@ -4,6 +4,8 @@
 
 `rexx.html` is the PICO/OS REXX Guide. Do not change it by hand: change `manual/rexx/guide.md`, and run `manual/rexx/build.py`. In the same way, `editor.html` is made in `manual/editor`.
 
+`menu.js` is the menu at the top of every page. To add a manual to the menu, add one line to the list in `menu.js`. A new page needs `<script src="menu.js"></script>` right after `<body>`.
+
 ## Inside the disk
 
 This map shows how PICO/OS lays out its disk. It was drawn for **milestone 7**. The idea is still the same, but the numbers have changed as the system grew:
