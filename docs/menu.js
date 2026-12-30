@@ -3,6 +3,7 @@
 {
   const manuals = [
     ['editor.html', 'The Editor'],
+    ['pjl.html', 'PJL Guide'],
     ['rexx.html', 'REXX Guide'],
   ];
 

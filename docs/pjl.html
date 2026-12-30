@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PICO/OS PJL Guide</title>
+<meta name="description" content="A beginner's guide to PJL, the job language of PICO/OS, with short jobs and their real output.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;700&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+nav { gap: 5px; padding: 12px 0; }
+nav a { padding: 4px 8px; font-size: 13px; }
+header { grid-template-rows: auto 1fr auto; }
+.logo a { color: #fff; text-decoration: none; }
+.title { align-self: center; }
+section > p, section > ol, section > ul { max-width: 72ch; }
+section > ol, section > ul { padding-left: 26px; margin: 0 0 14px; }
+section li { padding: 0 0 8px 4px; }
+section li p { margin: 0; }
+ol > li::marker { font: 700 17px var(--sans); }
+.lead { padding-top: 72px; }
+.code { width: fit-content; min-width: min(100%, 460px); max-width: 100%; margin: 14px 0 18px; }
+figure { margin: 18px 0 28px; }
+figure .crt { margin: 0; min-width: min(100%, 460px); }
+.paper { border: 2px solid; padding: 20px; overflow-x: auto; width: fit-content; max-width: 100%; }
+.paper pre { font-size: 12px; }
+figcaption { font-style: italic; margin-top: 10px; }
+.draw { max-width: 820px; }
+table { width: auto; min-width: min(100%, 560px); max-width: 960px; }
+th { font: 700 16px var(--sans); text-align: left; border: 1px solid; padding: 7px 10px; background: #000; color: #fff; }
+td { overflow-wrap: break-word; }
+@media (max-width: 520px) { td kbd { overflow-wrap: anywhere; } }
+@media (min-width: 821px) and (max-height: 640px) { nav a { font-size: 11px; padding: 1px 8px; } nav { gap: 3px; } }
+@media (max-width: 820px) { nav { gap: 6px; padding: 6px; } nav a { padding: 8px 10px; } }
+@media print { .crt { background: #fff; color: #000; border: 1px solid; } section { padding-top: 30px; } figure, tr, .code { break-inside: avoid; } h2, h3 { break-after: avoid; } }
+</style></head><body>
+<script src="menu.js"></script>
+<nav aria-label="Sections"><a href="#s1">1 Start</a><a href="#s2">2 Rules</a><a href="#s3">3 Explain</a><a href="#s4">4 DD</a><a href="#s5">5 Programs</a><a href="#s6">6 Steps</a><a href="#s7">7 Failure</a><a href="#s8">8 REXX</a><a href="#s9">9 Together</a><a href="#s10">10 Trouble</a><a href="#s11">11 Cards</a><a href="#s12">12 JCL</a><a href="#s13">13 Summary</a></nav>
+<header id="cover"><p class="logo"><a href="index.html">PICO/OS</a></p><p class="file">Systems Reference Library</p>
+<div class="title"><h1>PICO/OS PJL Guide</h1><p>Jobs of your own, from the first card</p></div>
+<p class="version">Version 1.0</p></header>
+<main><div class="front lead"><div><h2>About this guide</h2><p>A job is a list of steps that PICO/OS does one after the other. You write the list once, and from then on one command does all of it. The big mainframes work through thousands of jobs every night. On IBM systems, the steps are written in JCL, Job Control Language, which has a reputation for being hard. PICO/OS has a small job language of its own, PJL, the PICO Job Language. It has only three statements, and this guide teaches all of it.</p>
+<p>Every job in this guide was run on PICO/OS 1.0, and the screens show what it answered. Type the jobs in as you read, in the order of the guide, because later jobs use files that earlier ones have made. If you already know JCL, begin with section 12, which lists the differences.</p>
+<p>You need a 3270 terminal, and you must be logged on. The screens here come from the user GUEST. Your own file names begin with your own user name.</p>
+</div>
+<div><h2>Contents</h2><ol class="contents"><li><a href="#s1"><b>Your first job</b><i></i>1</a></li><li><a href="#s2"><b>How to write a statement</b><i></i>2</a></li><li><a href="#s3"><b>Let the job explain itself</b><i></i>3</a></li><li><a href="#s4"><b>DD: where it comes from, where it goes</b><i></i>4</a></li><li><a href="#s5"><b>Programs for your steps</b><i></i>5</a></li><li><a href="#s6"><b>More than one step</b><i></i>6</a></li><li><a href="#s7"><b>When a step fails</b><i></i>7</a></li><li><a href="#s8"><b>A REXX program in a job</b><i></i>8</a></li><li><a href="#s9"><b>All together: new members</b><i></i>9</a></li><li><a href="#s10"><b>When something goes wrong</b><i></i>10</a></li><li><a href="#s11"><b>Cards, for the real feeling</b><i></i>11</a></li><li><a href="#s12"><b>If you already know JCL</b><i></i>12</a></li><li><a href="#s13"><b>Quick reference</b><i></i>13</a></li></ol></div></div>
+<section id="s1"><h2>1 Your first job</h2>
+<ol type="1">
+<li>Type <kbd>edit hello.job</kbd> and press Enter. The <kbd>.job</kbd> at the end matters: it tells PICO/OS that the file is a job.</li>
+<li>Type these lines, with Enter after each one:</li>
+</ol>
+<div class="code" tabindex="0"><pre>//HELLO    JOB
+//STEP1    EXEC PGM=COPY
+//SYSIN    DD   *
+Good evening, operator.
+/*
+//SYSOUT   DD   SYSOUT=*</pre></div>
+<ol start="3" type="1">
+<li>Press Enter once more on the empty line, and then F3 to save.</li>
+<li>Type <kbd>submit hello</kbd> and press Enter.</li>
+</ol>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; submit hello
+PJL001I JOB HELLO    STARTED  2026-12-30  00:03:21
+PJL003I STEP STEP1    RUNS COPY
+Good evening, operator.
+PTL001I COPY: LINES COPIED       1
+PJL002I JOB HELLO    ENDED    2026-12-30  00:03:21
+PJL010I STEP1     COPY      RETURN CODE     0</pre>
+</div>
+<figcaption>
+Figure 1-1. Your first job. One line of it is the greeting, and the rest is PICO/OS telling you how the job went.
+</figcaption>
+</figure>
+<p>To submit a job means to hand it in, as people once handed a deck of cards to the operator.</p>
+<p>Every job is built in the same way: the job holds steps, and a step holds its files.</p>
+<figure class="draw">
+<div class="job">
+<p>
+<b>Job</b><kbd>//HELLO JOB</kbd><span>The first line gives the job a name.</span>
+</p>
+<div>
+<p>
+<b>Step</b><kbd>//STEP1 EXEC PGM=COPY</kbd><span>Run the program COPY. It copies its input to its output.</span>
+</p>
+<div>
+<p>
+<b>Input</b><kbd>//SYSIN DD *<br>Good evening, operator.<br>/*</kbd><span>The input is the lines that follow, up to the /*.</span>
+</p>
+</div>
+<div>
+<p>
+<b>Output</b><kbd>//SYSOUT DD SYSOUT=*</kbd><span>The output goes to your screen. Change the * to an A, and it goes to the printer.</span>
+</p>
+</div>
+</div>
+</div>
+<figcaption>
+Figure 1-2. A job, with a step inside it, and the input and output inside the step
+</figcaption>
+</figure>
+<p>The three words in the middle are the whole language:</p>
+<table>
+
+<thead>
+<tr class="header">
+<th>Statement</th>
+<th>What it says</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><kbd>JOB</kbd></td>
+<td>Here begins a job, and this is its name</td>
+</tr>
+<tr class="even">
+<td><kbd>EXEC</kbd></td>
+<td>Here is a step: run this program. EXEC is short for execute.</td>
+</tr>
+<tr class="odd">
+<td><kbd>DD</kbd></td>
+<td>Here is a file, a printer or a screen for that step. DD is short for data definition.</td>
+</tr>
+</tbody>
+</table>
+<p>The program COPY does one simple thing: it reads lines from a place called SYSIN and writes them to a place called SYSOUT. It does not know what these places are. The DD statements decide that, and section 4 shows why this is so useful.</p>
+<h3>What the answer means</h3>
+<table>
+
+<thead>
+<tr class="header">
+<th>Line</th>
+<th>What it tells you</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><kbd>PJL001I</kbd> JOB HELLO STARTED</td>
+<td>The whole job was checked, and it is correct</td>
+</tr>
+<tr class="even">
+<td><kbd>PJL003I</kbd> STEP STEP1 RUNS COPY</td>
+<td>A step begins. After this line comes what the step shows.</td>
+</tr>
+<tr class="odd">
+<td><kbd>PTL001I</kbd> COPY: LINES COPIED</td>
+<td>A message from the program COPY</td>
+</tr>
+<tr class="even">
+<td><kbd>PJL002I</kbd> JOB HELLO ENDED</td>
+<td>The job is over. Below it is one line for each step.</td>
+</tr>
+<tr class="odd">
+<td><kbd>PJL010I</kbd> STEP1 COPY RETURN CODE 0</td>
+<td>How the step went. 0 means that all went well.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Note:</strong> Three jobs come with PICO/OS: <kbd>submit demo</kbd>, <kbd>submit diary</kbd> and <kbd>submit paper</kbd>. To read one, type <kbd>show pico1.demo.job</kbd>. SUBMIT looks for a job of your own first, and then for one of the system.</p>
+</section>
+<section id="s2"><h2>2 How to write a statement</h2>
+<p>A statement has up to four parts, with at least one blank between them:</p>
+<table>
+
+<thead>
+<tr class="header">
+<th>Part</th>
+<th>Example</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Slashes</td>
+<td><kbd>//</kbd></td>
+<td>They say: this line is a statement, and not data. The name follows without a blank.</td>
+</tr>
+<tr class="even">
+<td>Name</td>
+<td><kbd>STEP1</kbd></td>
+<td>A name that you choose, with at most 8 characters</td>
+</tr>
+<tr class="odd">
+<td>Operation</td>
+<td><kbd>EXEC</kbd></td>
+<td>One of the three words: JOB, EXEC or DD</td>
+</tr>
+<tr class="even">
+<td>Details</td>
+<td><kbd>PGM=COPY</kbd></td>
+<td>What the operation needs to know</td>
+</tr>
+</tbody>
+</table>
+<p>These rules will save you trouble:</p>
+<ul>
+<li><strong>No blanks inside the details.</strong> Put commas between them, and nothing else: <kbd>PGM=HELLO,PARM=Anna</kbd>. The first blank ends the details, and anything after it is a remark that PICO/OS skips.</li>
+<li><strong>One statement goes on one line</strong>, with at most 80 characters.</li>
+<li><strong>Capitals make no difference.</strong> Only the text between quotes and the data stay as you typed them.</li>
+<li><strong>A line that begins with <kbd>//*</kbd> is a remark</strong> for people. Use remarks to say what the job is for. A year from now, you will be glad of them.</li>
+<li><strong>JOB and DD need a name.</strong> A step can do without one. PICO/OS then calls it STEP01, STEP02 and so on.</li>
+</ul>
+<p>It is a custom to line the words up in columns, as this guide does. PICO/OS does not mind if you don't.</p>
+<p>Even the slashes are optional. This is the same job in its shortest form:</p>
+<div class="code" tabindex="0"><pre>short job
+step1 exec pgm=copy
+sysin dd *
+Good evening, operator.
+/*
+sysout dd sysout=*</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; submit short
+PJL001I JOB SHORT    STARTED  2026-12-30  00:03:23
+PJL003I STEP STEP1    RUNS COPY
+Good evening, operator.
+PTL001I COPY: LINES COPIED       1
+PJL002I JOB SHORT    ENDED    2026-12-30  00:03:23
+PJL010I STEP1     COPY      RETURN CODE     0</pre>
+</div>
+<figcaption>
+Figure 2-1. The same job without slashes, columns and capitals
+</figcaption>
+</figure>
+<p>The guide keeps the slashes, because they make it easy to see what is a statement and what is data. It is also what you will see on a big mainframe.</p>
+</section>
+<section id="s3"><h2>3 Let the job explain itself</h2>
+<h3>EXPLAIN tells you what happens</h3>
+<p>Put the word <kbd>explain</kbd> after the name of a job, and it runs as usual, but tells you at every step what it is doing:</p>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; submit hello explain
+-- The whole job has been read. It is correct, so it starts now.
+-- It has 1 step.
+PJL001I JOB HELLO    STARTED  2026-12-30  00:03:26
+PJL003I STEP STEP1    RUNS COPY
+-- SYSIN stands for the lines that follow it in the job.
+-- SYSOUT stands for your screen.
+-- PICO1.COPY.PROG was found on the disk: 368 bytes.
+-- It is copied into memory, and runs until it ends.
+Good evening, operator.
+PTL001I COPY: LINES COPIED       1
+-- COPY ended with return code 0. That means all went well.
+-- That was the job. Here is the result of each step:
+PJL002I JOB HELLO    ENDED    2026-12-30  00:03:26
+PJL010I STEP1     COPY      RETURN CODE     0</pre>
+</div>
+<figcaption>
+Figure 3-1. The lines that begin with two dashes are the explanations
+</figcaption>
+</figure>
+<p>Do this whenever you are not sure what a job does, also with the jobs in this guide.</p>
+<h3>CHECK looks for mistakes</h3>
+<p>PICO/OS reads the whole job before it runs the first step. If one statement is wrong, nothing runs at all. This job has a mistake in its last line:</p>
+<div class="code" tabindex="0"><pre>//WRONG    JOB
+//STEP1    EXEC PGM=COPY
+//SYSIN    DD   *
+Good evening, operator.
+/*
+//SYSOUT   DD   SYSOTU=*</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; submit wrong
+PJL031E LINE     6: WHAT COMES AFTER EXEC OR DD IS NOT VALID
+PJL004E NOTHING WAS RUN</pre>
+</div>
+<figcaption>
+Figure 3-2. The message has the number of the line. All lines count, also the data.
+</figcaption>
+</figure>
+<p><kbd>PJL031E</kbd> is the number of the message. For more about it, type <kbd>explain</kbd> and the number. You can leave out the last letter:</p>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; explain pjl031
+PJL031E  WHAT COMES AFTER EXEC OR DD IS NOT VALID
+EXEC takes PGM=, PARM=, CMD= and WHEN=. WHEN= is OK, FAILED or ALWAYS.
+CMD= goes without PGM= and PARM=. DD takes DSN=, SYSOUT= or an asterisk.
+After DSN=name you may add ,APPEND. Put commas between them, not blanks.</pre>
+</div>
+<figcaption>
+Figure 3-3. EXPLAIN tells more about a message
+</figcaption>
+</figure>
+<p>The last word should have been <kbd>SYSOUT=*</kbd>. PICO/OS stops at the first mistake, so after you correct it, there may be another one below.</p>
+<p>If you only want to know whether a job is correct, put <kbd>check</kbd> after its name. It looks at the statements and makes sure that the programs exist, but runs nothing:</p>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; submit hello check
+PJL041I THE STATEMENTS ARE CORRECT. NOTHING WAS RUN</pre>
+</div>
+<figcaption>
+Figure 3-4. Nothing was run
+</figcaption>
+</figure>
+<p>CHECK cannot know whether the files will be there when the job needs them.</p>
+</section>
+<section id="s4"><h2>4 DD: where it comes from, where it goes</h2>
+<p>A program in a job does not know the names of your files. It asks for "my input", which it calls SYSIN, and "my output", SYSOUT. The DD statements connect these two names to something real:</p>
+<table>
+
+<thead>
+<tr class="header">
+<th>You write</th>
+<th>It stands for</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><kbd>DD *</kbd></td>
+<td>The lines that follow in the job, up to <kbd>/*</kbd></td>
+</tr>
+<tr class="even">
+<td><kbd>DD DSN=MEMBERS</kbd></td>
+<td>Your file MEMBERS. DSN is short for data set name, and data set is the mainframe word for a file.</td>
+</tr>
+<tr class="odd">
+<td><kbd>DD DSN=MEMBERS,APPEND</kbd></td>
+<td>The same file, but new lines go to its end</td>
+</tr>
+<tr class="even">
+<td><kbd>DD SYSOUT=*</kbd></td>
+<td>Your screen</td>
+</tr>
+<tr class="odd">
+<td><kbd>DD SYSOUT=A</kbd></td>
+<td>The printer</td>
+</tr>
+</tbody>
+</table>
+<p>So the same program can do quite different things. Here COPY makes a file. Let us say that you look after the members of a computer club:</p>
+<div class="code" tabindex="0"><pre>//MEMBERS  JOB
+//*  Make the list of members
+//STEP1    EXEC PGM=COPY
+//SYSIN    DD   *
+Grace Hopper
+Ada Lovelace
+Fred Brooks
+/*
+//SYSOUT   DD   DSN=MEMBERS</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; submit members
+PJL001I JOB MEMBERS  STARTED  2026-12-30  00:03:25
+PJL003I STEP STEP1    RUNS COPY
+PTL001I COPY: LINES COPIED       3
+PDS008I SAVED GUEST.MEMBERS.TEXT
+PJL002I JOB MEMBERS  ENDED    2026-12-30  00:03:25
+PJL010I STEP1     COPY      RETURN CODE     0</pre>
+</div>
+<figcaption>
+Figure 4-1. The output went to a file, so it is not on the screen
+</figcaption>
+</figure>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; show members
+Grace Hopper
+Ada Lovelace
+Fred Brooks</pre>
+</div>
+<figcaption>
+Figure 4-2. The new file
+</figcaption>
+</figure>
+<p>If there is a file of that name already, its old text goes away, and the new one takes its place. There is no warning.</p>
+<h3>Add to a file</h3>
+<p>With <kbd>,APPEND</kbd> after the name, the old text stays, and the new lines go below it:</p>
+<div class="code" tabindex="0"><pre>//MORE     JOB
+//STEP1    EXEC PGM=COPY
+//SYSIN    DD   *
+Gene Amdahl
+/*
+//SYSOUT   DD   DSN=MEMBERS,APPEND</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; submit more
+PJL001I JOB MORE     STARTED  2026-12-30  00:03:30
+PJL003I STEP STEP1    RUNS COPY
+PTL001I COPY: LINES COPIED       1
+PDS008I SAVED GUEST.MEMBERS.TEXT
+PJL002I JOB MORE     ENDED    2026-12-30  00:03:30
+PJL010I STEP1     COPY      RETURN CODE     0</pre>
+</div>
+<figcaption>
+Figure 4-3. This job adds one line
+</figcaption>
+</figure>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; show members
+Grace Hopper
+Ada Lovelace
+Fred Brooks
+Gene Amdahl</pre>
+</div>
+<figcaption>
+Figure 4-4. The file has grown. If you submit the job again, Gene Amdahl is in it twice.
+</figcaption>
+</figure>
+<h3>Print it</h3>
+<p><kbd>SYSOUT=A</kbd> sends the output to the 1403 printer. The A is a class: big mainframes use such letters to sort their output into piles.</p>
+<div class="code" tabindex="0"><pre>//PAPER1   JOB
+//STEP1    EXEC PGM=COPY
+//SYSIN    DD   DSN=MEMBERS
+//SYSOUT   DD   SYSOUT=A</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; submit paper1
+PJL001I JOB PAPER1   STARTED  2026-12-30  00:03:35
+PJL003I STEP STEP1    RUNS COPY
+PTL001I COPY: LINES COPIED       4
+PPR001I PRINTED. PAGES:     1
+PJL002I JOB PAPER1   ENDED    2026-12-30  00:03:35
+PJL010I STEP1     COPY      RETURN CODE     0</pre>
+</div>
+<figcaption>
+Figure 4-5. COPY says how many lines there were. The lines themselves are on the paper.
+</figcaption>
+</figure>
+<p>You find the paper in the file <kbd>printer.txt</kbd>, in the folder <kbd>printer</kbd> on your PC. The first page has the name of the job and its owner in large letters, so that you can find it in the pile. The list is on the next page:</p>
+<figure>
+<div class="paper" tabindex="0">
+<pre>PICO/OS   PAPER1.STEP1.SYSOUT                                                                       2026-12-30  00:03     PAGE     1
+
+Grace Hopper
+Ada Lovelace
+Fred Brooks
+Gene Amdahl</pre>
+</div>
+<figcaption>
+Figure 4-6. The second page. PICO/OS adds the heading.
+</figcaption>
+</figure>
+<p>Look at what happened in this section. COPY made a file, added to it and printed it, and it was the same program every time. <strong>To change where something goes, change the DD statement and not the program.</strong> That is the big idea behind job control.</p>
+<p><strong>Note:</strong> The names are those of files that you may use: your own, those of the system, such as <kbd>DSN=PICO1.DEMO.JOB</kbd>, and those of others who gave you a permit. For a file of somebody else, write the full name, such as <kbd>DSN=ANNA.NOTES.TEXT</kbd>. You can write only to your own files.</p>
+</section>
+<section id="s5"><h2>5 Programs for your steps</h2>
+<p><kbd>PGM=</kbd> names the program. These come with PICO/OS:</p>
+<table>
+
+<thead>
+<tr class="header">
+<th>Program</th>
+<th>What it does in a job</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><kbd>COPY</kbd></td>
+<td>Copies the lines of SYSIN to SYSOUT</td>
+</tr>
+<tr class="even">
+<td><kbd>SORT</kbd></td>
+<td>Puts the lines of SYSIN in order, and writes them to SYSOUT</td>
+</tr>
+<tr class="odd">
+<td><kbd>REXX</kbd></td>
+<td>Runs a REXX program. Section 8 is about this.</td>
+</tr>
+<tr class="even">
+<td><kbd>HELLO</kbd></td>
+<td>Says hello, and shows the text you give it. It needs no DD statement.</td>
+</tr>
+</tbody>
+</table>
+<p>A program of your own works, too. PICO/OS looks for yours first, and then for one of the system.</p>
+<h3>SORT</h3>
+<div class="code" tabindex="0"><pre>//SORTIT   JOB
+//STEP1    EXEC PGM=SORT
+//SYSIN    DD   DSN=MEMBERS
+//SYSOUT   DD   SYSOUT=*</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; submit sortit
+PJL001I JOB SORTIT   STARTED  2026-12-30  00:03:37
+PJL003I STEP STEP1    RUNS SORT
+Ada Lovelace
+Fred Brooks
+Gene Amdahl
+Grace Hopper
+PTL003I SORT: LINES SORTED       4
+PJL002I JOB SORTIT   ENDED    2026-12-30  00:03:37
+PJL010I STEP1     SORT      RETURN CODE     0</pre>
+</div>
+<figcaption>
+Figure 5-1. In order, on the screen. The file MEMBERS itself has not changed.
+</figcaption>
+</figure>
+<p>SORT compares the lines from the left, character by character. That has two surprises:</p>
+<ul>
+<li>All small letters come before all capitals, and the digits come last. That is the order of the characters inside an IBM mainframe.</li>
+<li>Numbers are only characters here, so 10 comes before 9. Write 09 if you want it first.</li>
+</ul>
+<p>It can sort up to 400 lines.</p>
+<h3>PARM gives the program a text</h3>
+<p>Some programs want to know a little more. <kbd>PARM=</kbd> hands them a text. SORT knows one: <kbd>DOWN</kbd> sorts from last to first.</p>
+<div class="code" tabindex="0"><pre>//DOWNIT   JOB
+//STEP1    EXEC PGM=SORT,PARM=DOWN
+//SYSIN    DD   DSN=MEMBERS
+//SYSOUT   DD   SYSOUT=*</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; submit downit
+PJL001I JOB DOWNIT   STARTED  2026-12-30  00:03:39
+PJL003I STEP STEP1    RUNS SORT
+Grace Hopper
+Gene Amdahl
+Fred Brooks
+Ada Lovelace
+PTL003I SORT: LINES SORTED       4
+PJL002I JOB DOWNIT   ENDED    2026-12-30  00:03:39
+PJL010I STEP1     SORT      RETURN CODE     0</pre>
+</div>
+<figcaption>
+Figure 5-2. The same list, from the end to the beginning
+</figcaption>
+</figure>
+<p>If the text has blanks or commas in it, put it between single quotes: <kbd>PARM='Good day, Anna'</kbd>. There cannot be an apostrophe inside.</p>
+</section>
+<section id="s6"><h2>6 More than one step</h2>
+<p>So far, each job had one step, and a command could have done the same. Jobs become useful when one step hands its result to the next. This one sorts the members into a new file, and then prints that file:</p>
+<div class="code" tabindex="0"><pre>//TWO      JOB
+//*
+//*  Step 1 puts the members in order
+//*
+//SORTIT   EXEC PGM=SORT
+//SYSIN    DD   DSN=MEMBERS
+//SYSOUT   DD   DSN=SORTED
+//*
+//*  Step 2 shows the result
+//*
+//SHOWIT   EXEC PGM=COPY
+//SYSIN    DD   DSN=SORTED
+//SYSOUT   DD   SYSOUT=*</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; submit two
+PJL001I JOB TWO      STARTED  2026-12-30  00:03:42
+PJL003I STEP SORTIT   RUNS SORT
+PTL003I SORT: LINES SORTED       4
+PDS008I SAVED GUEST.SORTED.TEXT
+PJL003I STEP SHOWIT   RUNS COPY
+Ada Lovelace
+Fred Brooks
+Gene Amdahl
+Grace Hopper
+PTL001I COPY: LINES COPIED       4
+PJL002I JOB TWO      ENDED    2026-12-30  00:03:42
+PJL010I SORTIT    SORT      RETURN CODE     0
+PJL010I SHOWIT    COPY      RETURN CODE     0</pre>
+</div>
+<figcaption>
+Figure 6-1. Two steps, and a line for each at the end
+</figcaption>
+</figure>
+<p>The file SORTED is the bridge between the two steps. The first one writes it, and the second one reads it. PICO/OS saves the file when a step has ended, so the next step finds it on the disk.</p>
+<p>Each step has its own DD statements. That is why SYSIN can be there twice, with a different file each time.</p>
+<p><strong>Note:</strong> A step can read a file and write to the same one. <kbd>SYSIN DD DSN=MEMBERS</kbd> and <kbd>SYSOUT DD DSN=MEMBERS</kbd> with SORT put the file itself in order.</p>
+<h3>Commands as steps</h3>
+<p>A step can also be a PICO/OS command, just as you would type it. Write <kbd>CMD=</kbd> in place of <kbd>PGM=</kbd>, and put the command between single quotes. Here, the last step clears up:</p>
+<div class="code" tabindex="0"><pre>//CLEAN    JOB
+//SORTIT   EXEC PGM=SORT
+//SYSIN    DD   DSN=MEMBERS
+//SYSOUT   DD   DSN=SORTED
+//SHOWIT   EXEC CMD=&#39;SHOW SORTED&#39;
+//REMOVE   EXEC CMD=&#39;DELETE SORTED&#39;</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; submit clean
+PJL001I JOB CLEAN    STARTED  2026-12-30  00:03:44
+PJL003I STEP SORTIT   RUNS SORT
+PTL003I SORT: LINES SORTED       4
+PDS008I SAVED GUEST.SORTED.TEXT
+PJL003I STEP SHOWIT   RUNS SHOW
+Ada Lovelace
+Fred Brooks
+Gene Amdahl
+Grace Hopper
+PJL003I STEP REMOVE   RUNS DELETE
+PDS009I DELETED GUEST.SORTED.TEXT
+PJL002I JOB CLEAN    ENDED    2026-12-30  00:03:44
+PJL010I SORTIT    SORT      RETURN CODE     0
+PJL010I SHOWIT    SHOW      RETURN CODE     0
+PJL010I REMOVE    DELETE    RETURN CODE     0</pre>
+</div>
+<figcaption>
+Figure 6-2. The file SORTED is only there while the job needs it
+</figcaption>
+</figure>
+<p>A command needs no DD statements. Nearly all commands work. The exceptions are <kbd>SUBMIT</kbd>, <kbd>EDIT</kbd>, <kbd>LOGOFF</kbd>, <kbd>PASSWORD</kbd> and <kbd>HALT</kbd>, which are for people.</p>
+</section>
+<section id="s7"><h2>7 When a step fails</h2>
+<h3>The return code</h3>
+<p>Every step ends with a number, its return code:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Code</th>
+<th>What it means</th>
+<th>What the job does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>0</td>
+<td>All went well</td>
+<td>Goes on</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>A warning, such as "nothing to copy"</td>
+<td>Goes on</td>
+</tr>
+<tr class="odd">
+<td>8</td>
+<td>It did not work</td>
+<td>Skips the steps that follow</td>
+</tr>
+<tr class="even">
+<td>12 or more</td>
+<td>It is serious</td>
+<td>Skips the steps that follow</td>
+</tr>
+</tbody>
+</table>
+<p>A program chooses its own code. For a command, the last message decides: it gives 4 if the number of the message ends in W, and 8 if it ends in E.</p>
+<p>This job reads a file that does not exist:</p>
+<div class="code" tabindex="0"><pre>//LOST     JOB
+//SORTIT   EXEC PGM=SORT
+//SYSIN    DD   DSN=NOWHERE
+//SYSOUT   DD   DSN=SORTED
+//SHOWIT   EXEC CMD=&#39;SHOW SORTED&#39;</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; submit lost
+PJL001I JOB LOST     STARTED  2026-12-30  00:03:29
+PJL003I STEP SORTIT   RUNS SORT
+PDS010E THERE IS NO FILE GUEST.NOWHERE.TEXT
+PJL002I JOB LOST     ENDED    2026-12-30  00:03:29
+PJL010E SORTIT    SORT      RETURN CODE     8
+PJL011W SHOWIT    SHOW      SKIPPED</pre>
+</div>
+<figcaption>
+Figure 7-1. Step 2 was skipped. Without step 1, it has nothing to show.
+</figcaption>
+</figure>
+<p>That is a good thing. Imagine a job that copies a file and then deletes the old one. If the copy fails, you want the old one to stay.</p>
+<h3>WHEN decides which steps run</h3>
+<p>Sometimes a step should run just because something went wrong. Put <kbd>WHEN=</kbd> on its EXEC statement:</p>
+<table>
+
+<thead>
+<tr class="header">
+<th>You write</th>
+<th>The step runs</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><kbd>WHEN=OK</kbd></td>
+<td>Only if all went well so far. This is the same as no WHEN at all.</td>
+</tr>
+<tr class="even">
+<td><kbd>WHEN=FAILED</kbd></td>
+<td>Only if a step before it has failed</td>
+</tr>
+<tr class="odd">
+<td><kbd>WHEN=ALWAYS</kbd></td>
+<td>In any case</td>
+</tr>
+</tbody>
+</table>
+<div class="code" tabindex="0"><pre>//SAFE     JOB
+//SORTIT   EXEC PGM=SORT
+//SYSIN    DD   DSN=MEMBERS
+//SYSOUT   DD   DSN=SORTED
+//GOOD     EXEC CMD=&#39;ECHO The list is ready.&#39;
+//BAD      EXEC CMD=&#39;ECHO There is no list. Look above.&#39;,WHEN=FAILED
+//CLOCK    EXEC CMD=&#39;TIME&#39;,WHEN=ALWAYS</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; submit safe
+PJL001I JOB SAFE     STARTED  2026-12-30  00:03:31
+PJL003I STEP SORTIT   RUNS SORT
+PTL003I SORT: LINES SORTED       4
+PDS008I SAVED GUEST.SORTED.TEXT
+PJL003I STEP GOOD     RUNS ECHO
+The list is ready.
+PJL003I STEP CLOCK    RUNS TIME
+Wednesday 2026-12-30  00:03:31
+PJL002I JOB SAFE     ENDED    2026-12-30  00:03:31
+PJL010I SORTIT    SORT      RETURN CODE     0
+PJL010I GOOD      ECHO      RETURN CODE     0
+PJL011W BAD       ECHO      SKIPPED
+PJL010I CLOCK     TIME      RETURN CODE     0</pre>
+</div>
+<figcaption>
+Figure 7-2. All went well, so the step BAD was skipped
+</figcaption>
+</figure>
+<p>To see the other side, take the file away for a moment. Type <kbd>rename members hidden</kbd>, and submit the job again:</p>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; submit safe
+PJL001I JOB SAFE     STARTED  2026-12-30  00:03:35
+PJL003I STEP SORTIT   RUNS SORT
+PDS010E THERE IS NO FILE GUEST.MEMBERS.TEXT
+PJL003I STEP BAD      RUNS ECHO
+There is no list. Look above.
+PJL003I STEP CLOCK    RUNS TIME
+Wednesday 2026-12-30  00:03:35
+PJL002I JOB SAFE     ENDED    2026-12-30  00:03:35
+PJL010E SORTIT    SORT      RETURN CODE     8
+PJL011W GOOD      ECHO      SKIPPED
+PJL010I BAD       ECHO      RETURN CODE     0
+PJL010I CLOCK     TIME      RETURN CODE     0</pre>
+</div>
+<figcaption>
+Figure 7-3. The same job, but now GOOD was skipped, and BAD ran
+</figcaption>
+</figure>
+<p>Type <kbd>rename hidden members</kbd> to get your list back.</p>
+<p>Once a step has failed, the job stays "failed" to its end, even if a later step goes well. A step with <kbd>WHEN=FAILED</kbd> can tell you about the trouble, but it does not make the steps after it run again.</p>
+</section>
+<section id="s8"><h2>8 A REXX program in a job</h2>
+<p>A job can go through a list, but it cannot calculate, repeat or ask. REXX can. <kbd>PGM=REXX</kbd> runs a REXX program, and <kbd>PARM</kbd> holds the program's name and the text for it.</p>
+<p>This little program asks a question. It answers the job with a return code: 0 for yes, and 8 for no.</p>
+<div class="code" tabindex="0"><pre>/* ASKME: ask a question. 0 means yes, 8 means no */
+PARSE ARG question
+SAY question
+PULL answer
+IF LEFT(answer, 1) = &#39;Y&#39; THEN EXIT 0
+EXIT 8</pre></div>
+<p>Write it with <kbd>edit askme.rexx</kbd>. Then write the job:</p>
+<div class="code" tabindex="0"><pre>//MAYBE    JOB
+//ASK      EXEC PGM=REXX,PARM=&#39;ASKME Shall I print the list?&#39;
+//PRINTIT  EXEC CMD=&#39;PRINT MEMBERS&#39;
+//NO       EXEC CMD=&#39;ECHO Nothing was printed.&#39;,WHEN=FAILED</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; submit maybe
+PJL001I JOB MAYBE    STARTED  2026-12-30  00:03:39
+PJL003I STEP ASK      RUNS REXX
+Shall I print the list?
+: yes
+PJL003I STEP PRINTIT  RUNS PRINT
+PPR001I PRINTED. PAGES:     1
+PJL002I JOB MAYBE    ENDED    2026-12-30  00:03:41
+PJL010I ASK       REXX      RETURN CODE     0
+PJL010I PRINTIT   PRINT     RETURN CODE     0
+PJL011W NO        ECHO      SKIPPED</pre>
+</div>
+<figcaption>
+Figure 8-1. The answer is yes, so the list goes to the printer
+</figcaption>
+</figure>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; submit maybe
+PJL001I JOB MAYBE    STARTED  2026-12-30  00:03:42
+PJL003I STEP ASK      RUNS REXX
+Shall I print the list?
+: no
+PJL003I STEP NO       RUNS ECHO
+Nothing was printed.
+PJL002I JOB MAYBE    ENDED    2026-12-30  00:03:44
+PJL010E ASK       REXX      RETURN CODE     8
+PJL011W PRINTIT   PRINT     SKIPPED
+PJL010I NO        ECHO      RETURN CODE     0</pre>
+</div>
+<figcaption>
+Figure 8-2. The answer is no. The code 8 is no accident here: it is how ASKME says no.
+</figcaption>
+</figure>
+<p>A program that ends with <kbd>EXIT</kbd>, and nothing after it, gives the code 0.</p>
+<p>When is it better to write a job, and when a REXX program?</p>
+<table>
+<thead>
+<tr class="header">
+<th>You want to</th>
+<th>Write</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Run programs such as SORT, which work with SYSIN and SYSOUT</td>
+<td>A job</td>
+</tr>
+<tr class="even">
+<td>Send the result to a file today, and to the printer tomorrow</td>
+<td>A job</td>
+</tr>
+<tr class="odd">
+<td>Have a list at the end that shows how each step went</td>
+<td>A job</td>
+</tr>
+<tr class="even">
+<td>Calculate, repeat something or work with words</td>
+<td>A REXX program</td>
+</tr>
+<tr class="odd">
+<td>Do both</td>
+<td>A job with a REXX program in one of its steps</td>
+</tr>
+</tbody>
+</table>
+<p>To learn the language, read the <a href="rexx.html">PICO/OS REXX Guide</a>.</p>
+</section>
+<section id="s9"><h2>9 All together: new members</h2>
+<p>This job uses nearly everything in this guide. It adds two new members to the list, puts the list in order and prints it. At the end, it tells you how that went.</p>
+<div class="code" tabindex="0"><pre>//JOINUP   JOB
+//*
+//*  Put the new members between the DD * and the /*
+//*
+//ADD      EXEC PGM=COPY
+//SYSIN    DD   *
+Margaret Hamilton
+Betty Holberton
+/*
+//SYSOUT   DD   DSN=MEMBERS,APPEND
+//*
+//*  Put the whole list in order. It is read first, and then replaced.
+//*
+//SORTIT   EXEC PGM=SORT
+//SYSIN    DD   DSN=MEMBERS
+//SYSOUT   DD   DSN=MEMBERS
+//*
+//*  Print it
+//*
+//PAPER    EXEC PGM=COPY
+//SYSIN    DD   DSN=MEMBERS
+//SYSOUT   DD   SYSOUT=A
+//*
+//DONE     EXEC CMD=&#39;ECHO The new list is in the printer.&#39;
+//SORRY    EXEC CMD=&#39;ECHO Something went wrong. Look above.&#39;,WHEN=FAILED</pre></div>
+<figure>
+<div class="crt" tabindex="0">
+<pre>&gt; submit joinup
+PJL001I JOB JOINUP   STARTED  2026-12-30  00:03:45
+PJL003I STEP ADD      RUNS COPY
+PTL001I COPY: LINES COPIED       2
+PDS008I SAVED GUEST.MEMBERS.TEXT
+PJL003I STEP SORTIT   RUNS SORT
+PTL003I SORT: LINES SORTED       6
+PDS008I SAVED GUEST.MEMBERS.TEXT
+PJL003I STEP PAPER    RUNS COPY
+PTL001I COPY: LINES COPIED       6
+PPR001I PRINTED. PAGES:     1
+PJL003I STEP DONE     RUNS ECHO
+The new list is in the printer.
+PJL002I JOB JOINUP   ENDED    2026-12-30  00:03:45
+PJL010I ADD       COPY      RETURN CODE     0
+PJL010I SORTIT    SORT      RETURN CODE     0
+PJL010I PAPER     COPY      RETURN CODE     0
+PJL010I DONE      ECHO      RETURN CODE     0
+PJL011W SORRY     ECHO      SKIPPED</pre>
+</div>
+<figcaption>
+Figure 9-1. Five steps, with one command
+</figcaption>
+</figure>
+<figure>
+<div class="paper" tabindex="0">
+<pre>PICO/OS   JOINUP.PAPER.SYSOUT                                                                       2026-12-30  00:03     PAGE     1
+
+Ada Lovelace
+Betty Holberton
+Fred Brooks
+Gene Amdahl
+Grace Hopper
+Margaret Hamilton</pre>
+</div>
+<figcaption>
+Figure 9-2. The new list
+</figcaption>
+</figure>
+<p>Ideas for making it your own:</p>
+<ul>
+<li>Before the first step, copy MEMBERS to another file, so that you can go back.</li>
+<li>Ask with ASKME before the list is printed.</li>
+<li>Add a line with the news of the week to a file DIARY, with <kbd>,APPEND</kbd>.</li>
+</ul>
+</section>
+<section id="s10"><h2>10 When something goes wrong</h2>
+<h3>Mistakes that everybody makes</h3>
+<p>These messages come before the job starts. Nothing was run, so just correct the line and submit the job again.</p>
+<table>
+
+<thead>
+<tr class="header">
+<th>The message says</th>
+<th>Look for</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><kbd>PJL021E</kbd> THIS IS NOT A JOB, EXEC OR DD STATEMENT</td>
+<td>A blank after the slashes, a misspelled word, or data that is not between <kbd>DD *</kbd> and <kbd>/*</kbd></td>
+</tr>
+<tr class="even">
+<td><kbd>PJL025E</kbd> A JOB MUST BEGIN WITH A JOB STATEMENT</td>
+<td>The first line should look like <kbd>//MYJOB JOB</kbd></td>
+</tr>
+<tr class="odd">
+<td><kbd>PJL026E</kbd> A DD STATEMENT MUST COME AFTER AN EXEC</td>
+<td>A DD above its step. It belongs below.</td>
+</tr>
+<tr class="even">
+<td><kbd>PJL030E</kbd> THIS STEP ALREADY HAS A DD OF THAT NAME</td>
+<td>A second SYSIN, often because the EXEC statement between two steps is missing</td>
+</tr>
+<tr class="odd">
+<td><kbd>PJL031E</kbd> WHAT COMES AFTER EXEC OR DD IS NOT VALID</td>
+<td>A misspelled word such as <kbd>SYSOTU=</kbd>, a blank after a comma, or an apostrophe inside quotes</td>
+</tr>
+<tr class="even">
+<td><kbd>PJL032E</kbd> EXEC NEEDS PGM= OR CMD=, AND A NAME</td>
+<td>A step without a program. A program is only one word, without periods.</td>
+</tr>
+<tr class="odd">
+<td><kbd>PJL033E</kbd> THE QUOTE AFTER PARM= OR CMD= HAS NO PARTNER</td>
+<td>A quote missing at the end</td>
+</tr>
+</tbody>
+</table>
+<p>These come while the job runs, or in the list at the end:</p>
+<table>
+
+<thead>
+<tr class="header">
+<th>The message says</th>
+<th>Look for</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><kbd>PDS010E</kbd> THERE IS NO FILE</td>
+<td>A misspelled name after <kbd>DSN=</kbd>, or a file that an earlier step should have made</td>
+</tr>
+<tr class="even">
+<td><kbd>PJL005E</kbd> THERE IS NO DD STATEMENT CALLED SYSIN</td>
+<td>A step without its input</td>
+</tr>
+<tr class="odd">
+<td><kbd>PJL006E</kbd> THE PROGRAM CANNOT USE THIS DD THAT WAY</td>
+<td>Input and output mixed up, such as <kbd>SYSIN DD SYSOUT=*</kbd></td>
+</tr>
+<tr class="even">
+<td><kbd>PJL011W</kbd> SKIPPED</td>
+<td>A step before it that failed. If the step has <kbd>WHEN=FAILED</kbd>, a skip is good news.</td>
+</tr>
+<tr class="odd">
+<td><kbd>PJL014E</kbd> COULD NOT START</td>
+<td>A misspelled program. CHECK would have found it.</td>
+</tr>
+<tr class="even">
+<td><kbd>PJL015E</kbd> ITS OUTPUT WAS NOT SAVED</td>
+<td>The message just above it, which says why</td>
+</tr>
+</tbody>
+</table>
+<p>Type <kbd>explain</kbd> and the number, such as <kbd>explain pjl031</kbd>, to read more about any message.</p>
+<h3>Surprises</h3>
+<ul>
+<li><strong>The command does only half of what you typed.</strong> Without quotes, a command ends at the first blank. <kbd>CMD=SHOW MEMBERS</kbd> runs only SHOW. Write <kbd>CMD='SHOW MEMBERS'</kbd>. Only single quotes work.</li>
+<li><strong>The output is on the screen, although nobody asked for that.</strong> A step without a SYSOUT statement writes to the screen, and so does <kbd>SYSOUT=</kbd> with any letter other than A.</li>
+<li><strong>The file still has its old text.</strong> If a program writes nothing, or is stopped, the file stays as it was.</li>
+<li><strong>The rest of the job never ran.</strong> A line with only <kbd>//</kbd> ends the job. PICO/OS does not even look at what comes after it.</li>
+</ul>
+<h3>Stop a job</h3>
+<table>
+
+<thead>
+<tr class="header">
+<th>The job is</th>
+<th>Do this</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Running, and does not end</td>
+<td>Wait a second, and press F3. No other step runs, not even one with <kbd>WHEN=ALWAYS</kbd>.</td>
+</tr>
+<tr class="even">
+<td>Showing <kbd>MORE...</kbd> at the bottom</td>
+<td>Press Enter to go on</td>
+</tr>
+<tr class="odd">
+<td>Waiting for an answer</td>
+<td>It is a program that asks, so type the answer</td>
+</tr>
+<tr class="even">
+<td>Out of control, whatever you press</td>
+<td>Type <kbd>ext</kbd> in the Hercules window, without a slash</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="s11"><h2>11 Cards, for the real feeling</h2>
+<p>Jobs were once decks of punched cards. The operator put them in the reader, one job after the other. You can still do that in the Hercules window, which is the console of the machine:</p>
+<ol type="1">
+<li>Write a job on your PC, and save it as <kbd>my.job</kbd> in the folder <kbd>system</kbd>.</li>
+<li>Type <kbd>devinit 000c my.job ascii</kbd>. That puts the cards in the reader. There is no slash, because it is a Hercules command.</li>
+<li>Type <kbd>/submit</kbd>, without a name. PICO/OS reads the job from the cards and runs it.</li>
+</ol>
+<p>To keep the job on the disk, type <kbd>/load guest.my.job</kbd> in step 3 instead, with your own user name in place of <kbd>guest</kbd>. Then you can submit it at your terminal, as often as you like.</p>
+<p>To run a job of the disk in that window, type <kbd>/submit diary</kbd>.</p>
+</section>
+<section id="s12"><h2>12 If you already know JCL</h2>
+<p>PJL looks like JCL on purpose, so that what you learn in one helps you in the other. This job in JCL makes a file of members, like the one in section 4. It is written for z/OS, and does not run on PICO/OS:</p>
+<div class="code" tabindex="0"><pre>//MEMBERS  JOB  (ACCT),&#39;ANNA&#39;,CLASS=A,MSGCLASS=X
+//STEP1    EXEC PGM=IEBGENER
+//SYSPRINT DD   SYSOUT=*
+//SYSIN    DD   DUMMY
+//SYSUT1   DD   *
+Grace Hopper
+Ada Lovelace
+Fred Brooks
+/*
+//SYSUT2   DD   DSN=ANNA.MEMBERS.TEXT,DISP=(NEW,CATLG,DELETE),
+//             UNIT=SYSDA,SPACE=(TRK,(1,1)),
+//             DCB=(RECFM=FB,LRECL=80)</pre></div>
+<p>You can recognize the bones: a job, a step, an input and an output. The rest tells the system things that PICO/OS works out for itself.</p>
+<table>
+
+<thead>
+<tr class="header">
+<th>In JCL</th>
+<th>In PICO/OS 1.0</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><kbd>JOB</kbd> with an account, <kbd>CLASS</kbd>, <kbd>MSGCLASS</kbd>, <kbd>NOTIFY</kbd></td>
+<td>Only the name counts. You can write the rest, but PICO/OS skips it.</td>
+</tr>
+<tr class="even">
+<td>JES reads the job, and it waits in a queue for an initiator</td>
+<td>There is no queue. The job runs at once, at your terminal, and you wait for it.</td>
+</tr>
+<tr class="odd">
+<td><kbd>DISP=(NEW,CATLG,DELETE)</kbd>, <kbd>SPACE</kbd>, <kbd>UNIT</kbd>, <kbd>DCB</kbd></td>
+<td>Not there. Writing makes the file, or replaces it.</td>
+</tr>
+<tr class="even">
+<td><kbd>DISP=MOD</kbd></td>
+<td><kbd>APPEND</kbd></td>
+</tr>
+<tr class="odd">
+<td><kbd>DISP=(OLD,DELETE)</kbd> and temporary files such as <kbd>&amp;&amp;TEMP</kbd></td>
+<td>Not there. Use a normal file, and <kbd>CMD='DELETE TEMP'</kbd> in a last step.</td>
+</tr>
+<tr class="even">
+<td>After a high return code, the next steps still run, unless <kbd>COND</kbd> or <kbd>IF</kbd> says otherwise</td>
+<td>The other way round: after an 8 or more, the next steps are skipped, unless <kbd>WHEN</kbd> says otherwise</td>
+</tr>
+<tr class="odd">
+<td><kbd>COND=(8,LE)</kbd>, <kbd>COND=ONLY</kbd>, <kbd>COND=EVEN</kbd>, <kbd>IF</kbd>, <kbd>THEN</kbd>, <kbd>ELSE</kbd></td>
+<td><kbd>WHEN=OK</kbd>, <kbd>WHEN=FAILED</kbd>, <kbd>WHEN=ALWAYS</kbd></td>
+</tr>
+<tr class="even">
+<td><kbd>IKJEFT01</kbd> or <kbd>IRXJCL</kbd>, to run commands or REXX</td>
+<td><kbd>CMD='...'</kbd> and <kbd>PGM=REXX</kbd></td>
+</tr>
+<tr class="odd">
+<td><kbd>PROC</kbd>, <kbd>SET</kbd>, <kbd>INCLUDE</kbd>, <kbd>JCLLIB</kbd>, symbols such as <kbd>&amp;NAME</kbd></td>
+<td>Not there</td>
+</tr>
+<tr class="even">
+<td><kbd>STEPLIB</kbd>, <kbd>JOBLIB</kbd></td>
+<td>Not there. Your programs come first, and then those of PICO1.</td>
+</tr>
+<tr class="odd">
+<td>Several files after one DD name</td>
+<td>Not there. Copy one after the other, with <kbd>APPEND</kbd>.</td>
+</tr>
+<tr class="even">
+<td><kbd>DD DUMMY</kbd></td>
+<td>Not there</td>
+</tr>
+<tr class="odd">
+<td>A comma at the end, and the statement goes on in the next line</td>
+<td>Not there. A statement is one line of at most 80 characters.</td>
+</tr>
+<tr class="even">
+<td><kbd>PARM='It''s'</kbd></td>
+<td>Not there. The text cannot have an apostrophe.</td>
+</tr>
+<tr class="odd">
+<td>Capitals are required</td>
+<td>Small letters work, and so do statements without <kbd>//</kbd></td>
+</tr>
+<tr class="even">
+<td><kbd>TYPRUN=SCAN</kbd></td>
+<td><kbd>SUBMIT name CHECK</kbd></td>
+</tr>
+<tr class="odd">
+<td>Nothing like it</td>
+<td><kbd>SUBMIT name EXPLAIN</kbd></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="s13"><h2>13 Quick reference</h2>
+<h3>Statements</h3>
+<table>
+
+<thead>
+<tr class="header">
+<th>Statement</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><kbd>//name JOB</kbd></td>
+<td>Begins a job. There is one in each file.</td>
+</tr>
+<tr class="even">
+<td><kbd>//name EXEC PGM=program</kbd></td>
+<td>A step that runs a program</td>
+</tr>
+<tr class="odd">
+<td><kbd>//name EXEC PGM=program,PARM='text'</kbd></td>
+<td>The same, with a text for the program</td>
+</tr>
+<tr class="even">
+<td><kbd>//name EXEC CMD='command'</kbd></td>
+<td>A step that does a PICO/OS command</td>
+</tr>
+<tr class="odd">
+<td><kbd>//name DD *</kbd></td>
+<td>The lines that follow are the data</td>
+</tr>
+<tr class="even">
+<td><kbd>//name DD DSN=file</kbd></td>
+<td>A file, to read or to write</td>
+</tr>
+<tr class="odd">
+<td><kbd>//name DD DSN=file,APPEND</kbd></td>
+<td>Adds to the end of a file</td>
+</tr>
+<tr class="even">
+<td><kbd>//name DD SYSOUT=*</kbd></td>
+<td>The screen</td>
+</tr>
+<tr class="odd">
+<td><kbd>//name DD SYSOUT=A</kbd></td>
+<td>The printer</td>
+</tr>
+<tr class="even">
+<td><kbd>/*</kbd></td>
+<td>The end of the data. The next line with <kbd>//</kbd> ends them, too.</td>
+</tr>
+<tr class="odd">
+<td><kbd>//*</kbd></td>
+<td>A remark</td>
+</tr>
+<tr class="even">
+<td><kbd>//</kbd></td>
+<td>The end of the job. You can leave it out.</td>
+</tr>
+</tbody>
+</table>
+<p><kbd>WHEN=OK</kbd>, <kbd>WHEN=FAILED</kbd> or <kbd>WHEN=ALWAYS</kbd> can follow on any EXEC statement, after a comma.</p>
+<h3>Commands</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><kbd>submit name</kbd></td>
+<td>Runs the job</td>
+</tr>
+<tr class="even">
+<td><kbd>submit name explain</kbd></td>
+<td>Runs it, and explains each step</td>
+</tr>
+<tr class="odd">
+<td><kbd>submit name check</kbd></td>
+<td>Looks for mistakes, but runs nothing</td>
+</tr>
+<tr class="even">
+<td><kbd>edit name.job</kbd></td>
+<td>Writes or changes a job</td>
+</tr>
+<tr class="odd">
+<td><kbd>show name.job</kbd></td>
+<td>Shows it</td>
+</tr>
+<tr class="even">
+<td><kbd>list *.job</kbd></td>
+<td>Lists all jobs that you can use</td>
+</tr>
+</tbody>
+</table>
+<h3>Limits</h3>
+<table>
+<thead>
+<tr class="header">
+<th>What</th>
+<th>At most</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Steps in a job</td>
+<td>50</td>
+</tr>
+<tr class="even">
+<td>DD statements in a step</td>
+<td>8</td>
+</tr>
+<tr class="odd">
+<td>A statement</td>
+<td>80 characters</td>
+</tr>
+<tr class="even">
+<td>The name of a job, a step, a DD or a program</td>
+<td>8 characters</td>
+</tr>
+<tr class="odd">
+<td>What a step writes to one file</td>
+<td>32,768 characters</td>
+</tr>
+<tr class="even">
+<td>Lines for SORT</td>
+<td>400</td>
+</tr>
+</tbody>
+</table>
+</section>
+</main>
+<footer><p>PICO/OS PJL Guide</p><p>Version 1.0</p><p><a href="index.html">PICO/OS website</a></p><p><a href="#cover">Back to the cover</a></p></footer></body></html>

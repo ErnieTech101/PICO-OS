@@ -57,7 +57,7 @@ Now try these on the terminal:
 
 To stop, type `/halt` in the console window, and then `quit`.
 
-The [guide to the run folder](run/README.md) tells you what to try next and what each file is for. For looking things up, [run/docs/README.txt](run/docs/README.txt) covers the editor, the printer, jobs, REXX, users and passwords. To write programs of your own, begin with the [PICO/OS REXX Guide](https://ernietech101.github.io/PICO-OS/rexx.html). [The Editor](https://ernietech101.github.io/PICO-OS/editor.html), a chapter of the User’s Guide, shows how to write and change text.
+The [guide to the run folder](run/README.md) tells you what to try next and what each file is for. For looking things up, [run/docs/README.txt](run/docs/README.txt) covers the editor, the printer, jobs, REXX, users and passwords. To write jobs of your own, begin with the [PICO/OS PJL Guide](https://ernietech101.github.io/PICO-OS/pjl.html), and for programs, with the [PICO/OS REXX Guide](https://ernietech101.github.io/PICO-OS/rexx.html). [The Editor](https://ernietech101.github.io/PICO-OS/editor.html), a chapter of the User’s Guide, shows how to write and change text.
 
 **Note:** PICO/OS is for learning and not for secrets. Do not use a password that you also use elsewhere, and do not open port 3270 to the internet.
 
@@ -69,8 +69,8 @@ The [guide to the run folder](run/README.md) tells you what to try next and what
 | [`source`](source) | The assembler source, and the tools that make the card decks |
 | [`release`](release) | The script that makes the zip files of a release |
 | [`tests`](tests) | Scripts that check a new version |
-| [`docs`](docs) | The website with the REXX Guide and the editor chapter, and a map of the disk |
-| [`manual`](manual) | The text of the REXX Guide and the editor chapter, and the scripts that make their pages |
+| [`docs`](docs) | The website with the PJL Guide, the REXX Guide and the editor chapter, and a map of the disk |
+| [`manual`](manual) | The text of the PJL Guide, the REXX Guide and the editor chapter, and the scripts that make their pages |
 
 ## How it grew
 
