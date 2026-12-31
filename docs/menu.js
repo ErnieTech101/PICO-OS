@@ -7,6 +7,7 @@
     ['hercules.html', 'Hercules Guide'],
     ['pjl.html', 'PJL Guide'],
     ['rexx.html', 'REXX Guide'],
+    ['made.html', 'How It Was Made'],
   ];
 
   const here = location.pathname.split('/').pop() || 'index.html';
