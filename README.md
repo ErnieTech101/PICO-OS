@@ -59,6 +59,8 @@ To stop, type `/halt` in the console window, and then `quit`.
 
 The [guide to the run folder](run/README.md) tells you what to try next and what each file is for. For looking things up, [run/docs/README.txt](run/docs/README.txt) covers the editor, the printer, jobs, REXX, users and passwords. To write jobs of your own, begin with the [PICO/OS PJL Guide](https://ernietech101.github.io/PICO-OS/pjl.html), and for programs, with the [PICO/OS REXX Guide](https://ernietech101.github.io/PICO-OS/rexx.html). The [PICO/OS Hercules Guide](https://ernietech101.github.io/PICO-OS/hercules.html) is about running the machine itself, and the [PICO/OS Hardware Guide](https://ernietech101.github.io/PICO-OS/hardware.html) tells the story of the IBM machines that it plays. [The Editor](https://ernietech101.github.io/PICO-OS/editor.html), a chapter of the User’s Guide, shows how to write and change text.
 
+How did it come into existence? [How PICO/OS Was Made](https://ernietech101.github.io/PICO-OS/made.html) tells the whole story: the first evening, the assembler, the system disk block by block, the tests and the mistakes.
+
 **Note:** PICO/OS is for learning and not for secrets. Do not use a password that you also use elsewhere, and do not open port 3270 to the internet.
 
 ## What is here
