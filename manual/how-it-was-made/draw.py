@@ -36,14 +36,14 @@ def cover():
     s+=f'<g transform="translate(770 20) scale(1.12)">{inner("terminal")}</g>'
     return wrap(1072,316,'An assembler listing becomes a punched card, and the card becomes a running system on a terminal',s)
 def loop():
-    s=T(8,24,'Dave',z=19,b=1)+T(90,206,'Claude',z=19,b=1)+P('M0 176H720',s=1.5,x='stroke-dasharray="2 5"')
+    s=T(8,24,'ErnieTech',z=19,b=1)+T(90,206,'Claude',z=19,b=1)+P('M0 176H720',s=1.5,x='stroke-dasharray="2 5"')
     s+=box(8,44,150,92,'Asks','a question, a wish,','a complaint')+box(560,44,152,92,'Runs it','on Windows, and','looks closely')
     X=[8,152,296,440,584]; t=[('Reads','What is','behind it?'),('Decides','or asks one','question'),('Writes','assembler','and tests'),('Tests','old and new,','two Hercules'),('Packs','with steps','to try')]
     for x,q in zip(X,t): s+=box(x,224,128,92,*q)
     for a,b in zip(X,X[1:]): s+=A((a+128,270),(b,270))
     s+=A((72,136),(72,224))+A((648,224),(648,136))+A((560,90),(158,90))+T(359,80,'"Works great." or "Shouldn\'t that be ...?"','middle',16,i=1)
     s+=A((504,316),(504,346),(360,346),(360,316))+T(432,366,'a test fails','middle',15)
-    return wrap(720,374,'Dave asks, Claude reads, decides, writes, tests and packs, and Dave runs it and asks again',s)
+    return wrap(720,374,'ErnieTech asks, Claude reads, decides, writes, tests and packs, and ErnieTech runs it and asks again',s)
 GROW=[l.split() for l in '''1 41 3
 2 172 7
 3 397 20
