@@ -9,6 +9,7 @@ TOPICS   What EXPLAIN knows. Type for example  EXPLAIN IPL
  Files                   FILES  VOLUME  PICO1  TYPES  CORE
  Terminals               PIE  CONSOLE  SLASH  HERCULES  3270  PFKEYS
                          LOCKED  LOGON  GUEST
+ The network             NETWORK  LISTBC  2703
  Getting work done       JOBS  DD  RC  PROGRAM  SVC  CARDS  PRINTER
  Messages                MESSAGE, or a number such as  EXPLAIN PCR002
  Any command             its name, such as  EXPLAIN LIST
@@ -39,7 +40,7 @@ just a program?
 When something interrupts, the machine puts its PSW away and takes another
 one. Afterwards it takes the first one back, and goes on where it was.
 EXPLAIN can read one for you. Type the digits that Hercules shows:
-  EXPLAIN PSW 020A0000 800011DE      asleep, waiting for you
+  EXPLAIN PSW 030A0000 80001208      asleep, waiting for you
   EXPLAIN PSW 000A0000 0000600D      halted
 
 HALT     Stopping PICO/OS (on the console: /halt)
@@ -115,7 +116,7 @@ DEVICES  Everything has a number
 A mainframe knows its devices by number, not by letter. In PICO/OS:
   0009  the console, a 3215 typewriter     000E  the printer, a 1403
   000C  the card reader, a 3505            0120  the disk, a 3370
-  0200 and up  the terminals, 3270s
+  0200 and up  the terminals, 3270s        0040  a telephone line, a 2703
 Hercules plays all of them. Its configuration file gives them the numbers.
 
 DASD     A disk
@@ -421,6 +422,32 @@ message has to wait like everything else. The quotes may be left out.
   SEND ALL 'Bye'                                       to everybody
 On the console, a good thing to do before HALT:
   /send all 'PICO/OS stops at five'
+
+LISTBC   Command: LISTBC
+Lists the latest messages from the people who make PICO/OS, up to ten, with
+the newest first. NEW marks those that you have not seen. They stay in the
+list, so you can always look again. When you log on, a line tells you if there
+are any new ones. On the console, nothing is marked.
+The name is short for "list broadcast". Large systems have the same command,
+for the notices of their operator. See also NETWORK.
+
+NETWORK  Command: /network, on the console
+PICO/OS calls a server on the Internet ten seconds after the IPL, and then
+every three hours, to see if there are new messages for LISTBC. It sends
+nothing about you, but the server can see the Internet address of the caller,
+as with every web page. You need not wait for it, even if it is slow.
+  /network          is it on, and how did the last call go?
+  /network off      do not call any more, also after the next IPL
+  /network on       call again
+  /network now      call at once
+hercules.cnf has the address of the server, in the line of device 0040.
+See also 2703.
+
+2703     A box full of telephone lines
+In the 1960s, the IBM 2703 joined telephone lines to a mainframe, so that people
+in other cities could use it. Device 0040 is one such line. Hercules plays it
+with a connection over the Internet. It is a leased line: it always leads to
+the same place. PICO/OS uses it to fetch the messages for LISTBC.
 
 RENAME   Command: RENAME oldname newname
 Gives a file another name. What is in it stays where it is on the disk. If

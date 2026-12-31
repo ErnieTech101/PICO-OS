@@ -14,6 +14,9 @@ if not exist system.disk goto nodisk
 if not exist ..\printer md ..\printer
 call ..\tools\find-hercules.bat
 if not defined HERCEXE goto end
+rem  A port inside this PC for the telephone line, another one for each
+rem  start, so that two copies of PICO/OS do not get in each other's way
+set /a PICOLINE=20000 + %RANDOM% %% 10000
 set "HERCULES_RC="
 if exist hercules.rc set "HERCULES_RC=hercules.rc"
 if exist ..\wc3270\wc3270.exe start "PICO/OS terminal" /min cmd /c ..\terminal.bat wait

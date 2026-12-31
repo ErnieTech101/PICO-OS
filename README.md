@@ -10,7 +10,7 @@ PICO/OS lets you try your hand at mainframe operations in a friendly and unintim
 
 ![The PICO/OS welcome screen on a 3270 terminal](docs/images/welcome-screen.png)
 
-> **This is Version 1.0**, the first release. PICO/OS is a hobby project that moves forward one release at a time. It is not connected with any maker of computers or software.
+> **The latest release is Version 1.0.** Version 1.1 is in the making, and its files are already here. PICO/OS is a hobby project that moves forward one release at a time. It is not connected with any maker of computers or software.
 
 ## What you can do with it
 
@@ -100,7 +100,9 @@ Before its first release, PICO/OS was built in small steps called milestones. Ea
 | 20 | `sysstat`, to look inside the machine, and PIE, the name of the 3270 side |
 | 21 | Copying and sharing files, messages to other users, and a better `help` |
 
-Milestone 21, with a few finishing touches, became Version 1.0. From here on, the version number tells what a release is: 1.0.1 would only repair things, and 1.1 would bring something new.
+Milestone 21, with a few finishing touches, became Version 1.0. From here on, the version number tells what a release is: 1.0.1 would only repair things, and 1.1 will bring something new.
+
+Coming in Version 1.1: `listbc` lists messages from the people who make PICO/OS, which it fetches from a server without ever making you wait. `/network off` turns that off.
 
 ## License
 

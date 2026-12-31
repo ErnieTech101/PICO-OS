@@ -11,6 +11,10 @@ mkdir -p ../printer
 # The hours between your clock and Greenwich
 PICOTZ=$(date +%z)
 export PICOTZ
+# A port inside this PC for the telephone line, another one for each start,
+# so that two copies of PICO/OS do not get in each other's way
+PICOLINE=$((20000 + $$ % 10000))
+export PICOLINE
 if [ -z "$HERCULES_RC" ] && [ -f hercules.rc ]; then
     HERCULES_RC=hercules.rc
     export HERCULES_RC

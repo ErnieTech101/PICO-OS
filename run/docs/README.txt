@@ -1,4 +1,4 @@
-PICO/OS VERSION 1.0
+PICO/OS VERSION 1.1
 
 To begin, or to upgrade from an older PICO/OS, read README-1ST.txt. It is
 short. This file is the place to look things up.
@@ -9,6 +9,7 @@ The commands for files, in short. HELP lists all commands.
   LISTDS tells all about one file: LISTDS NOTES
   PERMIT lets another user read one of your files: PERMIT NOTES ANNA READ
   SEND puts a message on the screen of someone else: SEND ANNA 'Lunch?'
+  LISTBC lists the messages from the people who make PICO/OS
   HELP LIST tells more about the command LIST, and so on
   LIST takes a pattern, such as  LIST DAVE.*  or  LIST *.TEXT
 
@@ -46,6 +47,14 @@ How the upgrade works
 
   If you changed a file whose name begins with PICO1, the new one takes
   its place. Your own files, users and passwords stay.
+
+Messages from the network
+  Ten seconds after it starts, and then every three hours, PICO/OS looks on
+  a server for new messages. A line at logon says if there are any, and
+  LISTBC shows them. Nobody has to wait for this. It sends nothing about
+  you, but the server can see your Internet address, as with every web page.
+  To stop it, type  /network off  in the Hercules window.
+  /network  tells how the last call went.
 
 EXPLAIN
   EXPLAIN TOPICS                    the list of what you can ask
