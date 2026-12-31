@@ -1,6 +1,6 @@
 On the evening of December 21, 2026, two partners sat down to find out if a small, original mainframe operating system could be made from nothing. Seven days and two hours later, PICO/OS 1.0 was public.
 
-One partner is **Dave**, of ErnieTech, who had the idea, made the decisions and ran the versions on a real Windows PC. The other is **Claude**, an AI model made by Anthropic (Claude Opus 5.6). Claude wrote the code, tested it on Linux and explained it. This book is about how the two of them did it.
+One partner is **ErnieTech**, the person who had the idea, made the decisions and ran the versions on a real Windows PC. The other is **Claude**, an AI model made by Anthropic (Claude Opus 5.6). Claude wrote the code, tested it on Linux and explained it. This book is about how the two of them did it.
 
 It is written for the curious. The first chapters need no knowledge of mainframes. The later ones show real assembler, real disk blocks and real mistakes.
 
@@ -12,11 +12,11 @@ Times are Eastern Time. The code is that of version 1.1, which was finished on D
 
 ## 1 The first evening
 
-The first reply to Dave's question was a yes: a small assembler program can start on a bare mainframe, and show a prompt, with no other system below it. With it came three ways to start. Claude recommended the quick one: write a tiny system and get it to a prompt. Dave chose another one, *Map the design first*.
+The first reply to ErnieTech's question was a yes: a small assembler program can start on a bare mainframe, and show a prompt, with no other system below it. With it came three ways to start. Claude recommended the quick one: write a tiny system and get it to a prompt. ErnieTech chose another one, *Map the design first*.
 
 It was the better choice. The map came four minutes later. It was a plan in plain English, with nine small steps, and each step had to end in something that could be started and tried. That rule was kept in all the days that followed.
 
-Dave made two more decisions that evening:
+ErnieTech made two more decisions that evening:
 
 - **It runs on Hercules**, the free program that turns a PC into an IBM mainframe. The first plan had two emulators. One was enough.
 - **It is new.** New prompt, new name, nothing taken from any other system.
@@ -28,7 +28,7 @@ Then the steps came quickly:
 | 8:29 PM | The first message |
 | 8:33 PM | The plan: nine steps, in ESA/390 assembler |
 | 8:46 PM | Milestone 1: three punched cards that start the machine, add 1 and 2, and stop |
-| 10:36 PM | Dave runs it on a Windows 11 PC. It works. |
+| 10:36 PM | ErnieTech runs it on a Windows 11 PC. It works. |
 | 10:40 PM | Milestone 2: it writes a greeting on the console |
 | 11:01 PM | Milestone 3: interrupts. The machine sleeps until something happens. |
 | 11:09 PM | Milestone 4: a prompt that reads and answers commands |
@@ -48,13 +48,13 @@ GOODPSW  DC    X'000A0000',X'0000600D'   Disabled wait: all is well
 BADPSW   DC    X'000A0000',X'00000BAD'   Disabled wait: program check
 ```
 
-The machine cannot print yet, so it stops with a number that can be read as a word. `600D` is good, `0BAD` is bad. Before Dave got it, Claude planted a bug in a copy, to see that `0BAD` really appears. **A test that cannot fail proves nothing.** That idea comes back all through this book.
+The machine cannot print yet, so it stops with a number that can be read as a word. `600D` is good, `0BAD` is bad. Before ErnieTech got it, Claude planted a bug in a copy, to see that `0BAD` really appears. **A test that cannot fail proves nothing.** That idea comes back all through this book.
 
-There was a mistake in the very first delivery, too. Hercules complained about the word `ARCHLVL` in its configuration. Claude had used the spelling of a newer Hercules than the one on Dave's PC. It did no harm, and it taught a lesson: from then on, each milestone was tested on two versions of Hercules, 3.13 and 4.9.1.
+There was a mistake in the very first delivery, too. Hercules complained about the word `ARCHLVL` in its configuration. Claude had used the spelling of a newer Hercules than the one on ErnieTech's PC. It did no harm, and it taught a lesson: from then on, each milestone was tested on two versions of Hercules, 3.13 and 4.9.1.
 
 ### The questions were part of the work
 
-Between those milestones, Dave stopped and asked:
+Between those milestones, ErnieTech stopped and asked:
 
 - "What does the PSW=000A0000 0000600D mean specifically?"
 - "I know what IPL is, but why 00c ?"
@@ -67,15 +67,15 @@ These were not interruptions. They became the plan for what PICO/OS should be: *
 
 [[svg|loop|The loop. Every version went around it at least once.]]
 
-No long specification was ever written. Dave wrote a message, often two lines long, and something came back that could be run. What happened in between was much the same each time.
+No long specification was ever written. ErnieTech wrote a message, often two lines long, and something came back that could be run. What happened in between was much the same each time.
 
 ### Reading the message
 
 First: what kind of message is it? Some ask for an answer, some for a change, and some think aloud. A question about the PSW needs a good explanation and no code at all. A complaint often needs both.
 
-Second: what is behind it? The words describe one thing that Dave saw. The cause can be wider, or somewhere else. Here are real examples:
+Second: what is behind it? The words describe one thing that ErnieTech saw. The cause can be wider, or somewhere else. Here are real examples:
 
-| Dave wrote | How it was understood | What came of it |
+| ErnieTech wrote | How it was understood | What came of it |
 | --- | --- | --- |
 | "anyone logged in can halt the system from a 3270 session. Shouldn't that be a console-only command?" | A question about one command, but behind it: who is in charge here? | First some more questions and answers. Then a logon, passwords, private files and a list of commands for the console only (milestone 14). |
 | "is there a PF key to jump between the edit area and the command prompt while in EDIT ?" | There was none, and there should be one. | PF12, four minutes later. A second press goes back to the same spot. |
@@ -85,15 +85,15 @@ Second: what is behind it? The words describe one thing that Dave saw. The cause
 
 ### Asking or deciding
 
-Most requests leave something open. The rule was simple. If a choice is easy to change later, make it, and say which one it was. If it is Dave's to make, such as a name, a password rule or anything public, ask once, and recommend an answer.
+Most requests leave something open. The rule was simple. If a choice is easy to change later, make it, and say which one it was. If it is ErnieTech's to make, such as a name, a password rule or anything public, ask once, and recommend an answer.
 
-Claude's advice was often taken, and often not. The language for jobs is a good example. Dave proposed TCL. Claude objected that Tcl is a well-known programming language, and proposed RCL. Dave thought that name was taken as well, and proposed JAL or JML. Claude picked JML. Then Dave wrote "How about PJL? Pico Job Language", and that was the best one of all.
+Claude's advice was often taken, and often not. The language for jobs is a good example. ErnieTech proposed TCL. Claude objected that Tcl is a well-known programming language, and proposed RCL. ErnieTech thought that name was taken as well, and proposed JAL or JML. Claude picked JML. Then ErnieTech wrote "How about PJL? Pico Job Language", and that was the best one of all.
 
-It went the other way, too. Dave named the disk part DASADM. Claude pointed out that "DAS" sounds like the disk machine and not like the files on it, so it became DSETADM.
+It went the other way, too. ErnieTech named the disk part DASADM. Claude pointed out that "DAS" sounds like the disk machine and not like the files on it, so it became DSETADM.
 
 ### Who did what
 
-| | Dave | Claude |
+| | ErnieTech | Claude |
 | --- | --- | --- |
 | Idea and direction | The idea, the name, the audience, what comes next | Suggestions, with reasons and with their price |
 | Look and words | IBM style, black and white, plain words for newcomers, HELP texts | First drafts |
@@ -103,7 +103,7 @@ It went the other way, too. Dave named the disk part DASADM. Claude pointed out 
 
 ### Small steps
 
-A request that was too big was cut into steps, and each step had to leave a system that starts. In 21 milestones, there was never one that said "nothing to see yet, wait for the next one". Two things follow from this. A fault is always in the last small step, so it is easy to find. And Dave could change the plan at any point, because nothing was half done.
+A request that was too big was cut into steps, and each step had to leave a system that starts. In 21 milestones, there was never one that said "nothing to see yet, wait for the next one". Two things follow from this. A fault is always in the last small step, so it is easy to find. And ErnieTech could change the plan at any point, because nothing was half done.
 
 ## 3 Seven days
 
@@ -140,7 +140,7 @@ The dates are those on which each version was handed over.
 
 **A program that may crash (milestone 8).** From here on, not all code in the machine was trusted. Chapter 5 shows how the hardware keeps the two kinds apart.
 
-**The terminal (milestone 11).** Until then, everything happened in the Hercules window, and each command needed a slash in front. Dave's first try ended in "connection refused", because an older configuration was still running. Then it worked. Dave wrote: "It really is awe inspiring to have a real mainframe OS of our very own running in a 3270 terminal." That was two days after the first question.
+**The terminal (milestone 11).** Until then, everything happened in the Hercules window, and each command needed a slash in front. ErnieTech's first try ended in "connection refused", because an older configuration was still running. Then it worked. ErnieTech wrote: "It really is awe inspiring to have a real mainframe OS of our very own running in a 3270 terminal." That was two days after the first question.
 
 ### How can it be so fast?
 
@@ -214,7 +214,7 @@ A fourth register would have been one less to work with. So the newer parts move
 
 Claude does not type a program from top to bottom each time. A change is a small Python script with pairs: this old piece of text, that new one. Before it replaces anything, the script insists that the old text occurs *exactly once*. If the source is not what the script expects, it stops. Then comes the assembler, then the deck, then the tests.
 
-A large new part, such as REXX, begins as a file of its own. The first REXX was asked for at 10:02 on a morning, and Dave could try it at 10:41.
+A large new part, such as REXX, begins as a file of its own. The first REXX was asked for at 10:02 on a morning, and ErnieTech could try it at 10:41.
 
 ## 5 Inside the system
 
@@ -269,7 +269,7 @@ There is a second trap, and it is easy to forget. A program can ask for a servic
 
 ### Messages with a number
 
-Every message has a number, such as PDS014E. The first three letters name the part that is speaking, and the last letter says how serious it is: I for information, W for a warning, E for an error, S for severe. These four letters were Dave's idea, and they fit IBM's return codes 0, 4, 8 and 12.
+Every message has a number, such as PDS014E. The first three letters name the part that is speaking, and the last letter says how serious it is: I for information, W for a warning, E for an error, S for severe. These four letters were ErnieTech's idea, and they fit IBM's return codes 0, 4, 8 and 12.
 
 The idea paid for itself at once. `explain pds014e` can look the number up in a text file and say what to do next. There are 222 such explanations today, and anyone can correct one with an editor, without touching any code.
 
@@ -295,7 +295,7 @@ A job is read twice. The first pass only checks it, and lists all its mistakes. 
 
 REXX is the largest program after the core: 2,889 lines. It is an ordinary guest behind the wall, with no special rights. It works in three rounds. The first takes out the comments. The second cuts the text into clauses, and notes where each `IF` and `DO` leads. The third does the clauses, one after the other.
 
-All values are text, even numbers, as REXX wants it. Its arithmetic is decimal, the way you learned it at school, and for that it uses the decimal instructions that IBM mainframes have had since 1964. Dave chose the first three programs for it: Hello World, the primes, and one that asks questions and prints a letter. All three are on the disk.
+All values are text, even numbers, as REXX wants it. Its arithmetic is decimal, the way you learned it at school, and for that it uses the decimal instructions that IBM mainframes have had since 1964. ErnieTech chose the first three programs for it: Hello World, the primes, and one that asks questions and prints a letter. All three are on the disk.
 
 ### Passwords
 
@@ -486,7 +486,7 @@ Claude has no Windows, no keyboard and no screen. It has a Linux machine with a 
 
 Hercules can read its commands from a file. So the first tests were lists of lines such as `/time` and `/wait 5`, with a pause between them. The output went to a second file, and there it was checked.
 
-For the terminal, there is `s3270`. It is a real 3270 emulator without a window. A script tells it to type a text, to press PF3 or to move the cursor, and then asks for the whole screen as text. So a test can log on as DAVE, open the editor, delete line 12, and look.
+For the terminal, there is `s3270`. It is a real 3270 emulator without a window. A script tells it to type a text, to press PF3 or to move the cursor, and then asks for the whole screen as text. So a test can log on as a user, open the editor, delete line 12, and look.
 
 ### Old tests are never thrown away
 
@@ -520,36 +520,36 @@ A program called `smoke.py` unpacks what a user would get, starts it, logs on, m
 
 Real Windows, first of all. Claude had a stand-in: Wine, a program that runs Windows programs on Linux. It was good enough to try the `.bat` files, but it is not the real thing. The same was true for `wc3270`, the terminal program with a window. Some faults of the hardware itself, such as a machine check, cannot be caused in Hercules on purpose. So the routine for them has been read many times, and has never run.
 
-The messages to Dave said so each time: *passed here, not tried on Windows.*
+The messages to ErnieTech said so each time: *passed here, not tried on Windows.*
 
-## 9 Testing on Dave's side
+## 9 Testing on ErnieTech's side
 
-Dave's PC was the first real one that every version met. A script finds what it was told to look for. Dave found the rest.
+ErnieTech's PC was the first real one that every version met. A script finds what it was told to look for. ErnieTech found the rest.
 
 ### What only a person sees
 
-- **"That > dave isn't in a good place."** After the logo had been centered, the name one had typed was stranded below it. Every test had passed, because every character was where the program had put it.
-- **The green text.** It was correct, and it was hard to read next to the white. Dave asked for white and cyan only.
+- **A name in the wrong place.** After the logo had been centered, the name one had typed was stranded below it. Every test had passed, because every character was where the program had put it.
+- **The green text.** It was correct, and it was hard to read next to the white. ErnieTech asked for white and cyan only.
 - **"Enter = Run it".** The bottom line of the screen was meant to explain the Enter key. Below the text of a program, it seemed to promise that Enter would run *that program*. It now says "Enter = Run command".
-- **The order of the instructions.** Dave rewrote the page for the first start, "Mostly for clarity knowing how humans think".
+- **The order of the instructions.** ErnieTech rewrote the page for the first start, "Mostly for clarity knowing how humans think".
 
 ### The best test of all
 
-On December 26, Dave did something that no script could have done: forgot everything, unpacked PICO/OS in a new folder, and went through it as a newcomer. Within minutes, that turned up things that no test had noticed:
+On December 26, ErnieTech did something that no script could have done: forgot everything, unpacked PICO/OS in a new folder, and went through it as a newcomer. Within minutes, that turned up things that no test had noticed:
 
 1. **EXPLAIN explained the wrong thing.** Typed on its own, it explains the last message. But PICO/OS had only *one* last message for the whole system. A new user at a terminal got an explanation of something that had happened at the console. Now each terminal has its own.
 2. **Files from tomorrow.** The disk had been built on a machine that ran on Greenwich time. In the evening, that is already the next day.
-3. **Hercules was not found.** The script that looks for it did not look two folders up, and that is where Dave had it.
+3. **Hercules was not found.** The script that looks for it did not look two folders up, and that is where ErnieTech had it.
 
-None of these was a crash. They are the kind of small thing that makes a newcomer give up. Dave had been there: "I simply got too confused with immenseness of it all and gave up."
+None of these was a crash. They are the kind of small thing that makes a newcomer give up. ErnieTech had been there: "I simply got too confused with immenseness of it all and gave up."
 
 ### Trials and candidates
 
-On December 28, the last day, the package went back and forth. Four trials settled how it unpacks and starts: which files are inside, how large the letters are, what the first page is called. Four candidates for 1.0 followed. Candidate 3 brought a list of five findings, and candidate 4 had them all fixed. There was one last puzzle: an older PICO/OS was still running, and the new terminal had connected to that one. When it was closed, Dave wrote "Everything looks good now". That was the test that counted.
+On December 28, the last day, the package went back and forth. Four trials settled how it unpacks and starts: which files are inside, how large the letters are, what the first page is called. Four candidates for 1.0 followed. Candidate 3 brought a list of five findings, and candidate 4 had them all fixed. There was one last puzzle: an older PICO/OS was still running, and the new terminal had connected to that one. When it was closed, ErnieTech wrote "Everything looks good now". That was the test that counted.
 
 ## 10 Mistakes worth remembering
 
-Some of these were found in testing, some by reading, and some by Dave. Each one left a rule behind.
+Some of these were found in testing, some by reading, and some by ErnieTech. Each one left a rule behind.
 
 ### Loaded from 0009
 
@@ -561,7 +561,7 @@ The hardware leaves the number of the IPL device at address B8. But it uses *the
 
 ### The instruction that was not there
 
-The plan for the network was based on an instruction that Hercules does have. Claude had read about it, and drawn up a plan. The first real test showed that it works only in the other mode of the machine. Dave had already been given the steps for the server, and had to be told to stop after the second one.
+The plan for the network was based on an instruction that Hercules does have. Claude had read about it, and drawn up a plan. The first real test showed that it works only in the other mode of the machine. ErnieTech had already been given the steps for the server, and had to be told to stop after the second one.
 
 **The rule:** test the riskiest part first, and before anyone else starts to work.
 
@@ -575,7 +575,7 @@ So it goes around the problem. The start script picks a number at random, and PI
 
 ### The line that closed the window
 
-The terminal has a small settings file. One line in it was wrong, and the terminal program refused the whole file: the window would have flashed up and closed. Claude could not run that program, and so it read the program's source code instead, and found its own mistake there. The corrected file reached Dave the same day.
+The terminal has a small settings file. One line in it was wrong, and the terminal program refused the whole file: the window would have flashed up and closed. Claude could not run that program, and so it read the program's source code instead, and found its own mistake there. The corrected file reached ErnieTech the same day.
 
 **The rule:** if you cannot run it, read it.
 
@@ -589,23 +589,23 @@ A small system is not a large one with a few pieces missing. Somebody has to say
 
 | Idea | Why not |
 | --- | --- |
-| Jobs in the background, with classes A, B and C | PICO/OS does one thing at a time. A queue would change the inside of nearly everything. Dave: "Maybe a bit too ambitious for now." |
+| Jobs in the background, with classes A, B and C | PICO/OS does one thing at a time. A queue would change the inside of nearly everything. ErnieTech: "Maybe a bit too ambitious for now." |
 | Boards, chat and mail | PICO/OS is there to teach, and not to be a community. Only short messages from the operator remained. |
-| Space and record formats for files, as in MVS | They are the part of MVS that confuses newcomers the most. Dave still remembered it well: "Understanding files in MVS was difficult. It still is." |
+| Space and record formats for files, as in MVS | They are the part of MVS that confuses newcomers the most. ErnieTech still remembered it well: "Understanding files in MVS was difficult. It still is." |
 | Running on the open Internet | See the part about passwords in chapter 6. |
 | Folders | MVS has none either. The first part of a name is the owner. |
 | "news" as a name | Too much like a PC of the 1980s. The command is called LISTBC, like the one in IBM's TSO. |
 
-There is a pattern. Dave asked for the *feeling* of a mainframe without its fine print. So the names, the messages, the job statements and the terminal are close to IBM. The rules behind them are as simple as they could be made.
+There is a pattern. ErnieTech asked for the *feeling* of a mainframe without its fine print. So the names, the messages, the job statements and the terminal are close to IBM. The rules behind them are as simple as they could be made.
 
 ## 12 Going public
 
 The last steps had little to do with assembler:
 
-- **A license.** Dave chose MIT, which allows almost everything.
+- **A license.** ErnieTech chose MIT, which allows almost everything.
 - **A clean history.** A repository remembers every change and who made it, forever. Before the release, it was built again from the beginning, so that no private address was left in it.
 - **One download.** The first idea was to ask people to install Hercules and a terminal program themselves. Now both are in the package, and Hercules comes with its source, as its license asks.
-- **A first user.** It was Dave's idea to have a user GUEST with the password `guest` on every new system. A newcomer sees a working screen first, and meets the console later.
+- **A first user.** It was ErnieTech's idea to have a user GUEST with the password `guest` on every new system. A newcomer sees a working screen first, and meets the console later.
 
 Version 1.0 was finished at 9:56 PM on December 28, and the page was open to everyone at 10:40 PM. The manuals followed, on the next days. Writing them was one more test: every example was run, and some of them found faults.
 
@@ -621,7 +621,7 @@ Version 1.0 was finished at 9:56 PM on December 28, and the page was open to eve
 | The deck | 705 cards, a stack about 5 inches high |
 | Commands | 40, and 13 of them only at the console |
 | Messages with an explanation | 222 |
-| Lines written by hand by Dave | None of the code, and many of the words |
+| Lines written by hand by ErnieTech | None of the code, and many of the words |
 
 ## 13 What the two of them would tell you
 
@@ -632,8 +632,8 @@ If you want to try something like this, with an AI or with a friend:
 3. **Ask the simple questions.** "What does that number mean?" became the best feature of the system.
 4. **Say what was not tested.** It tells the other one where to look.
 5. **Break it on purpose.** A test that never fails may not be testing anything.
-6. **Let a person use it.** All the scripts together did not find what Dave found in one evening as a newcomer.
-7. **Read what comes back.** Dave was not a passenger here. The names, the words, the limits and the direction are Dave's. An AI can write 11,000 lines. It cannot know what you want them for.
+6. **Let a person use it.** All the scripts together did not find what ErnieTech found in one evening as a newcomer.
+7. **Read what comes back.** ErnieTech was not a passenger here. The names, the words, the limits and the direction are ErnieTech's. An AI can write 11,000 lines. It cannot know what you want them for.
 
 An operating system used to be the work of hundreds of people. PICO/OS does not replace one, and never will. But it starts on a bare machine, keeps its files, guards its memory and answers questions. And you can read all of it, down to the last byte.
 

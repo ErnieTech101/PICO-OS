@@ -26,7 +26,7 @@ body=re.sub(r'<pre><code>(.*?)</code></pre>',r'<div class="code" tabindex="0"><p
 body=re.sub(r'<table[^>]*>','<div class="scroll"><table>',body).replace('</table>','</table></div>')
 body=re.sub(r'<thead>\s*<tr[^>]*>(\s*<th[^>]*></th>)+\s*</tr>\s*</thead>','',body)
 secs=re.split(r'(?=<h2>)',body); toc=nav=out=''
-short=['Evening','Loop','Days','Deck','Inside','Pieces','Disk','Claude','Dave','Mistakes','Left out','Public','Advice','Look']
+short=['Evening','Loop','Days','Deck','Inside','Pieces','Disk','Claude','ErnieTech','Mistakes','Left out','Public','Advice','Look']
 for i,s in enumerate(secs[1:],1):
     t=re.search('<h2>(.*?)</h2>',s)[1]; no=str(i) if t[0].isdigit() else ''; t=t.split(' ',1)[1] if no else t
     toc+=f'<li><a href="#s{i}"><b>{t}</b><i></i>{no or "A"}</a></li>'; nav+=f'<a href="#s{i}">{no or "A"} {short[i-1]}</a>'
