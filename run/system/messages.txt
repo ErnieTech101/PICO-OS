@@ -790,3 +790,49 @@ Hercules window, with your own name, of at most 8 letters:
   /adduser dave
 Then connect a 3270 terminal to PICO/OS, type that name, and choose a
 password.
+
+PNM001I  NETWORK MESSAGES WAITING
+There are messages from the network that you have not seen. LISTBC shows them.
+
+PNM002I  NO NETWORK MESSAGES YET
+None have come in so far. On the console, NETWORK tells how the last call
+went.
+
+PNM003I  NEW NETWORK MESSAGES
+Only in the log: PICO/OS called the server, and there was something new.
+
+PNM004I  THE NETWORK IS ON
+PICO/OS calls the server every three hours. NETWORK OFF ends that.
+
+PNM005I  THE NETWORK IS OFF
+PICO/OS calls nobody. LISTBC shows the messages that came in before.
+
+PNM006I  NO CALL YET
+The first call is about ten seconds after the IPL.
+
+PNM007I  THE LAST CALL
+NO ANSWER: no connection to the Internet, perhaps, or the server is down.
+PICO/OS tries again by itself, and nobody has to wait for it. If the answer
+was not a list of messages, something else is at that address.
+
+PNM008I  CALLING
+It takes a second or two, and half a minute at the most. Then type NETWORK.
+
+PNM009E  THERE IS NO TELEPHONE LINE
+hercules.cnf needs a line that begins with  0040 2703 , as in the one that
+came with PICO/OS. Everything but the network messages works without it.
+
+PNM010E  HOW TO USE NETWORK
+  /network          is it on, and how did the last call go?
+  /network on       /network off       /network now
+
+PNM011E  THE NETWORK PART IS MISSING
+Load it from the folder system, and IPL again:
+  devinit 000c netadm.deck ebcdic
+  /load pico1.netadm.prog
+
+PNM012W  THE LINE HAS NOT ANSWERED YET
+The first call since Hercules was started has not got through. Perhaps the PC
+had no connection to the Internet then, the server was down, or there is a
+second PICO/OS on this PC. You can go on as usual. For the messages, stop
+PICO/OS with /halt and quit, and start it again.

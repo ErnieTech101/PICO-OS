@@ -11,6 +11,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -26,6 +27,8 @@ STEPS = [
     ("anna", "PASSWORD"),
     ("tiger", None),
     ("tiger", "ANNA"),
+    ("listbc", r"NEW .*A TEST"),
+    ("network off", "PUS"),              # for the console
     ("list", r"PICO1\.CORE"),
     ("explain pus001", "PUS001"),
     ("run hello", "Hello from a program"),
@@ -44,6 +47,29 @@ STEPS = [
     ("submit", "PDS011E"),
     ("halt", r"P[A-Z]{2}\d{3}E"),       # only the console may do this
 ]
+
+
+# What the server for the network messages answers
+MESSAGES = """PICO/OS NETWORK MESSAGES
+MESSAGE 1 2027-01-01 A TEST
+ Hello.
+END
+"""
+
+
+def serve(server):
+    """Play the server of the network messages. It never sees the real one."""
+    text = MESSAGES.encode("cp037").replace(b"\x25", b"\x15")
+    while True:
+        try:
+            call = server.accept()[0]
+        except OSError:
+            return
+        request = b""
+        while not request.endswith(b"\n"):      # it comes a byte at a time
+            request += call.recv(500) or b"\n"
+        call.sendall(b"\x02" + text + b"\x03")
+        call.close()
 
 
 class Terminal:
@@ -93,18 +119,24 @@ def main():
         shutil.copy(work / "fresh.disk", work / "system.disk")
         (work / "../printer").mkdir(exist_ok=True)
         port = free_port()
+        server = socket.create_server(("127.0.0.1", 0))
+        threading.Thread(target=serve, args=(server,), daemon=True).start()
         config = (work / CONFIG).read_text()
         changed = re.sub(r"(?m)^CNSLPORT.*\n", "", config)
         # It must come before the devices
         changed = "CNSLPORT %d\n" % port + changed
+        # A release from before 1.1 has no telephone line
+        changed = re.sub(r"rhost=\S+ rport=\S+", "rhost=127.0.0.1 rport=%d"
+                         % server.getsockname()[1], changed)
         (work / CONFIG).write_text(changed)
         (work / "start.rc").write_text(
-            "ipl 120\npause 3\n/adduser anna\npause 62\n"
+            "ipl 120\npause 3\n/adduser anna\npause 66\n"
             "/halt\npause 2\nquit\n")
         with open(work / "console.log", "w") as log:
             hercules = subprocess.Popen(
                 ["hercules", "-d", "-f", CONFIG], cwd=work,
-                env={**os.environ, "HERCULES_RC": "start.rc"},
+                env={**os.environ, "HERCULES_RC": "start.rc",
+                     "PICOLINE": str(free_port())},
                 stdin=subprocess.DEVNULL, stdout=log,
                 stderr=subprocess.STDOUT)
             terminal = None

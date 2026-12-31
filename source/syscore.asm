@@ -1,4 +1,4 @@
-         TITLE 'PICO/OS SYSCORE - VERSION 1.0'
+         TITLE 'PICO/OS SYSCORE - VERSION 1.1'
 * ---------------------------------------------------------------------
 *  Original work. ESA/390, 31-bit. Runs on the bare machine.
 *
@@ -335,6 +335,8 @@ NOVOLUME LA    2,HINT-MSGS
          BAL   14,USRFIRST-USERADM(,7)   to add one
          LA    1,TERMINIT-TERMADM  Find the 3270s and greet them
          BAL   14,TERMGO
+         L     1,ANETLOAD          Bring in the network messages
+         BALR  14,1
 *
 * ---------------------------------------------------------------------
 *  The command loop: prompt, read, look up, run, repeat
@@ -378,8 +380,19 @@ IDLENEXT CLI   TREADY,0            Has someone just connected?
          LA    9,TERMLEN(,9)
          BCT   4,IDLENEXT
          DROP  9
-         LPSW  IDLEPSW
+         SR    0,0                 Is there anything to do about the
+         L     1,ANETCALL            telephone line?
+         BALR  14,1
+         CLI   NETDID,0
+         BNE   IDLE                Yes, and that took time: look again
+         CLI   NETWAKE,0
+         BE    IDLESLP
+         SCKC  NETALARM            Wake up for it, too
+         LCTL  0,0,CR0TIMER
+         LPSW  IDLETPSW
+IDLESLP  LPSW  IDLEPSW
 IDLEWAKE SSM   DISABLED
+         LCTL  0,0,CR0NONE
          B     IDLE
 IDLEHI   ST    9,CURTERM
          LA    1,TERMHI-TERMADM
@@ -2912,7 +2925,14 @@ IONEWS   C     1,CONSID
          BZ    IOMORE
          MVI   CONATTN,1
          B     IOMORE
-IOTERM   L     9,ATERMTAB
+IOTERM   C     1,NETSID            The telephone line?
+         BNE   IOTERM0
+         TM    IRB+8,X'04'         "Device end"? If not, it has not
+         BZ    IORET                 finished yet
+         MVC   NETSTAT,IRB+8
+         MVI   NETDONE,1
+         B     IORET
+IOTERM0  L     9,ATERMTAB
          LA    4,MAXTERM
          USING TERM,9
 IOTERM1  C     1,TSID
@@ -3151,6 +3171,17 @@ NEWPSWS  DC    X'00080000',A(EXTINT+X'80000000')   External
          DC    X'000A0000',X'0000DEAD'             Machine check
          DC    X'00080000',A(IOINT+X'80000000')    Input/output
 IDLEPSW  DC    X'020A0000',A(IDLEWAKE+X'80000000')  The same, for IDLE
+IDLETPSW DC    X'030A0000',A(IDLEWAKE+X'80000000')  And with an alarm
+*
+*  What we share with NETADM, in this order. See NET there.
+*
+NETALARM DC    XL8'00'             When to call it, if NETWAKE is 1
+NETSID   DC    F'0'                The telephone line, zero if none
+NETSTAT  DC    XL2'00'             How its work ended
+NETWAKE  DC    X'00'
+NETDID   DC    X'00'               1 if NETADM did something
+NETDONE  DC    X'00'               1 when the line has finished
+         DS    0D
 WAITPSW  DC    X'020A0000',A(AWAKE+X'80000000')  Sleep, I/O allowed
 TIMERPSW DC    X'010A0000',A(TWOKEN+X'80000000')   Sleep, timer allowed
 GOODPSW  DC    X'000A0000',X'0000600D'
@@ -3293,6 +3324,8 @@ AJOBDONE DC    A(JOBDONE)
 AJOBRES  DC    A(JOBRES)
 AJOBLAST DC    A(JOBLAST)
 AUSERADM DC    A(USERADM)
+ANETCALL DC    A(NETCALL)
+ANETLOAD DC    A(NETLOAD)
 AINFOADM DC    A(INFOADM)
 ANAMEADM DC    A(NAMEADM)
 AMSGADM  DC    A(MSGADM)
@@ -3411,7 +3444,7 @@ HEXTAB   DC    C'0123456789ABCDEF'
 HELLO    DC    C'PICO/OS  Personal Interactive Control Operating System'
 PROMPTCH DC    C'>'
 BLANKS   DC    CL16' '
-LOADMSG  DC    C'PCR001I VERSION 1.0, LOADED FROM DEVICE '
+LOADMSG  DC    C'PCR001I VERSION 1.1, LOADED FROM DEVICE '
 LOADDEV  DC    CL4' '
 LOADLEN  EQU   *-LOADMSG
 DIGITS   DC    X'4020202020202120'
@@ -3576,6 +3609,8 @@ COMMANDS DC    CL8'HELP',A(CMDHELP)
          DC    CL8'RUN',A(CMDRUN)
          DC    CL8'REXX',A(CMDREXX)
          DC    CL8'SUBMIT',A(CMDSUB)
+         DC    CL8'LISTBC',A(CMDLBC)
+         DC    CL8'NETWORK',X'80',AL3(CMDNET)
          DC    CL8'USER',A(CMDUSER)
          DC    CL8'PROFILE',A(CMDPROF)
          DC    CL8'SYSSTAT',A(CMDSTAT)
@@ -3607,6 +3642,7 @@ HELPTEXT DC    CL64'APPEND   Add a file to another: APPEND from to'
          DC    CL64'EXPLAIN  Explain a word: EXPLAIN TOPICS'
          DC    CL64'HELP     HELP for this list, or HELP command'
          DC    CL64'LIST     List the files: LIST or LIST pattern, i.e. LIST *.TEXT'
+         DC    CL64'LISTBC   List the messages from the network'
          DC    CL64'LISTDS   Describe a file: LISTDS filename'
          DC    CL64'LOGOFF   Leave the 3270 session. Return to login screen'
          DC    CL64'PASSWORD Choose a new password'
@@ -3634,6 +3670,7 @@ HELPCON  DC    CL64'These work only on the console:'
          DC    CL64'LOAD     Read a file from a card deck: LOAD filename'
          DC    CL64'LOG      Show the end of the log: LOG lines'
          DC    CL64'MEM      Show memory: MEM address length'
+         DC    CL64'NETWORK  Show it, or NETWORK ON, OFF, NOW'
          DC    CL64'READ     Show a disk block: READ block'
          DC    CL64'USERS    Show who may log on, and who is on'
          DC    CL64'WRITE    Fill a block: WRITE block text'
@@ -3651,12 +3688,13 @@ NHELP    EQU   (*-HELPTEXT)/L'HELPTEXT
 *
 *     Prefix  PCR SYSCORE   PMM MEMADM   PCN CONSADM   PDS DSETADM
 *             PJL job language           PTL SYSTOOL   PTM TERMADM
-*             PED EDITADM          PUS USERADM
+*             PED EDITADM          PUS USERADM   PNM NETADM
 *     Letter  I information  W warning  E error  S severe
 *
 *  EXPLAIN looks the number up in PICO1.MESSAGES.TEXT.
 *
 MSGS     DS    0C
+NETGONE  DC    C'PNM011E THIS DISK HAS NO PICO1.NETADM.PROG'
 NOTKNOWN DC    C'PCR002E THAT IS NOT A COMMAND. TYPE /HELP FOR A LIST'
 GOODBYE  DC    C'PCR003I GOODBYE. THE CODE 600D MEANS THAT ALL IS WELL'
 TIMEUP   DC    C'PCR004I TIME IS UP'
@@ -7549,6 +7587,9 @@ STATDEV1 LR    1,8                 R8 = the subchannel
          L     3,APRTDEV
          CLC   IDEVNO,0(3)
          BE    STATDEV2
+         MVC   ISENSE+4(2),I2703   This one may be busy for a while
+         C     8,NETSID
+         BE    STATDEV2
          MVC   IWASON,SCHIB+5
          OI    SCHIB+5,X'80'       It must be on, to be asked
          MSCH  SCHIB
@@ -7607,6 +7648,9 @@ STATDEV6 CLC   IDEVNO,DSKDEV
 STATDEV7 L     9,ATERMTAB
          LA    4,MAXTERM
          USING TERM,9
+         LA    2,IDNET
+         C     8,NETSID
+         BE    STATDEVT
 STATTRM1 C     8,TSID
          BE    STATTRM2
          LA    9,TERMLEN(,9)
@@ -7798,6 +7842,7 @@ AIMAP    DC    A(IMAP)
 ISENSE   DC    XL8'00'
 I3505    DC    X'3505'
 I1403    DC    X'1403'
+I2703    DC    X'2703'
 IDEVNO   DC    XL2'00'
          DC    X'00'               For UNPK
 IWASON   DC    X'00'
@@ -7833,6 +7878,7 @@ IDEVHEAD DC    C' Number Subch  Type   What it is'
 IDCON    DC    CL40'Console: the operator'
 IDRDR    DC    CL40'Card reader'
 IDPRT    DC    CL40'Printer'
+IDNET    DC    CL40'Telephone line, for network messages'
 IDNONE   DC    CL40'Not used by PICO/OS'
 IDDSK    DC    C'Disk, volume '
 IDIPL    DC    C', the IPL device'
@@ -7865,7 +7911,9 @@ IMAP     DC    X'0028000000000000',CL36'Not used ........................'
          DC    X'0024000000280000',CL36'Programs that called a command ..'
          DC    X'0020000000240000',CL36'Editor: the order of the lines ..'
          DC    X'0010000000200000',CL36'Editor: the lines ...............'
-         DC    X'0009C00000100000',CL36'Not used ........................'
+         DC    X'000A800000100000',CL36'Not used ........................'
+         DC    X'000A0000000A8000',CL36'Network messages ................'
+         DC    X'0009C000000A0000',CL36'Not used ........................'
          DC    2F'0',CL36' '
          DC    X'000900000009C000',CL36'Terminals and their screens .....'
          DC    X'0008800000090000',CL36'The file list ...................'
@@ -8615,6 +8663,99 @@ MNOTON   DC    C'PTM010E NOT LOGGED ON:'
          DS    0H
          DROP  5,9,11
 * ---------------------------------------------------------------------
+*  NETADM: the network messages. All but this is in NETADM.ASM, for
+*  there is little room left here. That is the file PICO1.NETADM.PROG.
+*  At the IPL we put it at A0000.
+* ---------------------------------------------------------------------
+*  NETCALL: call it, if it is there
+*     In:   R0 = what for: see NETADM. R2 to R5 may say more.
+*           No register changes but R1. Returns through R14.
+*
+NETCALL  DS    0H
+         USING NETCALL,1
+         STM   0,15,NETREGS
+         CLI   NETON,1
+         BNE   NETCALL1
+         L     7,ANETMEM
+         LR    8,0
+         BAL   14,16(8,7)
+         L     1,ANETCALL
+NETCALL1 LM    0,15,NETREGS
+         BR    14
+         DROP  1
+*
+*  NETLOAD: bring it in. If the disk does not have it, or has another
+*  release of it, we do without.
+*
+NETLOAD  LR    5,1
+         USING NETLOAD,5
+         ST    14,NETBACK
+         MVI   NETON,0
+         XC    NETSID,NETSID
+         CLC   DSKSID,ZERO
+         BE    NETLOADX
+         L     9,ALIST
+         CLC   0(8,9),LISTMARK
+         BNE   NETLOADX
+         MVC   FNAME,NETFILE
+         BAL   11,FINDFIL0
+         LTR   9,9
+         BZ    NETLOADX
+         MVI   LOCFILE,X'06'
+         MVI   FMOVE,X'42'
+         BAL   11,FILEIO
+         L     8,AFILEBUF
+         CLC   36(4,8),NETMARK
+         BNE   NETLOADX
+         L     2,ANETMEM
+         LA    3,X'FFF'            It is less than 16K, and what comes
+         LA    3,X'FFF'(3,3)         after it may be anything
+         LA    3,3(3,3)
+         LR    9,3
+         MVCL  2,8
+         MVI   NETON,1
+         LA    0,4
+         LA    2,NETVEC
+         L     1,ANETCALL
+         BALR  14,1
+NETLOADX L     14,NETBACK
+         BR    14
+         DROP  5
+*
+*  LISTBC and NETWORK
+*
+CMDLBC   BALR  7,0
+         USING *,7
+         LA    0,8
+         B     CMDNET1
+         DROP  7
+CMDNET   LA    0,12
+CMDNET1  BALR  7,0
+         USING *,7
+         LA    2,NETGONE-MSGS
+         LA    3,L'NETGONE
+         CLI   NETON,1
+         BNE   SAYDONE
+         L     1,ANETCALL
+         BALR  14,1
+         B     PROMPT
+         DROP  7
+         DS    0F
+NETREGS  DC    16F'0'
+NETBACK  DC    F'0'
+ANETMEM  DC    X'000A0000'
+*
+*  What NETADM uses of the core. It has the same list, NVEC.
+*
+NETVEC   DC    A(PRINT,TELLABS,LOGADD,OPENLIST,FINDFIL0,FINDFREE)
+         DC    A(FILEIO,PUTFILE,USERADM,USRFIND2,USRKEEP,FMTTIME)
+         DC    A(FINDDEV,CURTERM,TUSER-TERM,FNAME,NAMEWORK,OLDENTRY)
+         DC    A(NEWTYPE,LOCFILE,FMOVE,FILEBUF,WORK,TYEAR,NETALARM)
+NETMARK  DC    C'NET1'
+NETFILE  DC    CL44'PICO1.NETADM.PROG'
+NETON    DC    X'00'               1 if NETADM is there
+         DS    0H
+* ---------------------------------------------------------------------
 *  USERADM: User Administration
 *
 *  Whoever sits at a 3270 must log on first. The console need not: it
@@ -8745,16 +8886,20 @@ USRIN    MVI   TLOG,0
          BAL   10,TELLABS
 USRIN2   LA    2,USRMHI
          LA    3,L'USRMHI
-         CLI   USRISGST,1
-         BNE   USRTELLN
          MVC   FNAME,BLANKS80
          MVC   FNAME(8),TUSER
          S     2,AMSGS             ADDNAME adds this again
          BAL   11,ADDNAME
          BAL   10,TELLABS
+         CLI   USRISGST,1
+         BNE   USRIN3
          LA    2,USRMGST           How to stop being a guest
          LA    3,L'USRMGST
-         B     SAYLINE
+         BAL   10,TELLABS
+USRIN3   LA    0,16                Are there new network messages?
+         L     1,ANETCALL
+         BALR  14,1
+         B     PROMPT
 *
 *  0: the name. The word LOGON in front of it does no harm.
 *

@@ -16,6 +16,7 @@ OSTAILOR  QUIET
 0009      3215-C  noprompt /
 000C      3505    syscore.deck ebcdic
 000E      1403    ../printer/printer.txt crlf
+0040      2703    dial=NO lnctl=BSC rhost=167.233.236.183 rport=80 lhost=127.0.0.1 lport=${PICOLINE:=2703} rto=30000
 0120      3370    system.disk
 0200      3270
 0201      3270
@@ -23,6 +24,8 @@ OSTAILOR  QUIET
 # 0009  the console: the Hercules window itself
 # 000C  the card reader, with a deck of PICO/OS in it
 # 000E  the printer. Its paper is printer/printer.txt, empty at each start.
+# 0040  a telephone line to the server with the network messages. PICO/OS
+#       calls it now and then. Nobody can call in from another computer.
 # 0120  the disk
 # 0200  and up: 3270 terminals, on localhost, port 3270. You may add 0202
 #       and 0203

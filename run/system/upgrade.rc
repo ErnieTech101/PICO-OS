@@ -4,6 +4,10 @@ ipl 00c
 pause 4
 /install
 pause 3
+devinit 000c netadm.deck ebcdic
+pause 1
+/load pico1.netadm.prog
+pause 2
 /halt
 pause 2
 ipl 120
